@@ -109,7 +109,10 @@ export class MerchantService {
           where: { idempotencyKey: dto.idempotencyKey },
           include: { store: { select: { name: true } } },
         });
-        if (existing) return existing;
+        if (existing) {
+          await this.assertSameInvoice(tx, userId, existing, customerId, dto.amountSyp);
+          return existing;
+        }
 
         const account = await tx.merchantAccount.findFirst({
           where: { userId, isActive: true },
@@ -179,6 +182,31 @@ export class MerchantService {
     );
 
     return presentTransaction(transaction);
+  }
+
+  /// An idempotency key stands for one invoice. A repeat is answered with the
+  /// original only when it names the same store, customer and amount; anything
+  /// else is refused (HTTP 409), so a merchant is never told that a different
+  /// sale was recorded. The account is looked up whether or not it is still
+  /// active, so a repeat keeps working after a deactivation.
+  private async assertSameInvoice(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    existing: { storeId: string; customerId: string; amountSyp: bigint },
+    customerId: string,
+    amountSyp: number,
+  ): Promise<void> {
+    const caller = await tx.merchantAccount.findFirst({
+      where: { userId },
+      select: { storeId: true },
+    });
+    if (
+      caller?.storeId !== existing.storeId ||
+      existing.customerId !== customerId ||
+      existing.amountSyp !== BigInt(amountSyp)
+    ) {
+      throw new ConflictException("This idempotency key was already used for a different invoice.");
+    }
   }
 
   /// The start of this store's current unpaid accounting cycle: the

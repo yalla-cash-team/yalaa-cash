@@ -1,4 +1,6 @@
+import 'package:yalla_cash_core/src/assistant.dart';
 import 'package:yalla_cash_core/src/customer_notifications.dart';
+import 'package:yalla_cash_core/src/membership.dart';
 import 'package:yalla_cash_core/src/data/auth_token_store.dart';
 import 'package:yalla_cash_core/src/models.dart';
 import 'package:yalla_cash_core/src/store_offers.dart';
@@ -329,6 +331,25 @@ abstract class YallaCashRepository {
   Future<CustomerNotificationReadResult> markCustomerNotificationRead(
     String notificationId,
   );
+
+  // ---- Membership levels (signed-in customer's own only, read-only) ----
+
+  /// [MembershipStatus.disabled] while the program is not active.
+  Future<MembershipStatus> getMembershipStatus();
+  Future<MembershipRulesInfo> getMembershipRules();
+  Future<List<MembershipHistoryEntry>> getMembershipHistory();
+
+  // ---- Help assistant ("مساعد يلا كاش") ----
+
+  /// Asks the assistant one question: free text ([message]) or a listed topic
+  /// ([intentKey]). Exactly one of them is given.
+  Future<AssistantReply> askAssistant({String? message, String? intentKey});
+
+  /// Approved topics grouped by category; empty while none is approved.
+  Future<List<AssistantTopicGroup>> getAssistantTopics();
+
+  /// Helpful / not helpful for one of the customer's own answers.
+  Future<void> sendAssistantFeedback(String queryId, {required bool helpful});
 
   // ---- Store offers (view-only; see docs/STORE_OFFERS_API.md) ----
 

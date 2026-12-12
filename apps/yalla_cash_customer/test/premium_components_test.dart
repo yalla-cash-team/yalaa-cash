@@ -117,6 +117,15 @@ Widget _gallery() => Column(
 
 void _noop() {}
 
+/// Images never load in tests; any other error must fail the test.
+void _expectOnlyImageFailures(WidgetTester tester) {
+  Object? e = tester.takeException();
+  while (e != null) {
+    expect(e, isA<NetworkImageLoadException>());
+    e = tester.takeException();
+  }
+}
+
 void main() {
   group('theme foundations', () {
     for (final b in Brightness.values) {
@@ -304,7 +313,7 @@ void main() {
       expect(image.image, isA<ResizeImage>());
       expect((image.image as ResizeImage).width, 400);
       // Failed loads in tests are network errors only.
-      tester.takeException();
+      _expectOnlyImageFailures(tester);
     });
 
     testWidgets('resize: false keeps the plain NetworkImage cache key',
@@ -327,7 +336,7 @@ void main() {
       // an image already loaded elsewhere is reused, not downloaded again.
       expect(image.image, isA<NetworkImage>());
       expect(image.image, isNot(isA<ResizeImage>()));
-      tester.takeException();
+      _expectOnlyImageFailures(tester);
     });
   });
 

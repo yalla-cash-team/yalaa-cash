@@ -175,6 +175,13 @@ model CustomerProfile {
   productRedemptions     ProductRedemption[]
   cashRedemptionRequests CashRedemptionRequest[]
 
+  // Membership levels (read-only view of purchases; Prisma relations only,
+  // the foreign keys live on the loyalty tables).
+  loyaltyStatus      CustomerLoyaltyStatus?
+  membershipStart    CustomerMembershipStart?
+  loyaltyHistory     LoyaltyLevelHistory[]
+  loyaltyFraudFlags  LoyaltyFraudFlag[]
+
   @@index([governorate])
   @@index([governorateId])
   @@index([cityId])
@@ -267,7 +274,7 @@ model Store {
   /// Structured city (inside [governorate]). [city] above is kept in sync as
   /// its display name for older clients and the exclusivity history.
   cityId         String?  @db.Uuid
-  cityRecord     City?    @relation(fields: [cityId], references: [id])
+  cityRecord     City?    @relation(fields: [cityId], references: [id], onDelete: Restrict)
   /// 1-based position among the ACTIVE stores of the same city; 0 when the
   /// store is inactive. Maintained by the admin service in one transaction.
   displayOrder   Int      @default(0)
@@ -541,4 +548,279 @@ model RefreshToken {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Membership levels (Silver / Gold / Platinum / Diamond)
+//
+// Purely additive. Levels are computed from LoyaltyTransaction rows, which
+// this feature only READS: invoice registration, QR, commission, points,
+// wallet and settlement data are never written here.
+// ---------------------------------------------------------------------------
+
+enum LoyaltyRuleChangeStatus {
+  DRAFT
+  SIMULATED
+  ACTIVATED
+  DISCARDED
+}
+
+enum LoyaltyFraudFlagStatus {
+  OPEN
+  REVIEWED_OK
+  REVIEWED_SUSPICIOUS
+}
+
+/// The single membership program row (id = 1). Created switched OFF on first
+/// use. Live rules change only through LoyaltyRuleChange
+/// (draft -> simulate -> explicit approval -> activate).
+model LoyaltyProgram {
+  id                      Int       @id @default(1)
+  isEnabled               Boolean   @default(false)
+  /// Rolling evaluation window, in Asia/Damascus calendar days.
+  windowDays              Int       @default(90)
+  /// An "active week" is a block of this many days (anchored to today) that
+  /// contains at least one eligible purchase.
+  activityBlockDays       Int       @default(7)
+  /// STRICT lower bound: an invoice is eligible only when amountSyp > this.
+  eligibleAmountAboveSyp  BigInt    @default(100)
+  /// B: the reference purchase value (SYP). Null until approved; the
+  /// program cannot be activated without it.
+  referenceValueSyp       BigInt?
+  /// How long a simulation stays valid for activation.
+  simulationValidityHours Int       @default(24)
+  rulesVersion            Int       @default(0)
+  rulesFingerprint        String?
+  activatedAt             DateTime?
+  updatedByUserId         String?   @db.Uuid
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+}
+
+/// One membership level. Required eligible value = valueMultiplier x
+/// LoyaltyProgram.referenceValueSyp.
+model LoyaltyLevel {
+  /// SILVER | GOLD | PLATINUM | DIAMOND
+  key              String           @id
+  /// 1 = lowest. Higher ranks must be at least as demanding on every measure.
+  rank             Int              @unique
+  nameAr           String
+  minPurchaseCount Int
+  minActiveWeeks   Int
+  valueMultiplier  Int
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  benefits         LoyaltyBenefit[]
+}
+
+/// Approved, display-only benefit text of a level. Nothing is applied
+/// automatically; points and commissions are unaffected.
+model LoyaltyBenefit {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  levelKey     String
+  level        LoyaltyLevel @relation(fields: [levelKey], references: [key], onDelete: Cascade)
+  textAr       String
+  displayOrder Int          @default(0)
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([levelKey, isActive, displayOrder])
+}
+
+/// Last computed level per customer. A cache for change detection only:
+/// customer reads always recompute from the purchases.
+model CustomerLoyaltyStatus {
+  customerId       String          @id @db.Uuid
+  customer         CustomerProfile @relation(fields: [customerId], references: [userId], onDelete: Cascade)
+  levelKey         String?
+  levelSince       DateTime?
+  rulesVersion     Int
+  purchaseCount    Int
+  purchaseValueSyp BigInt
+  activeWeeks      Int
+  computedAt       DateTime
+
+  @@index([levelKey])
+}
+
+/// The customer's individual membership start: their first eligible invoice.
+/// Written once, never updated.
+model CustomerMembershipStart {
+  customerId             String          @id @db.Uuid
+  customer               CustomerProfile @relation(fields: [customerId], references: [userId], onDelete: Cascade)
+  startedAt              DateTime
+  /// The "strictly above" amount in force when the start was established.
+  eligibleAmountAboveSyp BigInt
+  recordedAt             DateTime        @default(now())
+}
+
+/// Progress of the background level synchronization (single row, id = 1), so
+/// it resumes where it stopped after a restart.
+model LoyaltySyncState {
+  id                   Int       @id @default(1)
+  /// Invoices up to this instant have been synchronized.
+  purchaseCursorAt     DateTime?
+  /// Damascus date and rules version of the latest full sweep.
+  sweepDate            String?
+  sweepRulesVersion    Int?
+  /// Last customer processed by the unfinished sweep.
+  sweepAfterCustomerId String?   @db.Uuid
+  sweepFailures        Int       @default(0)
+  sweepCompletedAt     DateTime?
+  updatedAt            DateTime  @updatedAt
+}
+
+/// Every level change of a customer (written once per change).
+model LoyaltyLevelHistory {
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId       String          @db.Uuid
+  customer         CustomerProfile @relation(fields: [customerId], references: [userId], onDelete: Cascade)
+  fromLevelKey     String?
+  toLevelKey       String?
+  /// EVALUATION | RULES_CHANGE
+  reason           String
+  rulesVersion     Int
+  purchaseCount    Int
+  purchaseValueSyp BigInt
+  activeWeeks      Int
+  createdAt        DateTime        @default(now())
+
+  @@index([customerId, createdAt])
+}
+
+/// Every administrative action on the program (who, what, before/after).
+model LoyaltyAuditLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorUserId String?  @db.Uuid
+  action      String
+  details     Json
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+}
+
+/// Informational fraud-monitoring flag for admin review. Flags NEVER change
+/// points, purchase counts, purchase values or levels.
+model LoyaltyFraudFlag {
+  id                String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ruleKey           String
+  /// Makes repeated scans idempotent (one flag per rule/subject/day).
+  dedupeKey         String                 @unique
+  customerId        String?                @db.Uuid
+  customer          CustomerProfile?       @relation(fields: [customerId], references: [userId], onDelete: Cascade)
+  storeId           String?                @db.Uuid
+  merchantAccountId String?                @db.Uuid
+  details           Json
+  status            LoyaltyFraudFlagStatus @default(OPEN)
+  reviewNote        String?
+  reviewedByUserId  String?                @db.Uuid
+  reviewedAt        DateTime?
+  createdAt         DateTime               @default(now())
+
+  @@index([status, createdAt])
+  @@index([customerId])
+}
+
+/// A proposed rules change: DRAFT -> SIMULATED -> ACTIVATED (or DISCARDED).
+model LoyaltyRuleChange {
+  id               String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  status           LoyaltyRuleChangeStatus @default(DRAFT)
+  /// Live rules version the draft was based on; activation is refused when
+  /// the live rules changed in between.
+  baseRulesVersion Int
+  proposedRules    Json
+  rulesFingerprint String
+  simulationId     String?                 @db.Uuid
+  simulationResult Json?
+  simulatedAt      DateTime?
+  createdByUserId  String                  @db.Uuid
+  approvedByUserId String?                 @db.Uuid
+  activatedAt      DateTime?
+  discardedAt      DateTime?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// In-app help assistant ("مساعد يلا كاش"). Deterministic, no external AI.
+// Purely additive: knowledge base + masked query logs. Dynamic answers only
+// READ the asking customer's own data.
+// ---------------------------------------------------------------------------
+
+enum AssistantIntentStatus {
+  DRAFT
+  APPROVED
+  ARCHIVED
+}
+
+/// One question type. Only APPROVED intents are ever matched or shown to
+/// customers; editing an approved intent sends it back to DRAFT.
+model AssistantIntent {
+  id               String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Stable key, e.g. "wallet.balance".
+  key              String                @unique
+  /// WALLET | POINTS | REWARDS | QR | STORES | OFFERS | ACCOUNT | MEMBERSHIP | SUPPORT | GENERAL
+  category         String
+  titleAr          String
+  /// Answer text; may contain {{placeholders}} filled by [resolver].
+  answerAr         String
+  /// Optional read-only data resolver (e.g. WALLET_BALANCE).
+  resolver         String?
+  /// Extra matching keywords (normalized on save).
+  keywords         String[]              @default([])
+  /// Follow-up intent keys suggested after this answer.
+  followUpKeys     String[]              @default([])
+  status           AssistantIntentStatus @default(DRAFT)
+  displayOrder     Int                   @default(0)
+  approvedByUserId String?               @db.Uuid
+  approvedAt       DateTime?
+  updatedByUserId  String?               @db.Uuid
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  phrases          AssistantPhrase[]
+
+  @@index([status, category, displayOrder])
+}
+
+/// Example customer phrasing of an intent (Syrian dialect welcome).
+model AssistantPhrase {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  intentId   String          @db.Uuid
+  intent     AssistantIntent @relation(fields: [intentId], references: [id], onDelete: Cascade)
+  textAr     String
+  normalized String
+  createdAt  DateTime        @default(now())
+
+  @@index([intentId])
+}
+
+/// Admin-managed synonym: [term] is read as [canonical] (both normalized).
+model AssistantSynonym {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  term      String   @unique
+  canonical String
+  createdAt DateTime @default(now())
+}
+
+/// Masked customer questions (digits, phones and e-mails removed), kept for
+/// at most 30 days to improve the knowledge base.
+model AssistantQueryLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId String   @db.Uuid
+  maskedText String
+  /// ANSWER | SUGGESTIONS | FALLBACK
+  outcome    String
+  intentKey  String?
+  confidence Float
+  /// null = no feedback, true = helpful, false = not helpful.
+  helpful    Boolean?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([customerId, createdAt])
+  @@index([outcome, createdAt])
 }

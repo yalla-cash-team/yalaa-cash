@@ -1,0 +1,162 @@
+{
+  "status": "DRAFT_FOR_REVIEW",
+  "note": "Initial help-assistant FAQ prepared for business review. NOT seeded and NOT shown to customers. Review every answer, set approved=true and approvedByUserId (the approving admin's user id) on each entry you approve, then import with scripts/assistant-faq-import.ts (it refuses unapproved entries; the loyalty entries marked hold are left out until the program is live). {{placeholders}} are filled from the asking customer's own data by the named resolver.",
+  "intents": [
+    {
+      "key": "wallet.balance",
+      "category": "WALLET",
+      "resolver": "POINTS_BALANCE",
+      "titleAr": "كم رصيد نقاطي؟",
+      "answerAr": "رصيدك الحالي {{pointsBalance}} نقطة. المتاح للاستخدام {{availablePoints}} نقطة، والمحجوز لطلبات قيد المراجعة {{heldPoints}} نقطة.",
+      "phrases": ["كم رصيدي", "قديش نقاطي", "شو رصيدي", "كم نقطة عندي", "بدي اعرف رصيد النقاط", "قديش معي مصاري بالتطبيق", "رصيد المحفظة"],
+      "keywords": ["رصيد"],
+      "followUpKeys": ["rewards.cash", "points.earn"],
+      "approved": false
+    },
+    {
+      "key": "points.earn",
+      "category": "POINTS",
+      "resolver": null,
+      "titleAr": "كيف أجمع النقاط؟",
+      "answerAr": "تجمع النقاط عند الشراء من المتاجر الشريكة: افتح رمز QR من التطبيق واطلب من المتجر مسحه عند الدفع. تُضاف النقاط إلى رصيدك بعد أن يسجّل المتجر الفاتورة.",
+      "phrases": ["كيف اجمع نقاط", "كيف بتنحسب النقاط", "شلون بكسب نقاط", "كيف بحصل على نقاط", "من وين بتجي النقاط"],
+      "keywords": ["جمع"],
+      "followUpKeys": ["qr.use", "stores.find"],
+      "approved": false
+    },
+    {
+      "key": "points.missing",
+      "category": "POINTS",
+      "resolver": "LAST_PURCHASE",
+      "titleAr": "لم تظهر نقاط عملية شراء",
+      "answerAr": "آخر عملية شراء مسجلة على حسابك كانت في {{storeName}} بقيمة {{amountSyp}} ل.س بتاريخ {{date}}. إذا اشتريت بعدها ولم تظهر النقاط، تأكد أن المتجر مسح رمز QR الخاص بك وسجّل الفاتورة، أو تواصل مع فريق الدعم من الزر أدناه.",
+      "phrases": ["ما نزلت النقاط", "ليش ما انضافت النقاط", "اشتريت وما اجتني نقاط", "النقاط ما وصلت", "وين نقاط اخر فاتورة"],
+      "keywords": ["وصل"],
+      "followUpKeys": ["qr.use"],
+      "approved": false
+    },
+    {
+      "key": "qr.use",
+      "category": "QR",
+      "resolver": null,
+      "titleAr": "كيف أستخدم رمز QR؟",
+      "answerAr": "افتح تبويب كودي في التطبيق وأظهره للمتجر عند الدفع ليقوم بمسحه. الرمز يتجدد تلقائياً لحمايتك، فلا تشاركه بصورة أو رسالة.",
+      "phrases": ["كيف استخدم الكود", "وين الباركود تبعي", "شلون بيمسحولي الكود", "الرمز ما عم يشتغل", "كيف بفرجي الكيو ار للمحل"],
+      "keywords": ["رمز", "مسح"],
+      "followUpKeys": ["points.earn"],
+      "approved": false
+    },
+    {
+      "key": "rewards.cash",
+      "category": "REWARDS",
+      "resolver": null,
+      "titleAr": "كيف أسحب كاش؟",
+      "answerAr": "من تبويب المتجر، في قسم استبدال نقاط بكاش، أدخل عدد النقاط ثم اضغط إرسال طلب الاستبدال. تُحجز النقاط من رصيدك المتاح عند إرسال الطلب: إذا تمت الموافقة عليه تُخصم من رصيدك، وإذا رُفض تعود متاحة لك. لا يمكن إرسال طلب كاش جديد ما دام لديك طلب قيد المراجعة.",
+      "phrases": ["كيف بسحب مصاري", "بدي اسحب كاش", "كيف بصرف النقاط", "تحويل النقاط لمصاري", "كيف اسحب رصيدي"],
+      "keywords": ["سحب"],
+      "followUpKeys": ["wallet.balance"],
+      "approved": false
+    },
+    {
+      "key": "rewards.products",
+      "category": "REWARDS",
+      "resolver": null,
+      "titleAr": "كيف أستبدل النقاط بمنتج؟",
+      "answerAr": "من تبويب المتجر، في قسم منتجات رقمية، اختر المنتج واضغط استبدال. قد يُطلب منك رقم هاتف لبعض المنتجات. تُحجز النقاط من رصيدك المتاح عند إرسال الطلب: إذا تمت الموافقة عليه تُخصم من رصيدك، وإذا رُفض تعود متاحة لك.",
+      "phrases": ["كيف استبدل النقاط", "بدي هديه بالنقاط", "شو المكافات الموجودة", "كيف اخد منتج بالنقاط", "بطاقات شحن بالنقاط"],
+      "keywords": ["مكافاه"],
+      "followUpKeys": ["wallet.balance"],
+      "approved": false
+    },
+    {
+      "key": "stores.find",
+      "category": "STORES",
+      "resolver": "STORES_SEARCH",
+      "titleAr": "أين المتاجر الشريكة؟",
+      "answerAr": "هذه بعض المتاجر الشريكة في محافظتك. ويمكنك مشاهدة المتاجر الموجودة في مدينتك من الصفحة الرئيسية.",
+      "phrases": ["وين المحلات", "شو المتاجر المشاركة", "وين فيني استخدم النقاط", "محلات قريبة مني", "بدي محل شريك"],
+      "keywords": ["متجر"],
+      "followUpKeys": ["offers.current"],
+      "approved": false
+    },
+    {
+      "key": "offers.current",
+      "category": "OFFERS",
+      "resolver": "OFFERS_CURRENT",
+      "titleAr": "ما العروض الحالية؟",
+      "answerAr": "هذه بعض العروض المتاحة حالياً في المتاجر الشريكة في محافظتك.",
+      "phrases": ["شو العروض", "في عروض اليوم", "بدي خصومات", "شو الحسومات الموجودة", "عروض المحلات"],
+      "keywords": ["عرض"],
+      "followUpKeys": ["stores.find"],
+      "approved": false
+    },
+    {
+      "key": "account.info",
+      "category": "ACCOUNT",
+      "resolver": "ACCOUNT_INFO",
+      "titleAr": "معلومات حسابي",
+      "answerAr": "حسابك مسجل باسم {{name}} في محافظة {{governorate}}.",
+      "phrases": ["معلومات حسابي", "شو اسمي بالحساب", "حسابي على اي محافظة", "تفاصيل الحساب"],
+      "keywords": ["حساب"],
+      "followUpKeys": ["account.governorate"],
+      "approved": false
+    },
+    {
+      "key": "account.governorate",
+      "category": "ACCOUNT",
+      "resolver": null,
+      "titleAr": "كيف أغيّر المحافظة؟",
+      "answerAr": "افتح القائمة الجانبية واختر تغيير المحافظة، ثم اختر المحافظة، ثم المدينة إن كانت متاحة.",
+      "phrases": ["كيف غير المحافظة", "بدي غير المدينة", "نقلت لمحافظة تانية", "كيف بدل منطقتي"],
+      "keywords": ["محافظه"],
+      "followUpKeys": ["stores.find"],
+      "approved": false
+    },
+    {
+      "key": "membership.status",
+      "hold": "Draft only: not importable until the loyalty program is enabled and its rules are approved.",
+      "category": "MEMBERSHIP",
+      "resolver": "MEMBERSHIP_STATUS",
+      "titleAr": "ما هو مستواي؟",
+      "answerAr": "مستواك الحالي: {{levelName}}. تجد تفاصيل تقدمك نحو المستوى التالي في صفحة مستواي.",
+      "phrases": ["شو مستواي", "قديش باقيلي للمستوى الذهبي", "كيف بصير ماسي", "مستوى العضوية تبعي", "كيف بترقى"],
+      "keywords": ["مستوى"],
+      "followUpKeys": ["membership.how"],
+      "approved": false
+    },
+    {
+      "key": "membership.how",
+      "hold": "Draft only: not importable until the loyalty program is enabled and its rules are approved.",
+      "category": "MEMBERSHIP",
+      "resolver": "MEMBERSHIP_RULES",
+      "titleAr": "كيف تعمل مستويات العضوية؟",
+      "answerAr": "يُحدد مستواك من مشترياتك خلال آخر {{windowDays}} يوماً: عدد المشتريات، وقيمتها، وعدد الأسابيع التي اشتريت فيها. تُحتسب كل فاتورة تزيد قيمتها عن {{eligibleAmountAboveSyp}} ل.س بكامل قيمتها.",
+      "phrases": ["كيف بتشتغل المستويات", "شو شروط المستوى", "ليش الفاتورة الصغيرة ما انحسبت", "كيف بتنحسب المستويات"],
+      "keywords": ["مستوى"],
+      "followUpKeys": ["membership.status"],
+      "approved": false
+    },
+    {
+      "key": "share.reward",
+      "category": "GENERAL",
+      "resolver": null,
+      "titleAr": "مكافأة مشاركة التطبيق",
+      "answerAr": "شارك التطبيق من القائمة الجانبية (ادعُ أصدقاءك واربح نقاط). تُمنح مكافأة المشاركة مرة واحدة لكل حساب عندما تكون متاحة.",
+      "phrases": ["كيف بشارك التطبيق", "مكافأة الدعوة", "بدي ادعي صحابي", "مشاركة التطبيق مع اصحابي"],
+      "keywords": ["مشاركه", "ادعي"],
+      "followUpKeys": ["wallet.balance"],
+      "approved": false
+    },
+    {
+      "key": "support.contact",
+      "category": "SUPPORT",
+      "resolver": "SUPPORT",
+      "titleAr": "التواصل مع الدعم",
+      "answerAr": "يمكنك التواصل مع فريق الدعم مباشرة عبر واتساب من الزر أدناه.",
+      "phrases": ["بدي احكي مع حدا", "رقم الدعم", "تواصل مع خدمة العملاء", "عندي مشكلة", "بدي موظف"],
+      "keywords": ["دعم"],
+      "followUpKeys": [],
+      "approved": false
+    }
+  ]
+}

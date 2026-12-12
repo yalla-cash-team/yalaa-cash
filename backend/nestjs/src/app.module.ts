@@ -3,11 +3,13 @@ import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AdminModule } from "./admin/admin.module";
+import { AssistantModule } from "./assistant/assistant.module";
 import { envValidationSchema } from "./config/env.validation";
 import { AuthModule } from "./auth/auth.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { RolesGuard } from "./auth/guards/roles.guard";
 import { CustomerModule } from "./customer/customer.module";
+import { MembershipModule } from "./membership/membership.module";
 import { MerchantModule } from "./merchant/merchant.module";
 import { OffersModule } from "./offers/offers.module";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -33,6 +35,8 @@ import { StoresModule } from "./stores/stores.module";
     MerchantModule,
     AdminModule,
     OffersModule,
+    MembershipModule,
+    AssistantModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

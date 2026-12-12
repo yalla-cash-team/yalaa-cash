@@ -1,11 +1,13 @@
 import 'dart:typed_data';
 
+import 'package:yalla_cash_core/src/assistant.dart';
 import 'package:yalla_cash_core/src/data/auth_token_store.dart';
 import 'package:yalla_cash_core/src/city_names.dart';
 import 'package:yalla_cash_core/src/core/failure.dart';
 import 'package:yalla_cash_core/src/customer_notifications.dart';
 import 'package:yalla_cash_core/src/domain/yalla_cash_repository.dart';
 import 'package:yalla_cash_core/src/in_memory_store.dart';
+import 'package:yalla_cash_core/src/membership.dart';
 import 'package:yalla_cash_core/src/models.dart';
 import 'package:yalla_cash_core/src/store_offers.dart';
 
@@ -63,6 +65,39 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
       unreadCount: inbox.where((n) => !n.isRead).length,
     );
   }
+
+  // Membership levels are computed only by the backend; the in-memory demo
+  // never fabricates them, so the program reads as not active.
+  @override
+  Future<MembershipStatus> getMembershipStatus() async {
+    _currentInbox(); // same sign-in requirement as the server
+    return MembershipStatus.disabled;
+  }
+
+  @override
+  Future<MembershipRulesInfo> getMembershipRules() async => MembershipRulesInfo.disabled;
+
+  @override
+  Future<List<MembershipHistoryEntry>> getMembershipHistory() async => const [];
+
+  // The knowledge base lives on the backend; the in-memory demo has none, so
+  // every question goes to human support, like a server with no approved
+  // answers.
+  @override
+  Future<AssistantReply> askAssistant({String? message, String? intentKey}) async {
+    _currentInbox(); // same sign-in requirement as the server
+    return const AssistantReply(
+      queryId: 'demo',
+      outcome: AssistantOutcome.fallback,
+      showSupport: true,
+    );
+  }
+
+  @override
+  Future<List<AssistantTopicGroup>> getAssistantTopics() async => const [];
+
+  @override
+  Future<void> sendAssistantFeedback(String queryId, {required bool helpful}) async {}
 
   /// Only the signed-in customer's own inbox is ever reachable.
   List<CustomerNotification> _currentInbox() {

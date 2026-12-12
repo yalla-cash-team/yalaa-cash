@@ -8,6 +8,7 @@ class CustomerShell extends StatefulWidget {
     required this.darkMode,
     required this.onDarkModeChanged,
     this.cityName,
+    this.assistantHintStore = const SecureAssistantHintStore(),
     super.key,
   });
 
@@ -19,6 +20,9 @@ class CustomerShell extends StatefulWidget {
 
   /// The saved city's name, shown next to the governorate in the drawer.
   final String? cityName;
+
+  /// Remembers that the assistant button's first-use label was seen.
+  final AssistantHintStore assistantHintStore;
 
   @override
   State<CustomerShell> createState() => _CustomerShellState();
@@ -35,6 +39,37 @@ class _CustomerShellState extends State<CustomerShell> {
   final _qrMemo = _PageMemo();
   final _walletMemo = _PageMemo();
   final _rewardsMemo = _PageMemo();
+
+  late final _assistantButton =
+      AssistantButtonController(widget.assistantHintStore);
+
+  /// One assistant conversation per signed-in customer, shared by the drawer
+  /// and the floating button. In memory only; dropped on logout (the shell
+  /// goes away) and when the account changes.
+  late AssistantCubit _assistant = AssistantCubit(widget.repository);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_assistantButton.loadHint());
+  }
+
+  @override
+  void didUpdateWidget(CustomerShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.state.customer?.id != widget.state.customer?.id ||
+        oldWidget.repository != widget.repository) {
+      unawaited(_assistant.close());
+      _assistant = AssistantCubit(widget.repository);
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_assistant.close());
+    _assistantButton.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +156,14 @@ class _CustomerShellState extends State<CustomerShell> {
         onDarkModeChanged: widget.onDarkModeChanged,
         onChangeGovernorate: _changeGovernorate,
         onContact: _contactUsOnWhatsApp,
+        onMembership: () {
+          Navigator.pop(context);
+          _openMembership();
+        },
+        onAssistant: () {
+          Navigator.pop(context);
+          _openAssistant();
+        },
         onRate: _rateAppOnGooglePlay,
         onInvite: () {
           Navigator.pop(context);
@@ -133,9 +176,20 @@ class _CustomerShellState extends State<CustomerShell> {
         // transactions, products, cash requests AND banners) from the server.
         child: RefreshIndicator(
           onRefresh: () => widget.cubit.refresh(),
-          child: IndexedStack(index: selectedIndex, children: pages),
+          child: NotificationListener<UserScrollNotification>(
+            onNotification: _assistantButton.onScroll,
+            child: IndexedStack(index: selectedIndex, children: pages),
+          ),
         ),
       ),
+      // Home only. The end slot is the left side in RTL, above the bottom
+      // navigation and the safe area.
+      floatingActionButton: selectedIndex == 0
+          ? AssistantFloatingButton(
+              controller: _assistantButton,
+              onPressed: _openAssistant,
+            )
+          : null,
       bottomNavigationBar: CustomerNavBar(
         selectedIndex: selectedIndex,
         onSelected: _selectTab,
@@ -149,9 +203,45 @@ class _CustomerShellState extends State<CustomerShell> {
   void _selectTab(int index) {
     final changed = index != selectedIndex;
     setState(() => selectedIndex = index);
+    _assistantButton.show();
     // Re-sync authoritative data when switching sections so Home /
     // Wallet / Rewards never remain stale after admin-side changes.
     if (changed) unawaited(widget.cubit.refresh());
+  }
+
+  void _openMembership() {
+    if (!mounted) return; // opened from the chat after the session ended
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => CustomerMembershipPage(repository: widget.repository),
+    )));
+  }
+
+  void _openAssistant() {
+    _assistantButton.dismissHint();
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => CustomerAssistantPage(
+        cubit: _assistant,
+        onContactSupport: _contactUsOnWhatsApp,
+        onOpenMembership: _openMembership,
+        storeAction: _storeAction,
+      ),
+    )));
+  }
+
+  /// Opens a store the app has loaded; null when it is not in the list (e.g.
+  /// a store in another city of the governorate).
+  VoidCallback? _storeAction(String storeId) {
+    if (!mounted) return null;
+    final store = widget.state.stores
+        .where((s) => s.id == storeId && s.isActive)
+        .firstOrNull;
+    if (store == null) return null;
+    return () {
+      if (!mounted) return;
+      unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => StoreDetailsPage(store: store, cubit: widget.cubit),
+      )));
+    };
   }
 
   /// Two-step location change: governorate, then (when it has cities) city.

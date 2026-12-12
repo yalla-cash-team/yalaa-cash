@@ -1,0 +1,22 @@
+# Disposable PostgreSQL for the membership integration tests
+# (test/integration/membership.pg.spec.ts). Local only, on its own port, with
+# the data held in memory: stopping the container discards it. No password:
+# the port is reachable from this machine only.
+name: yallacash-loyalty-it
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: yallacash-loyalty-it-pg
+    environment:
+      POSTGRES_DB: yallacash_loyalty_it
+      POSTGRES_USER: loyalty_it
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:55433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loyalty_it -d yallacash_loyalty_it"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

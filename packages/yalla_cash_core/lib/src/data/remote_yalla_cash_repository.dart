@@ -1,9 +1,11 @@
 import 'dart:convert';
 
+import 'package:yalla_cash_core/src/assistant.dart';
 import 'package:yalla_cash_core/src/core/failure.dart';
 import 'package:yalla_cash_core/src/customer_notifications.dart';
 import 'package:yalla_cash_core/src/data/yalla_cash_api_client.dart';
 import 'package:yalla_cash_core/src/domain/yalla_cash_repository.dart';
+import 'package:yalla_cash_core/src/membership.dart';
 import 'package:yalla_cash_core/src/models.dart';
 import 'package:yalla_cash_core/src/store_offers.dart';
 
@@ -946,6 +948,44 @@ class RemoteYallaCashRepository implements YallaCashRepository {
     return CustomerNotificationReadResult(
       notification: CustomerNotification.fromJson(json),
       unreadCount: _int(json['unreadCount'] ?? 0),
+    );
+  }
+
+  // ---- Membership levels (the customer id comes from the token) ----
+
+  @override
+  Future<MembershipStatus> getMembershipStatus() async =>
+      MembershipStatus.fromJson(apiMap(await _client.get('/customer/loyalty/status')));
+
+  @override
+  Future<MembershipRulesInfo> getMembershipRules() async =>
+      MembershipRulesInfo.fromJson(apiMap(await _client.get('/customer/loyalty/rules')));
+
+  @override
+  Future<List<MembershipHistoryEntry>> getMembershipHistory() async =>
+      membershipHistoryFromJson(apiMap(await _client.get('/customer/loyalty/history')));
+
+  // ---- Help assistant (the customer id comes from the token) ----
+
+  @override
+  Future<AssistantReply> askAssistant({String? message, String? intentKey}) async =>
+      AssistantReply.fromJson(apiMap(await _client.post(
+        '/customer/assistant/ask',
+        body: {
+          if (message != null) 'message': message,
+          if (intentKey != null) 'intentKey': intentKey,
+        },
+      )));
+
+  @override
+  Future<List<AssistantTopicGroup>> getAssistantTopics() async =>
+      assistantTopicsFromJson(await _client.get('/customer/assistant/topics'));
+
+  @override
+  Future<void> sendAssistantFeedback(String queryId, {required bool helpful}) async {
+    await _client.post(
+      '/customer/assistant/feedback',
+      body: {'queryId': queryId, 'helpful': helpful},
     );
   }
 

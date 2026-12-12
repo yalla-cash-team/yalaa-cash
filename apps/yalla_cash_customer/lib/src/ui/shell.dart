@@ -10,6 +10,14 @@ import 'package:yalla_cash_core/yalla_cash_core.dart';
 import 'package:yalla_cash_customer/src/ui/components.dart';
 import 'package:yalla_cash_customer/src/ui/tokens.dart';
 
+// Screens and the floating button of the shell, exported so the shell (part of
+// customer_app.dart) reaches them through this library's existing import.
+export 'package:yalla_cash_customer/src/features/assistant/assistant_button.dart';
+export 'package:yalla_cash_customer/src/features/assistant/assistant_page.dart'
+    show CustomerAssistantPage;
+export 'package:yalla_cash_customer/src/features/membership/membership_page.dart'
+    show CustomerMembershipPage;
+
 // ---------------------------------------------------------------------------
 // Session restore
 // ---------------------------------------------------------------------------
@@ -438,8 +446,16 @@ class CustomerDrawer extends StatelessWidget {
     required this.onRate,
     required this.onInvite,
     required this.onLogout,
+    this.onMembership,
+    this.onAssistant,
     super.key,
   });
+
+  /// Opens "مستواي". The row is shown only when set.
+  final VoidCallback? onMembership;
+
+  /// Opens "مساعد يلا كاش". The row is shown only when set.
+  final VoidCallback? onAssistant;
 
   final String governorateName;
   final bool darkMode;
@@ -504,6 +520,25 @@ class CustomerDrawer extends StatelessWidget {
                 ],
               ),
             ),
+            if (onMembership != null || onAssistant != null) ...[
+              const _GroupLabel('حسابي في يلا كاش'),
+              _Group(children: [
+                if (onMembership != null)
+                  YcListRow(
+                    icon: Icons.workspace_premium_rounded,
+                    title: 'مستواي',
+                    trailing: chevron(),
+                    onTap: onMembership,
+                  ),
+                if (onAssistant != null)
+                  YcListRow(
+                    icon: Icons.smart_toy_rounded,
+                    title: 'مساعد يلا كاش',
+                    trailing: chevron(),
+                    onTap: onAssistant,
+                  ),
+              ]),
+            ],
             const _GroupLabel('التفضيلات'),
             _Group(children: [
               YcListRow(
