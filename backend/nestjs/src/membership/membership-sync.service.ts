@@ -36,7 +36,15 @@ export interface SyncOptions {
 /// and several API instances cannot duplicate history.
 @Injectable()
 export class MembershipSyncService implements OnApplicationBootstrap, OnModuleDestroy {
-  static readonly INTERVAL_MS = 60_000;
+  /// How often the timer looks whether a run is due. Looking never touches the
+  /// database, so it does not keep a suspended database awake.
+  static readonly TICK_MS = 60_000;
+  /// Time between runs while the program is off (only start dates to store).
+  static readonly IDLE_INTERVAL_MS = 60 * 60_000;
+  /// Time between runs while the program is live. A customer's own level is
+  /// computed on request and does not wait for this; only the stored levels,
+  /// their history and the admin figures do.
+  static readonly LIVE_INTERVAL_MS = 15 * 60_000;
   /// An invoice is stamped before its transaction commits, so each run looks
   /// back a little further than the previous one reached.
   static readonly OVERLAP_MS = 10 * 60_000;
@@ -47,6 +55,8 @@ export class MembershipSyncService implements OnApplicationBootstrap, OnModuleDe
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private lastError: string | null = null;
+  /// 0 = run at the next tick: shortly after startup, and after an admin change.
+  private nextRunAt = 0;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -55,7 +65,8 @@ export class MembershipSyncService implements OnApplicationBootstrap, OnModuleDe
   ) {}
 
   onApplicationBootstrap(): void {
-    this.timer = setInterval(() => void this.tick(), MembershipSyncService.INTERVAL_MS);
+    this.program.onChange(() => (this.nextRunAt = 0));
+    this.timer = setInterval(() => void this.tick(), MembershipSyncService.TICK_MS);
     this.timer.unref();
   }
 
@@ -64,15 +75,24 @@ export class MembershipSyncService implements OnApplicationBootstrap, OnModuleDe
     this.timer = null;
   }
 
-  private async tick(): Promise<void> {
-    if (this.running) return;
+  /// Runs the synchronization if it is due.
+  async tick(now = Date.now()): Promise<void> {
+    // Half a tick of slack, so timer drift cannot add a whole extra minute.
+    if (this.running || now < this.nextRunAt - MembershipSyncService.TICK_MS / 2) return;
     this.running = true;
+    // Also the retry time if this run fails.
+    const scheduled = now + MembershipSyncService.LIVE_INTERVAL_MS;
+    this.nextRunAt = scheduled;
     try {
-      const report = await this.runOnce();
+      const report = await this.runOnce(new Date(now));
+      // An admin change during the run has reset nextRunAt: leave it due.
+      if (!report.live && this.nextRunAt === scheduled) {
+        this.nextRunAt = now + MembershipSyncService.IDLE_INTERVAL_MS;
+      }
       if (report.failures > 0) this.logger.warn(`Membership sync: ${report.failures} customer(s) failed; will retry.`);
       this.lastError = null;
     } catch (error) {
-      // Logged once per distinct failure, not every minute.
+      // Logged once per distinct failure, not on every run.
       const code = error instanceof Prisma.PrismaClientKnownRequestError ? error.code : (error as Error).name;
       if (code !== this.lastError) this.logger.warn(`Membership sync failed (${code}); will retry.`);
       this.lastError = code;

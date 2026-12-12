@@ -24,11 +24,18 @@ export interface ProgramSnapshot {
 export class MembershipProgramService {
   static readonly CACHE_MS = 15_000;
   private cache: { at: number; value: ProgramSnapshot } | null = null;
+  private readonly changeListeners: Array<() => void> = [];
 
   constructor(private readonly prisma: PrismaService) {}
 
+  /// Called after every admin change made through this instance.
+  onChange(listener: () => void): void {
+    this.changeListeners.push(listener);
+  }
+
   invalidate(): void {
     this.cache = null;
+    for (const listener of this.changeListeners) listener();
   }
 
   async snapshot(options: { fresh?: boolean } = {}): Promise<ProgramSnapshot> {

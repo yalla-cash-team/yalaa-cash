@@ -36,7 +36,7 @@ async function main() {
   try {
     if (intents.some(isLoyaltyIntent)) {
       const program = await prisma.loyaltyProgram.findUnique({ where: { id: 1 } });
-      if (!program?.isEnabled || program.referenceValueSyp === null || program.programStartAt === null) {
+      if (!program?.isEnabled || program.referenceValueSyp === null) {
         throw new Error("Refusing to import loyalty answers: the loyalty program is not live.");
       }
     }

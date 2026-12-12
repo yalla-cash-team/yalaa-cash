@@ -183,6 +183,75 @@ describe("membership synchronization", () => {
   });
 });
 
+describe("synchronization schedule", () => {
+  const MINUTE = 60_000;
+  const at = (minutes: number) => NOW.getTime() + minutes * MINUTE;
+  let program: MembershipProgramService;
+  let runs: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW });
+    program = new MembershipProgramService(prisma as any);
+    admin = new MembershipAdminService(prisma as any, program);
+    sync = new MembershipSyncService(prisma as any, program, new MembershipStatusService(prisma as any, program));
+    runs = jest.spyOn(sync, "runOnce");
+  });
+
+  afterEach(() => {
+    sync.onModuleDestroy();
+    jest.useRealTimers();
+  });
+
+  const minutes = (n: number) => jest.advanceTimersByTimeAsync(n * MINUTE);
+
+  it("runs one minute after startup, then hourly while the program is off", async () => {
+    sync.onApplicationBootstrap();
+    await minutes(1);
+    expect(runs).toHaveBeenCalledTimes(1);
+    await minutes(59);
+    expect(runs).toHaveBeenCalledTimes(1);
+    await minutes(1);
+    expect(runs).toHaveBeenCalledTimes(2);
+    await minutes(60);
+    expect(runs).toHaveBeenCalledTimes(3);
+  });
+
+  it("notices activation within a minute, then runs every 15 minutes", async () => {
+    sync.onApplicationBootstrap();
+    await minutes(10);
+    await activate("10000", new Date());
+    await minutes(1);
+    expect(runs).toHaveBeenCalledTimes(2);
+    expect(historyOf(C1)).toHaveLength(1);
+    await minutes(14);
+    expect(runs).toHaveBeenCalledTimes(2);
+    await minutes(1);
+    expect(runs).toHaveBeenCalledTimes(3);
+  });
+
+  it("an admin change during a run is not lost", async () => {
+    runs.mockImplementationOnce(async () => {
+      program.invalidate();
+      return { live: false } as any;
+    });
+    program.onChange(() => ((sync as any).nextRunAt = 0));
+    await sync.tick(at(0));
+    await sync.tick(at(1));
+    expect(runs).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a failed run after 15 minutes, not every minute", async () => {
+    runs.mockRejectedValueOnce(new Error("database unreachable"));
+    jest.spyOn((sync as any).logger, "warn").mockImplementation(() => undefined);
+    await sync.tick(at(0));
+    await sync.tick(at(1));
+    await sync.tick(at(14));
+    expect(runs).toHaveBeenCalledTimes(1);
+    await sync.tick(at(15));
+    expect(runs).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("sync state migration", () => {
   const sql = readFileSync(
     join(__dirname, "..", "prisma", "migrations", "20261212140000_loyalty_sync_state", "migration.sql"),
