@@ -41,7 +41,11 @@ class CustomerHomePage extends StatelessWidget {
         const SizedBox(height: YcSpace.md),
         _HomeBannerCarousel(banners: banners),
       ],
-      const SizedBox(height: YcSpace.xl),
+      // With page dots under the carousel, the space after it is shortened by
+      // the dots row so the banner-to-section distance is the same either way.
+      SizedBox(
+        height: banners.length > 1 ? YcSpace.xl - _bannerDotsSlot : YcSpace.xl,
+      ),
       const YcSectionHeader('المحلات الحصرية بمدينتك'),
       const SizedBox(height: YcSpace.sm),
       if (stores.isEmpty)
@@ -185,39 +189,65 @@ class _QuickAction extends StatelessWidget {
   }
 }
 
-/// Banner artwork is designed at 1200 x 500 px (2.4 : 1). The carousel keeps
-/// that ratio at every screen width, so the height scales with the width.
+/// Banner artwork is designed at 1200 x 500 px (2.4 : 1). The active banner
+/// keeps that ratio at every screen width, so its height scales with its width.
 const double _bannerAspectRatio = 1200 / 500;
 
 /// How long each ad stays on screen before the carousel advances.
-const Duration _bannerInterval = Duration(seconds: 5);
+const Duration _bannerInterval = Duration(seconds: 3);
 
 /// How long a banner whose image failed to load is left out of the automatic
 /// rotation before it is tried again.
 const Duration _bannerRetryAfter = Duration(seconds: 60);
 
-/// Advertising banner carousel with automatic rotation every 5 seconds and a
-/// page indicator. Manual swipe keeps working (PageView's normal gesture
-/// handling), and auto-rotation continues from wherever the user last swiped
-/// to, rather than resetting.
+/// How long the automatic slide to the next banner takes.
+const Duration _bannerSlide = Duration(milliseconds: 550);
+
+/// Space between neighbouring banners. With the page gutter this leaves
+/// `gutter - gap` of each neighbour showing beside the active banner.
+const double _bannerGap = 8;
+
+/// Corner radius of every banner card.
+const double _bannerRadius = 22;
+
+/// Neighbouring banners are drawn slightly smaller than the active one.
+const double _bannerNeighbourScale = .96;
+
+/// Page indicator row below the banner: gap above it and its own height. The
+/// space after the carousel in [CustomerHomePage] is shortened by their sum so
+/// the distance from the banner to the next section never changes.
+const double _bannerDotsGap = 8;
+const double _bannerDotsHeight = 6;
+const double _bannerDotsSlot = _bannerDotsGap + _bannerDotsHeight;
+
+/// The carousel loops forever; it starts this many laps into the virtual page
+/// range so it can also be swiped backwards from the first banner.
+const int _bannerLoopLaps = 500;
+
+/// Premium promotional carousel: the active banner sits in the page grid
+/// (exactly as wide as the cards around it), with a sliver of the previous and
+/// next banners showing in the gutter on either side. Rotates automatically
+/// every 3 seconds with a smooth slide, supports manual swiping (also in RTL),
+/// and shows its page indicator below the banners.
+///
+/// Every banner is shown whole: `BoxFit.contain` on a neutral background, so a
+/// 1200 x 500 ad fills its card exactly and any other ratio is letterboxed,
+/// never cropped or stretched.
 ///
 /// Automatic rotation never shows an unready banner:
 ///
 /// * The next banner's image is **precached** (decoded into the image cache,
-///   with the exact provider the page uses) before anything changes. Until it
-///   is ready the current banner simply stays on screen, however slow the
-///   connection is.
+///   with the exact provider the page uses) before anything moves. Until it is
+///   ready the current banner simply stays, however slow the connection is.
 /// * A banner whose image **fails** to load is skipped (and retried after
 ///   [_bannerRetryAfter]); if none of the others can be shown, the current one
 ///   stays. A failed banner is still reachable by swiping, where it shows its
 ///   quiet error icon.
-/// * The change is a **250ms crossfade**: the page switches underneath while a
-///   copy of the outgoing banner fades out on top, so there is no blank or
-///   half-loaded frame at any point. With reduced motion the ad changes at
-///   once, at the same cadence, with no fade.
+/// * With reduced motion the ad changes at once, at the same cadence.
 ///
 /// Rotation pauses while the Home tab is hidden (another tab is showing) and
-/// while the app is in the background, and resumes when it is visible again.
+/// while the app is in the background. A manual swipe pauses it too; it
+/// resumes one full interval (3 seconds) after the swipe has settled.
 class _HomeBannerCarousel extends StatefulWidget {
   const _HomeBannerCarousel({required this.banners});
 
@@ -228,33 +258,46 @@ class _HomeBannerCarousel extends StatefulWidget {
 }
 
 class _HomeBannerCarouselState extends State<_HomeBannerCarousel>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
-  final PageController _controller = PageController();
-  late final AnimationController _fade = AnimationController(
-    vsync: this,
-    duration: YcMotion.medium,
-  )..addStatusListener(_onFadeStatus);
-  late final Animation<double> _fadeOpacity = Tween<double>(begin: 1, end: 0)
-      .animate(CurvedAnimation(parent: _fade, curve: YcMotion.standard));
+    with WidgetsBindingObserver {
+  PageController? _controller;
+  double? _fraction;
+
+  /// Bumped when the banner list is replaced, so the pager starts over (new
+  /// controller on the first page) instead of jumping within the old one.
+  int _generation = 0;
   Timer? _timer;
-  int _page = 0;
   bool _visible = true;
   bool _foreground = true;
+  bool _dragging = false;
 
-  /// Index of the outgoing banner while it fades out on top, else null.
-  int? _fadeFrom;
+  /// The page the carousel is on, counted in the looping virtual range; the
+  /// banner it shows is `_virtualPage % banners.length`.
+  late int _virtualPage = _basePage(widget.banners.length);
+
+  /// The banner index the page indicator shows. Only the indicator listens, so
+  /// a page change never rebuilds the pages.
+  late final ValueNotifier<int> _index = ValueNotifier<int>(0);
 
   /// Decode width (physical px) the pages use, measured from the layout.
   /// Precaching uses the same value so the cache key matches the page's.
   int? _cacheWidth;
 
   /// Bumped whenever a pending advance must be abandoned (rotation paused,
-  /// banner list replaced, disposed).
+  /// banner list replaced, user took over, disposed).
   int _epoch = 0;
   bool _advancing = false;
 
-  /// When each banner's image last failed to load (by banner id).
+  /// When each banner's image last failed to load (by banner id). Filled by
+  /// the precache below and by the pages themselves: a neighbour that peeks in
+  /// already tries its image, so a failure there must not be requested again
+  /// on the next tick.
   final Map<String, DateTime> _failedAt = {};
+
+  /// Bumped for a banner whose image failed earlier but loads now, so its page
+  /// (still showing the error icon) loads the image again, from the cache.
+  final Map<String, int> _recovered = {};
+
+  static int _basePage(int count) => count * _bannerLoopLaps;
 
   @override
   void initState() {
@@ -278,7 +321,6 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel>
     final foreground = state == AppLifecycleState.resumed;
     if (foreground != _foreground) {
       _foreground = foreground;
-      if (_fadeFrom != null) setState(_cancelFade);
       _restartTimer();
     }
   }
@@ -288,16 +330,23 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel>
     super.didUpdateWidget(oldWidget);
     // The banner list can change (e.g. after a governorate switch) to a
     // different length or different banners at the same length. Either way,
-    // reset to the first page so we never try to show an index that no longer
-    // exists in the new list, then restart the rotation timer to match the
-    // new list.
+    // go back to the first banner so we never show an index that no longer
+    // exists in the new list, then restart the rotation timer to match.
     final changed = oldWidget.banners.length != widget.banners.length ||
         !_sameBannerIds(oldWidget.banners, widget.banners);
     if (changed) {
-      _page = 0;
-      _cancelFade();
-      if (_controller.hasClients && widget.banners.isNotEmpty) {
-        _controller.jumpToPage(0);
+      _dragging = false;
+      _virtualPage = _basePage(widget.banners.length);
+      _index.value = 0;
+      _generation++;
+      // The pager starts over on the first banner with a fresh controller (a
+      // single banner is a static card and needs none).
+      final controller = _controller;
+      _controller = null;
+      _fraction = null;
+      if (controller != null) {
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => controller.dispose());
       }
       _restartTimer();
     }
@@ -311,6 +360,29 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel>
     return true;
   }
 
+  /// The controller for pages that are [fraction] of the viewport wide. A
+  /// controller's fraction is fixed, so a new one (starting on the current
+  /// page) replaces it only if the layout width changes (rotation, split
+  /// screen).
+  PageController _controllerFor(double fraction) {
+    final existing = _controller;
+    if (existing != null && (_fraction! - fraction).abs() < 1e-4) {
+      return existing;
+    }
+    _fraction = fraction;
+    final next = _controller = PageController(
+      viewportFraction: fraction,
+      initialPage: _virtualPage,
+      // The page is a position in this list's loop, never worth restoring
+      // from PageStorage (it would be stale after the list changes).
+      keepPage: false,
+    );
+    if (existing != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => existing.dispose());
+    }
+    return next;
+  }
+
   void _restartTimer() {
     _timer?.cancel();
     _timer = null;
@@ -318,12 +390,38 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel>
     // timer / banner list / visibility.
     _epoch++;
     _advancing = false;
-    _cancelFade();
-    if (widget.banners.length < 2 || !_visible || !_foreground) return;
+    if (widget.banners.length < 2 || !_visible || !_foreground || _dragging) {
+      return;
+    }
     _timer = Timer.periodic(_bannerInterval, (_) {
-      if (!mounted || !_controller.hasClients || _advancing) return;
+      final controller = _controller;
+      if (!mounted ||
+          controller == null ||
+          !controller.hasClients ||
+          _advancing) {
+        return;
+      }
       unawaited(_advance());
     });
+  }
+
+  /// The user took hold of the carousel: nothing moves on its own until the
+  /// swipe (and its settling) is over.
+  void _onUserScrollStart() {
+    if (_dragging) return;
+    _dragging = true;
+    _timer?.cancel();
+    _timer = null;
+    _epoch++;
+    _advancing = false;
+  }
+
+  /// The swipe has settled: automatic rotation starts a fresh interval from
+  /// here, so it never fires right after (or during) a manual swipe.
+  void _onUserScrollEnd() {
+    if (!_dragging) return;
+    _dragging = false;
+    _restartTimer();
   }
 
   /// Moves to the next banner that is ready to show, or stays on the current
@@ -334,17 +432,21 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel>
     final count = widget.banners.length;
     if (count < 2) return;
     final epoch = _epoch;
-    final from = _page;
+    final from = _virtualPage;
     _advancing = true;
     try {
       for (var step = 1; step < count; step++) {
-        final index = (from + step) % count;
-        final ready = await _ready(widget.banners[index]);
+        final target = from + step;
+        final ready = await _ready(widget.banners[target % count]);
         // The rotation was paused or replaced, or the user swiped elsewhere
         // while waiting: do not move anything.
-        if (!mounted || epoch != _epoch || _page != from) return;
+        if (!mounted || epoch != _epoch || _virtualPage != from) return;
         if (!ready) continue;
-        _show(index, from);
+        _slideTo(target);
+        // Every banner gets a full interval from the moment it appears. Without
+        // this a slow image that arrives just before the next tick would be
+        // followed by another change almost at once.
+        _restartTimer();
         return;
       }
     } finally {
@@ -373,36 +475,27 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel>
       _failedAt[banner.id] = DateTime.now();
       return false;
     }
-    _failedAt.remove(banner.id);
+    if (_failedAt.remove(banner.id) != null && mounted) {
+      setState(() => _recovered[banner.id] = (_recovered[banner.id] ?? 0) + 1);
+    }
     return true;
   }
 
-  /// Shows [index] (whose image is ready) in place of [from].
-  void _show(int index, int from) {
+  /// Slides to [target] (a banner whose image is ready), always forwards.
+  void _slideTo(int target) {
+    final controller = _controller;
+    if (controller == null || !controller.hasClients) return;
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (reduced) {
-      // Reduced motion: change ad at the same cadence, without any fade.
-      _controller.jumpToPage(index);
+      // Reduced motion: change ad at the same cadence, without sliding.
+      controller.jumpToPage(target);
       return;
     }
-    // The page switches underneath in the same frame the outgoing copy
-    // appears on top, so there is never a frame with neither image painted.
-    setState(() => _fadeFrom = from);
-    _controller.jumpToPage(index);
-    _fade.forward(from: 0);
-  }
-
-  void _onFadeStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed && mounted) {
-      setState(() => _fadeFrom = null);
-    }
-  }
-
-  /// Ends any crossfade at once. Does not rebuild by itself: call it from a
-  /// path that is already rebuilding, or inside setState.
-  void _cancelFade() {
-    _fade.stop();
-    _fadeFrom = null;
+    unawaited(controller.animateToPage(
+      target,
+      duration: _bannerSlide,
+      curve: Curves.easeInOutCubic,
+    ));
   }
 
   @override
@@ -410,8 +503,8 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel>
     WidgetsBinding.instance.removeObserver(this);
     _epoch++;
     _timer?.cancel();
-    _fade.dispose();
-    _controller.dispose();
+    _controller?.dispose();
+    _index.dispose();
     super.dispose();
   }
 
@@ -443,137 +536,189 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel>
   /// One banner's picture on the neutral background: BoxFit.contain shows the
   /// whole ad, and the background fills any leftover space when the image
   /// ratio differs from 2.4 : 1. A failed image (404, network hiccup, stale
-  /// URL) shows a quiet icon on just that banner.
-  Widget _bannerPicture(Banner banner, Color fill) => ColoredBox(
+  /// URL) shows a quiet icon on just that banner; for [_bannerRetryAfter]
+  /// after a failure the page shows that icon straight away instead of asking
+  /// the network again every time the page is rebuilt.
+  Widget _bannerPicture(Banner banner, Color fill) {
+    const failedIcon = Center(child: Icon(Icons.image_not_supported_outlined));
+    if (banner.imageUrl.isEmpty) {
+      return ColoredBox(
         color: fill,
-        child: banner.imageUrl.isEmpty
-            ? const Center(child: Icon(Icons.image_outlined))
-            : YcNetworkImage(
-                banner.imageUrl,
-                semanticLabel: banner.title,
-                cacheWidth: _cacheWidth,
-                error: const Center(
-                  child: Icon(Icons.image_not_supported_outlined),
-                ),
-              ),
+        child: const Center(child: Icon(Icons.image_outlined)),
       );
+    }
+    final failedAt = _failedAt[banner.id];
+    if (failedAt != null) {
+      if (DateTime.now().difference(failedAt) < _bannerRetryAfter) {
+        return ColoredBox(color: fill, child: failedIcon);
+      }
+      _failedAt.remove(banner.id); // time to try again
+    }
+    return ColoredBox(
+      color: fill,
+      child: YcNetworkImage(
+        banner.imageUrl,
+        key: ValueKey<int>(_recovered[banner.id] ?? 0),
+        // A neighbour can finish loading while it slides into view: it must
+        // never be half-faded then.
+        fadeIn: false,
+        semanticLabel: banner.title,
+        cacheWidth: _cacheWidth,
+        error: Builder(builder: (context) {
+          _failedAt.putIfAbsent(banner.id, DateTime.now);
+          return failedIcon;
+        }),
+      ),
+    );
+  }
+
+  /// One banner as a rounded card with a soft shadow. A null tap handler makes
+  /// it a no-op tap target without affecting the pager's horizontal swipe:
+  /// swipe and tap coexist normally in Flutter's gesture arena.
+  Widget _bannerCard(Banner banner, Color fill) {
+    final externalUrl = _validExternalBannerUrl(banner.targetUrl);
+    final radius = BorderRadius.circular(_bannerRadius);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: dark
+                ? Colors.black.withValues(alpha: .35)
+                : YallaColors.navy.withValues(alpha: .14),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: GestureDetector(
+          onTap: externalUrl == null ? null : () => _openBannerUrl(externalUrl),
+          child: _bannerPicture(banner, fill),
+        ),
+      ),
+    );
+  }
+
+  /// Page [virtual] of the pager: its card with the page gap around it, drawn
+  /// a little smaller the further it is from the centre. The scaling is
+  /// anchored at the edge facing the active banner, so the sliver that shows
+  /// beside it keeps its width.
+  Widget _pagerPage(
+    PageController controller,
+    int virtual,
+    Banner banner,
+    Color fill,
+  ) {
+    final card = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: _bannerGap / 2),
+      child: _bannerCard(banner, fill),
+    );
+    return AnimatedBuilder(
+      animation: controller,
+      child: card,
+      builder: (context, child) {
+        final page = controller.hasClients && controller.position.haveDimensions
+            ? controller.page!
+            : _virtualPage.toDouble();
+        final offset = virtual - page;
+        final scale =
+            1 - (1 - _bannerNeighbourScale) * offset.abs().clamp(0.0, 1.0);
+        return Transform.scale(
+          scale: scale,
+          // Later pages sit further along the scroll direction (right in LTR,
+          // left in RTL), so their near edge is their start side.
+          alignment: offset > 0
+              ? AlignmentDirectional.centerStart
+              : AlignmentDirectional.centerEnd,
+          child: child,
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final fill = Theme.of(context).colorScheme.surfaceContainerHighest;
+    final scheme = Theme.of(context).colorScheme;
+    final fill = scheme.surfaceContainerHighest;
     final count = widget.banners.length;
-    final fadeFrom = _fadeFrom;
     // Its own repaint boundary: rotating ads never repaint the page around.
     return RepaintBoundary(
-      child: AspectRatio(
-        aspectRatio: _bannerAspectRatio,
-        // One rounded clip wraps the WHOLE carousel viewport rather than each
-        // page. Clipping per page left the viewport's own square edge exposed
-        // while two ads were mid-slide, so the incoming image briefly showed
-        // sharp corners. Here every frame (outgoing and incoming ads, loading
-        // and error placeholders, the page dots) is cut to the same rounded
-        // rectangle.
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: _bannerAspectRatio,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                // Each page is exactly this wide: its decode width, shared
+                final slot = constraints.maxWidth;
+                // Each banner is exactly this wide: its decode width, shared
                 // with precaching so the precached image is the one painted.
-                _cacheWidth =
-                    YcNetworkImage.decodeWidth(context, constraints.maxWidth);
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    NotificationListener<UserScrollNotification>(
-                      // A manual swipe takes over at once: drop the fade
-                      // overlay so it never covers the page being dragged.
-                      onNotification: (notification) {
-                        if (notification.direction != ScrollDirection.idle &&
-                            _fadeFrom != null) {
-                          setState(_cancelFade);
-                        }
-                        return false;
+                _cacheWidth = YcNetworkImage.decodeWidth(context, slot);
+                if (count < 2) {
+                  return _bannerCard(widget.banners.first, fill);
+                }
+                // The pager spans the whole screen (the page gutter on both
+                // sides of this slot), so the neighbours show beside the
+                // active banner, which is exactly the slot wide.
+                final viewport = slot + 2 * YcSpace.gutter;
+                final controller =
+                    _controllerFor((slot + _bannerGap) / viewport);
+                return OverflowBox(
+                  minWidth: viewport,
+                  maxWidth: viewport,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      if (notification.depth != 0) return false;
+                      if (notification is ScrollStartNotification &&
+                          notification.dragDetails != null) {
+                        _onUserScrollStart();
+                      } else if (notification is ScrollEndNotification) {
+                        _onUserScrollEnd();
+                      }
+                      return false;
+                    },
+                    child: PageView.builder(
+                      key: ValueKey<(double, int)>(
+                          (controller.viewportFraction, _generation)),
+                      controller: controller,
+                      // Cards cast their own shadow below the viewport.
+                      clipBehavior: Clip.none,
+                      onPageChanged: (virtual) {
+                        _virtualPage = virtual;
+                        final length = widget.banners.length;
+                        if (length > 0) _index.value = virtual % length;
                       },
-                      child: PageView.builder(
-                        controller: _controller,
-                        // The ClipRRect above is the single clip; skip
-                        // PageView's own.
-                        clipBehavior: Clip.none,
-                        itemCount: count,
-                        onPageChanged: (index) => setState(() => _page = index),
-                        itemBuilder: (context, index) {
-                          final banner = widget.banners[index];
-                          final externalUrl =
-                              _validExternalBannerUrl(banner.targetUrl);
-                          return GestureDetector(
-                            // A null onTap makes this a no-op tap target
-                            // without affecting PageView's own horizontal
-                            // swipe gesture — swipe and this tap detector
-                            // coexist normally in Flutter's gesture arena, no
-                            // special handling needed.
-                            onTap: externalUrl == null
-                                ? null
-                                : () => _openBannerUrl(externalUrl),
-                            child: _bannerPicture(banner, fill),
-                          );
-                        },
+                      itemBuilder: (context, virtual) => _pagerPage(
+                        controller,
+                        virtual,
+                        widget.banners[virtual % count],
+                        fill,
                       ),
                     ),
-                    // The outgoing banner, fading out over the new one. It is
-                    // painted from the image cache (already loaded), is not
-                    // interactive and is hidden from screen readers.
-                    if (fadeFrom != null && fadeFrom < count)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: ExcludeSemantics(
-                            child: FadeTransition(
-                              key: const Key('banner-crossfade'),
-                              opacity: _fadeOpacity,
-                              child: _bannerPicture(
-                                widget.banners[fadeFrom],
-                                fill,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (count > 1)
-                      PositionedDirectional(
-                        start: 0,
-                        end: 0,
-                        bottom: YcSpace.xs,
-                        child: Center(
-                          child: DecoratedBox(
-                            // A soft scrim keeps the dots readable on any ad.
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: .28),
-                              borderRadius:
-                                  BorderRadius.circular(YcRadius.pill),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 4,
-                              ),
-                              child: YcPageDots(
-                                count: count,
-                                index: _page.clamp(0, count - 1),
-                                activeColor: Colors.white,
-                                inactiveColor:
-                                    Colors.white.withValues(alpha: .5),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
                 );
               },
             ),
           ),
-        ),
+          if (count > 1) ...[
+            const SizedBox(height: _bannerDotsGap),
+            ValueListenableBuilder<int>(
+              valueListenable: _index,
+              builder: (context, index, _) => Center(
+                child: YcPageDots(
+                  count: count,
+                  index: index.clamp(0, count - 1),
+                  activeColor: scheme.primary,
+                  inactiveColor: scheme.onSurface.withValues(alpha: .2),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

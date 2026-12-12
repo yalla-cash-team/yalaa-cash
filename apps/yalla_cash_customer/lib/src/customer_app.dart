@@ -3,8 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart'
-    show RenderAbstractViewport, ScrollDirection;
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/material.dart' hide Banner;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_sign_in/google_sign_in.dart';

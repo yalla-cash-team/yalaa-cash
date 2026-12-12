@@ -8,12 +8,13 @@ import 'package:yalla_cash_core/yalla_cash_core.dart';
 import 'package:yalla_cash_customer/src/customer_app.dart';
 import 'package:yalla_cash_customer/src/ui/customer_theme.dart';
 
-/// Regression tests for the home banner carousel's rounded clipping.
+/// Regression tests for the home banner carousel's rounded corners.
 ///
-/// Bug: each page was rounded on its own, so while the carousel slid between
-/// ads, the page pieces meeting the viewport edge showed square corners.
-/// The whole carousel viewport must stay clipped to one rounded rectangle on
-/// every frame.
+/// The carousel is a center-focused pager: every banner is its own rounded
+/// card (with a soft shadow), the active one on the page grid and its
+/// neighbours beside it. A card must never show square corners, at rest or
+/// while sliding, and nothing may clip the pager itself (that would cut the
+/// neighbouring cards and the shadows).
 
 Banner _banner(String id, String url) => Banner(
       id: id,
@@ -67,20 +68,25 @@ Future<void> _pumpHome(
 
 final _pageView = find.byType(PageView);
 
-ScrollPosition _position(WidgetTester tester) => tester
-    .state<ScrollableState>(
-      find.descendant(of: _pageView, matching: find.byType(Scrollable)),
-    )
-    .position;
+/// The carousel's 2.4:1 slot: exactly where the active banner sits.
+final _slotFinder =
+    find.ancestor(of: _pageView, matching: find.byType(AspectRatio));
+
+/// The loop starts this many laps in (see `_bannerLoopLaps`).
+int _base(int count) => count * 500;
+
+PageController _controller(WidgetTester tester) =>
+    tester.widget<PageView>(_pageView).controller!;
+
+double _page(WidgetTester tester) => _controller(tester).page!;
 
 /// Image of the nearest repaint boundary ABOVE the carousel box, i.e. the
-/// carousel exactly as it is painted, clip included. Pixels outside the
-/// clip stay transparent.
+/// carousel exactly as it is painted. The slot is its top-left; pixels outside
+/// every card stay transparent (the shadows are faint, semi-transparent).
 Future<({ui.Image image, ByteData bytes})> _captureCarousel(
   WidgetTester tester,
 ) async {
-  final box = find.ancestor(of: _pageView, matching: find.byType(AspectRatio));
-  RenderObject? node = tester.renderObject(box.first);
+  RenderObject? node = tester.renderObject(_slotFinder.first);
   while (node != null && node is! RenderRepaintBoundary) {
     node = node.parent;
   }
@@ -93,20 +99,42 @@ Future<({ui.Image image, ByteData bytes})> _captureCarousel(
 int _alpha(({ui.Image image, ByteData bytes}) c, int x, int y) =>
     c.bytes.getUint8((y * c.image.width + x) * 4 + 3);
 
-/// Pixels just inside each corner of the carousel box that lie OUTSIDE a
-/// 22px rounded rectangle, so they must be transparent.
-void _expectRoundedCorners(({ui.Image image, ByteData bytes}) c, String when) {
-  final w = c.image.width;
-  final h = c.image.height;
+/// Pixels just inside each corner of the active banner's slot that lie
+/// OUTSIDE a 22px rounded rectangle: an unclipped (square) opaque banner would
+/// paint them solid, a rounded one leaves them clear apart from the faint
+/// shadow.
+void _expectRoundedCorners(
+  WidgetTester tester,
+  ({ui.Image image, ByteData bytes}) c,
+  String when,
+) {
+  final w = tester.getSize(_slotFinder.first).width.round();
+  final h = tester.getSize(_slotFinder.first).height.round();
   for (final (x, y) in [
     (3, 1),
     (w - 4, 1),
     (3, h - 2),
     (w - 4, h - 2),
   ]) {
-    expect(_alpha(c, x, y), 0, reason: '$when: corner ($x,$y) must be clipped');
+    expect(_alpha(c, x, y), lessThan(100),
+        reason: '$when: corner ($x,$y) must be clipped');
   }
   expect(_alpha(c, w ~/ 2, h ~/ 2), 255, reason: '$when: centre is painted');
+}
+
+/// Every banner card has its own rounded antialiased clip, and the pager
+/// itself is not clipped by anything.
+void _expectCardsRounded(WidgetTester tester, String when) {
+  final clips = find.descendant(of: _pageView, matching: find.byType(ClipRRect));
+  expect(clips, findsAtLeastNWidgets(2), reason: '$when: cards are built');
+  for (var i = 0; i < clips.evaluate().length; i++) {
+    final clip = tester.widget<ClipRRect>(clips.at(i));
+    expect(clip.borderRadius, BorderRadius.circular(22), reason: when);
+    expect(clip.clipBehavior, Clip.antiAlias, reason: when);
+  }
+  expect(find.ancestor(of: _pageView, matching: find.byType(ClipRRect)),
+      findsNothing,
+      reason: '$when: nothing clips the pager and its neighbours');
 }
 
 void main() {
@@ -115,7 +143,7 @@ void main() {
       ('no image', ''),
       ('failed image', 'https://invalid.example/ad.png'),
     ]) {
-      testWidgets('$b / $label: corners stay rounded at rest and mid-change',
+      testWidgets('$b / $label: cards stay rounded at rest and mid-slide',
           (tester) async {
         await _pumpHome(
           tester,
@@ -129,71 +157,54 @@ void main() {
           e = tester.takeException();
         }
 
-        _expectRoundedCorners(await _captureCarousel(tester), 'at rest');
+        _expectRoundedCorners(tester, await _captureCarousel(tester), 'at rest');
+        _expectCardsRounded(tester, 'at rest');
 
-        // Rotation fires at 5s. Premium redesign: the next ad is precached
-        // and then crossfades in (250ms) instead of sliding.
-        await tester.pump(const Duration(seconds: 5));
-        await tester.pump(const Duration(milliseconds: 125));
-        final width = _position(tester).viewportDimension;
+        // Rotation fires at 3s. The next ad is precached and then slides in.
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(const Duration(milliseconds: 150));
         if (url.isEmpty) {
-          // Nothing to load: the page changes at once and the outgoing ad
-          // fades out on top. Every frame stays inside the rounded clip.
-          expect(_position(tester).pixels, closeTo(width, 1));
-          expect(find.byKey(const Key('banner-crossfade')), findsOneWidget,
-              reason: 'must be genuinely mid-crossfade');
-          _expectRoundedCorners(await _captureCarousel(tester), 'mid-fade');
-          for (var i = 0; i < 5; i++) {
-            await tester.pump(const Duration(milliseconds: 30));
-            _expectRoundedCorners(
-                await _captureCarousel(tester), 'frame ${i + 1}');
+          // Nothing to load: the slide starts at once and is genuinely under
+          // way. Every card stays rounded on every frame.
+          expect(_page(tester), greaterThan(_base(3)));
+          expect(_page(tester), lessThan(_base(3) + 1));
+          for (var i = 0; i < 6; i++) {
+            _expectCardsRounded(tester, 'mid-slide frame $i');
+            await tester.pump(const Duration(milliseconds: 40));
           }
         } else {
           // A banner whose image fails to load is skipped: the current ad
           // stays (see premium_banner_carousel_test for the full cases).
-          expect(_position(tester).pixels, 0);
-          expect(find.byKey(const Key('banner-crossfade')), findsNothing);
-          _expectRoundedCorners(await _captureCarousel(tester), 'skipped');
+          expect(_page(tester), _base(3).toDouble());
+          _expectRoundedCorners(
+              tester, await _captureCarousel(tester), 'skipped');
         }
 
         await tester.pumpAndSettle(const Duration(milliseconds: 50));
-        _expectRoundedCorners(await _captureCarousel(tester), 'settled');
+        _expectRoundedCorners(tester, await _captureCarousel(tester), 'settled');
+        _expectCardsRounded(tester, 'settled');
         await tester.pumpWidget(const SizedBox());
       });
     }
   }
 
-  testWidgets('one rounded clip wraps the whole PageView, none per page',
+  testWidgets('each banner card has its own rounded clip; none wraps the pager',
       (tester) async {
     await _pumpHome(tester, [_banner('a', ''), _banner('b', '')]);
-    final outer =
-        find.ancestor(of: _pageView, matching: find.byType(ClipRRect));
-    expect(outer, findsOneWidget);
-    expect(
-      tester.widget<ClipRRect>(outer).borderRadius,
-      BorderRadius.circular(22),
-    );
-    expect(tester.widget<ClipRRect>(outer).clipBehavior, Clip.antiAlias);
-    expect(
-      find.descendant(of: _pageView, matching: find.byType(ClipRRect)),
-      findsNothing,
-    );
+    _expectCardsRounded(tester, 'two banners');
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('rotation timing: still at rest at 4.9s, moves at 5s (was 2s)',
+  testWidgets('rotation timing: still at rest at 2.9s, moves at 3s (was 5s)',
       (tester) async {
     await _pumpHome(tester, [_banner('a', ''), _banner('b', '')]);
-    await tester.pump(const Duration(milliseconds: 4900));
-    expect(_position(tester).pixels, 0);
-    await tester.pump(const Duration(milliseconds: 150)); // timer at 5s + frame
+    await tester.pump(const Duration(milliseconds: 2900));
+    expect(_page(tester), _base(2));
+    await tester.pump(const Duration(milliseconds: 150)); // timer at 3s + frame
     await tester.pump(const Duration(milliseconds: 100));
-    expect(_position(tester).pixels, greaterThan(0));
+    expect(_page(tester), greaterThan(_base(2)));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
-    expect(
-      _position(tester).pixels,
-      closeTo(_position(tester).viewportDimension, 1),
-    );
+    expect(_page(tester), _base(2) + 1);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -202,7 +213,7 @@ void main() {
     // RTL: the next ad is reached by swiping to the right.
     await tester.drag(_pageView, const Offset(300, 0));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
-    expect(_position(tester).pixels, greaterThan(0));
+    expect(_page(tester), greaterThan(_base(2)));
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -212,16 +223,15 @@ void main() {
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await _pumpHome(tester, [_banner('a', ''), _banner('b', '')]);
-    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 16));
-    final width = _position(tester).viewportDimension;
     // Exactly one full page, never an in-between offset.
-    expect(_position(tester).pixels, closeTo(width, 1));
-    _expectRoundedCorners(await _captureCarousel(tester), 'after jump');
+    expect(_page(tester), _base(2) + 1);
+    _expectRoundedCorners(tester, await _captureCarousel(tester), 'after jump');
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('320dp: rounded at rest and mid-fade', (tester) async {
+  testWidgets('320dp: rounded at rest and mid-slide', (tester) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -246,10 +256,12 @@ void main() {
         ),
       ),
     );
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pump(const Duration(milliseconds: 125));
-    expect(find.byKey(const Key('banner-crossfade')), findsOneWidget);
-    _expectRoundedCorners(await _captureCarousel(tester), '320dp mid-fade');
+    await tester.pump(const Duration(milliseconds: 50));
+    _expectRoundedCorners(tester, await _captureCarousel(tester), '320dp rest');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(_page(tester), greaterThan(_base(2)));
+    _expectCardsRounded(tester, '320dp mid-slide');
     await tester.pumpWidget(const SizedBox());
   });
 }

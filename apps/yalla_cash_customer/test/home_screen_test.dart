@@ -509,20 +509,25 @@ void main() {
       }
     });
 
-    testWidgets('carousel keeps its single rounded clip around the PageView',
+    testWidgets('every banner card is rounded; nothing clips the pager',
         (tester) async {
       await _pump(tester,
           points: _points(10), banners: [_banner('a'), _banner('b')]);
-      final clip = find.ancestor(
-          of: find.byType(PageView), matching: find.byType(ClipRRect));
-      expect(clip, findsOneWidget);
-      expect(tester.widget<ClipRRect>(clip).borderRadius,
-          BorderRadius.circular(22));
+      // The center-focused pager shows the active banner and slivers of its
+      // neighbours: each is its own rounded card, so nothing may clip the
+      // pager as a whole (that would cut the neighbours and the shadows).
       expect(
-        find.descendant(
+        find.ancestor(
             of: find.byType(PageView), matching: find.byType(ClipRRect)),
         findsNothing,
       );
+      final cards = find.descendant(
+          of: find.byType(PageView), matching: find.byType(ClipRRect));
+      expect(cards, findsAtLeastNWidgets(2));
+      for (var i = 0; i < cards.evaluate().length; i++) {
+        expect(tester.widget<ClipRRect>(cards.at(i)).borderRadius,
+            BorderRadius.circular(22));
+      }
       await tester.pumpWidget(const SizedBox());
     });
   });

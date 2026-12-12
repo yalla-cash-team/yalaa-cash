@@ -267,7 +267,7 @@ void main() {
       final dots = find.byType(YcPageDots);
       expect(dots, findsOneWidget);
       expect(tester.widget<YcPageDots>(dots).index, 0);
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.widget<YcPageDots>(dots).index, 1);
     });
@@ -281,16 +281,19 @@ void main() {
           .position;
       await tester.tap(find.text('المحفظة').last);
       await _settle(tester);
-      // Well past several intervals: the hidden carousel does not move.
+      // Well past several intervals: the hidden carousel does not move. (The
+      // looping pager starts partway into its page range, so compare with
+      // where it was, not with zero.)
+      final resting = position().pixels;
       await tester.pump(const Duration(seconds: 12));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(position().pixels, 0);
+      expect(position().pixels, resting);
       // Back on Home it resumes.
       await tester.tap(find.text('الرئيسية').last);
       await _settle(tester);
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(position().pixels, greaterThan(0));
+      expect(position().pixels, greaterThan(resting));
     });
   });
 

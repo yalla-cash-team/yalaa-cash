@@ -491,6 +491,7 @@ class YcNetworkImage extends StatelessWidget {
     this.gaplessPlayback = false,
     this.resize = true,
     this.cacheWidth,
+    this.fadeIn = true,
   });
 
   final String url;
@@ -518,6 +519,11 @@ class YcNetworkImage extends StatelessWidget {
   /// layout. Lets a caller that precaches the image (see [provider]) use the
   /// very same width, so the precached image is found in the image cache.
   final int? cacheWidth;
+
+  /// Fade the picture in once its first frame arrives (the default). Turn it
+  /// off where the image may finish loading while already moving into view
+  /// (e.g. a neighbouring banner in a carousel), so it is never half-faded.
+  final bool fadeIn;
 
   /// The provider [YcNetworkImage] uses for [url] at [cacheWidth] (the same
   /// one `Image.network(cacheWidth: ...)` builds). Precaching this provider
@@ -553,7 +559,7 @@ class YcNetworkImage extends StatelessWidget {
           frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
             if (wasSynchronouslyLoaded) return child;
             if (frame == null) return placeholder ?? const SizedBox.shrink();
-            if (reduced) return child;
+            if (reduced || !fadeIn) return child;
             return TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0, end: 1),
               duration: YcMotion.medium,
