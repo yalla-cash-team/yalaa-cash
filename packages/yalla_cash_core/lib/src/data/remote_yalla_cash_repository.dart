@@ -4,6 +4,7 @@ import 'package:yalla_cash_core/src/assistant.dart';
 import 'package:yalla_cash_core/src/core/failure.dart';
 import 'package:yalla_cash_core/src/customer_notifications.dart';
 import 'package:yalla_cash_core/src/data/yalla_cash_api_client.dart';
+import 'package:yalla_cash_core/src/discovery.dart';
 import 'package:yalla_cash_core/src/domain/yalla_cash_repository.dart';
 import 'package:yalla_cash_core/src/membership.dart';
 import 'package:yalla_cash_core/src/models.dart';
@@ -989,6 +990,100 @@ class RemoteYallaCashRepository implements YallaCashRepository {
     );
   }
 
+  // ---- Nearby stores map and secondary Home advertisements ----
+
+  @override
+  Future<List<HomeAd>> listHomeAds({String? governorateId}) async => [
+        for (final item in apiItems(await _client.get(
+          '/home-ads',
+          query: {'governorateId': governorateId},
+          authenticated: false,
+        )))
+          HomeAd.fromJson(item, _absoluteUrl),
+      ];
+
+  @override
+  Future<StoreMapSettings> getStoreMapSettings() async =>
+      StoreMapSettings.fromJson(apiMap(
+          await _client.get('/stores/map/settings', authenticated: false)));
+
+  @override
+  Future<List<MapStore>> listMapStores({
+    String? governorateId,
+    String? cityId,
+    String? category,
+  }) async =>
+      [
+        for (final item in apiItems(await _client.get(
+          '/stores/map',
+          query: {
+            'governorateId': governorateId,
+            'cityId': cityId,
+            'category': category,
+          },
+          authenticated: false,
+        )))
+          MapStore.fromJson(item, _absoluteUrl),
+      ];
+
+  @override
+  Future<List<AdminHomeAd>> listAdminHomeAds() async => [
+        for (final item in apiItems(await _client.get('/admin/home-ads')))
+          AdminHomeAd.fromJson(item, _absoluteUrl),
+      ];
+
+  @override
+  Future<AdminHomeAd> createHomeAd(HomeAdDraft draft) async =>
+      _adminAd(await _client.post('/admin/home-ads', body: draft.toJson()));
+
+  @override
+  Future<AdminHomeAd> updateHomeAd(String adId, HomeAdDraft draft) async =>
+      _adminAd(await _client.patch('/admin/home-ads/$adId',
+          body: draft.toJson()));
+
+  @override
+  Future<AdminHomeAd> setHomeAdActive(String adId,
+          {required bool active}) async =>
+      _adminAd(await _client
+          .patch('/admin/home-ads/$adId', body: {'isActive': active}));
+
+  @override
+  Future<AdminHomeAd> setHomeAdImage(
+          String adId, StoreLogoUpload image) async =>
+      _adminAd(await _client.post('/admin/home-ads/$adId/image', body: {
+        'contentType': image.contentType,
+        'dataBase64': base64Encode(image.bytes),
+      }));
+
+  @override
+  Future<void> deleteHomeAd(String adId) async {
+    await _client.delete('/admin/home-ads/$adId');
+  }
+
+  @override
+  Future<DiscoverySettings> getDiscoverySettings() async =>
+      DiscoverySettings.fromJson(
+          apiMap(await _client.get('/admin/discovery-settings')));
+
+  @override
+  Future<DiscoverySettings> updateDiscoverySettings(
+          DiscoverySettings settings) async =>
+      DiscoverySettings.fromJson(apiMap(await _client
+          .patch('/admin/discovery-settings', body: settings.toJson())));
+
+  @override
+  Future<PartnerStore> setStoreCoordinates(
+    String storeId,
+    StoreCoordinates? coordinates,
+  ) async =>
+      _storeFromApi(apiMap(await _client.patch('/admin/stores/$storeId', body: {
+        'latitude': coordinates?.latitude,
+        'longitude': coordinates?.longitude,
+      })));
+
+  AdminHomeAd _adminAd(Object? response) =>
+      AdminHomeAd.fromJson(apiMap(response), _absoluteUrl);
+
   // ---- Store offers. The endpoints return bare JSON arrays/objects. ----
 
   // Public endpoint: sent without the bearer token. Offers parsed from it
@@ -1113,6 +1208,10 @@ class RemoteYallaCashRepository implements YallaCashRepository {
         displayOrder: _int(json['displayOrder'] ?? 0),
         isActive: json['isActive'] as bool? ?? true,
         logoUrl: _absoluteUrl(json['logoUrl']),
+        coordinates: StoreCoordinates.fromPair(
+          (json['latitude'] as num?)?.toDouble(),
+          (json['longitude'] as num?)?.toDouble(),
+        ),
       );
 
   /// Server-relative image paths (e.g. `/stores/1/logo?v=2`) made absolute.

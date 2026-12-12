@@ -2,6 +2,7 @@ import 'package:yalla_cash_core/src/assistant.dart';
 import 'package:yalla_cash_core/src/customer_notifications.dart';
 import 'package:yalla_cash_core/src/membership.dart';
 import 'package:yalla_cash_core/src/data/auth_token_store.dart';
+import 'package:yalla_cash_core/src/discovery.dart';
 import 'package:yalla_cash_core/src/models.dart';
 import 'package:yalla_cash_core/src/store_offers.dart';
 
@@ -350,6 +351,37 @@ abstract class YallaCashRepository {
 
   /// Helpful / not helpful for one of the customer's own answers.
   Future<void> sendAssistantFeedback(String queryId, {required bool helpful});
+
+  // ---- Nearby stores map and secondary Home advertisements ----
+
+  /// Advertisements of the secondary carousel (public), in display order.
+  Future<List<HomeAd>> listHomeAds({String? governorateId});
+  Future<StoreMapSettings> getStoreMapSettings();
+
+  /// Eligible stores with their visible offer counts (public), with and
+  /// without coordinates.
+  Future<List<MapStore>> listMapStores({
+    String? governorateId,
+    String? cityId,
+    String? category,
+  });
+
+  Future<List<AdminHomeAd>> listAdminHomeAds();
+
+  /// A new advertisement starts inactive: upload its image, then activate it.
+  Future<AdminHomeAd> createHomeAd(HomeAdDraft draft);
+  Future<AdminHomeAd> updateHomeAd(String adId, HomeAdDraft draft);
+  Future<AdminHomeAd> setHomeAdActive(String adId, {required bool active});
+  Future<AdminHomeAd> setHomeAdImage(String adId, StoreLogoUpload image);
+  Future<void> deleteHomeAd(String adId);
+  Future<DiscoverySettings> getDiscoverySettings();
+  Future<DiscoverySettings> updateDiscoverySettings(DiscoverySettings settings);
+
+  /// Sets (or, with null, clears) only the store's GPS position.
+  Future<PartnerStore> setStoreCoordinates(
+    String storeId,
+    StoreCoordinates? coordinates,
+  );
 
   // ---- Store offers (view-only; see docs/STORE_OFFERS_API.md) ----
 

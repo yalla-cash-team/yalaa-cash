@@ -52,5 +52,8 @@ export const envValidationSchema = Joi.object({
     .uri({ scheme: ["http", "https"] })
     .default("https://linksyria.online"),
   LINKSYRIA_API_KEY: Joi.string().allow("").optional(),
+  // Key of the map tile provider. Optional: without it, templates that need a
+  // key stay disabled and the customer app shows the store list instead.
+  MAP_TILE_API_KEY: Joi.string().allow("").optional(),
   LINKSYRIA_TIMEOUT_MS: Joi.number().integer().positive().default(10000),
 });

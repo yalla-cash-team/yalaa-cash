@@ -48,9 +48,16 @@ class _CustomerShellState extends State<CustomerShell> {
   /// goes away) and when the account changes.
   late AssistantCubit _assistant = AssistantCubit(widget.repository);
 
+  /// Secondary Home advertisements; independent of the main banners.
+  late HomeAdsCubit _homeAds = HomeAdsCubit(widget.repository);
+
+  void _loadHomeAds() =>
+      unawaited(_homeAds.load(widget.state.customer?.governorateId));
+
   @override
   void initState() {
     super.initState();
+    _loadHomeAds();
     unawaited(_assistantButton.loadHint());
   }
 
@@ -61,12 +68,22 @@ class _CustomerShellState extends State<CustomerShell> {
         oldWidget.repository != widget.repository) {
       unawaited(_assistant.close());
       _assistant = AssistantCubit(widget.repository);
+      unawaited(_homeAds.close());
+      _homeAds = HomeAdsCubit(widget.repository);
+      _loadHomeAds();
+    } else if (!identical(oldWidget.state.banners, widget.state.banners) ||
+        oldWidget.state.customer?.governorateId !=
+            widget.state.customer?.governorateId) {
+      // Every successful refresh brings a new banner list, so the
+      // advertisements are refreshed with the rest of Home.
+      _loadHomeAds();
     }
   }
 
   @override
   void dispose() {
     unawaited(_assistant.close());
+    unawaited(_homeAds.close());
     _assistantButton.dispose();
     super.dispose();
   }
@@ -77,13 +94,22 @@ class _CustomerShellState extends State<CustomerShell> {
     final customer = state.customer!;
     final pages = [
       _homeMemo.of(
-        [widget.cubit, customer, state.points, state.stores, state.banners],
+        [
+          widget.cubit,
+          customer,
+          state.points,
+          state.stores,
+          state.banners,
+          _homeAds,
+        ],
         () => CustomerHomePage(
           cubit: widget.cubit,
           state: state,
           customer: customer,
           // Quick actions switch tabs exactly like the bottom navigation.
           onNavigate: _selectTab,
+          homeAds: _homeAds,
+          onOpenAd: _openAd,
         ),
       ),
       _qrMemo.of(
@@ -242,6 +268,42 @@ class _CustomerShellState extends State<CustomerShell> {
         builder: (_) => StoreDetailsPage(store: store, cubit: widget.cubit),
       )));
     };
+  }
+
+  /// Opens exactly what the admin chose for the advertisement.
+  void _openAd(HomeAd ad) {
+    switch (ad.destination) {
+      case HomeAdDestination.storesMap:
+        final customer = widget.state.customer;
+        unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => StoresMapPage(
+            repository: widget.repository,
+            initialGovernorateId: customer?.governorateId,
+            initialCityId: customer?.cityId,
+            onOpenStore: _openMapStore,
+          ),
+        )));
+      case HomeAdDestination.store || HomeAdDestination.offer:
+        // An offer is shown on its store's page, with the store's offers.
+        if (ad.store case final store?) _openMapStore(context, store);
+      case HomeAdDestination.none:
+        break;
+    }
+  }
+
+  /// The existing store page, with the store already loaded when it is one of
+  /// the customer's city, or the one the map or advertisement carries.
+  void _openMapStore(BuildContext context, MapStore store) {
+    if (!mounted) return; // the session ended while the map was open
+    final known = widget.state.stores
+        .where((s) => s.id == store.id && s.isActive)
+        .firstOrNull;
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => StoreDetailsPage(
+        store: known ?? store.toPartnerStore(),
+        cubit: widget.cubit,
+      ),
+    )));
   }
 
   /// Two-step location change: governorate, then (when it has cities) city.

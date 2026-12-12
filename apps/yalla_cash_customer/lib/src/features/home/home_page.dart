@@ -11,6 +11,8 @@ class CustomerHomePage extends StatelessWidget {
     required this.customer,
     super.key,
     this.onNavigate,
+    this.homeAds,
+    this.onOpenAd,
   });
 
   final CustomerAppCubit cubit;
@@ -21,6 +23,10 @@ class CustomerHomePage extends StatelessWidget {
   /// The quick actions show only when the page is hosted by a shell that
   /// provides it.
   final ValueChanged<int>? onNavigate;
+
+  /// The slim secondary carousel under the main one; only with both set.
+  final HomeAdsCubit? homeAds;
+  final ValueChanged<HomeAd>? onOpenAd;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +47,12 @@ class CustomerHomePage extends StatelessWidget {
         const SizedBox(height: YcSpace.md),
         _HomeBannerCarousel(banners: banners),
       ],
+      if ((homeAds, onOpenAd) case (final ads?, final open?))
+        SecondaryAdCarousel(
+          cubit: ads,
+          onOpen: open,
+          dotsAbove: banners.length > 1 ? _bannerDotsSlot : 0,
+        ),
       // With page dots under the carousel, the space after it is shortened by
       // the dots row so the banner-to-section distance is the same either way.
       SizedBox(

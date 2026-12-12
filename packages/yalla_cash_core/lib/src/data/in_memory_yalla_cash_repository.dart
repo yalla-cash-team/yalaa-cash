@@ -5,6 +5,7 @@ import 'package:yalla_cash_core/src/data/auth_token_store.dart';
 import 'package:yalla_cash_core/src/city_names.dart';
 import 'package:yalla_cash_core/src/core/failure.dart';
 import 'package:yalla_cash_core/src/customer_notifications.dart';
+import 'package:yalla_cash_core/src/discovery.dart';
 import 'package:yalla_cash_core/src/domain/yalla_cash_repository.dart';
 import 'package:yalla_cash_core/src/in_memory_store.dart';
 import 'package:yalla_cash_core/src/membership.dart';
@@ -688,8 +689,232 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
 
   @override
   Future<PartnerStore> updateStore(PartnerStore store) async {
-    return _store.saveStore(store);
+    // Like the server: a store update never carries the GPS position.
+    final position =
+        _store.stores.where((s) => s.id == store.id).firstOrNull?.coordinates;
+    return _store.saveStore(store.withCoordinates(position));
   }
+
+  // ---- Nearby stores map and secondary Home advertisements ----
+  // Starts empty and switched off, like a new server: no demo advertisements
+  // or coordinates are fabricated.
+
+  final Map<String, AdminHomeAd> _homeAds = {};
+  final Map<String, StoreLogoUpload> _homeAdImages = {};
+  var _homeAdSequence = 0;
+  var _discovery = const DiscoverySettings();
+
+  PartnerStore _storeById(String id) =>
+      _store.stores.firstWhere((s) => s.id == id);
+
+  @override
+  Future<PartnerStore> setStoreCoordinates(
+    String storeId,
+    StoreCoordinates? coordinates,
+  ) async {
+    _requireStore(storeId);
+    _store.setStoreCoordinates(storeId, coordinates);
+    return _storeById(storeId);
+  }
+
+  MapStore _mapStore(PartnerStore store) => MapStore(
+        id: store.id,
+        name: store.name,
+        category: store.category,
+        governorateId: store.governorateId,
+        city: _store.cities
+                .where((c) => c.id == store.cityId)
+                .firstOrNull
+                ?.nameAr ??
+            '',
+        cityId: store.cityId,
+        location: store.location,
+        description: store.description,
+        logoUrl: store.logoUrl,
+        iconSeed: store.iconSeed,
+        coordinates: store.coordinates,
+        activeOfferCount: _offers.values
+            .where((o) =>
+                o.storeId == store.id &&
+                o.adminView(_clock()).isAvailableAt(_clock()))
+            .length,
+      );
+
+  @override
+  Future<List<MapStore>> listMapStores({
+    String? governorateId,
+    String? cityId,
+    String? category,
+  }) async =>
+      [
+        for (final store in await listActiveStores(
+            governorateId: governorateId, cityId: cityId, category: category))
+          if (store.cityId != null) _mapStore(store),
+      ];
+
+  @override
+  Future<StoreMapSettings> getStoreMapSettings() async {
+    final d = _discovery;
+    if (!d.mapEnabled) return StoreMapSettings.disabled;
+    if (!d.tilesEnabled) return const StoreMapSettings(enabled: true);
+    return StoreMapSettings(
+      enabled: true,
+      tiles: MapTiles(
+        urlTemplate: d.tileUrlTemplate,
+        maxZoom: d.tileMaxZoom,
+        attribution: [
+          const MapAttribution('© OpenStreetMap contributors',
+              'https://www.openstreetmap.org/copyright'),
+          MapAttribution(d.tileAttribution, d.tileAttributionUrl),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Future<List<HomeAd>> listHomeAds({String? governorateId}) async => [
+        for (final ad in await listAdminHomeAds())
+          if (ad.hiddenReason == null &&
+              (ad.governorateId == null || ad.governorateId == governorateId))
+            HomeAd(
+              id: ad.id,
+              title: ad.title,
+              imageUrl: ad.imageUrl!,
+              destination: ad.destination,
+              store:
+                  ad.storeId == null ? null : _mapStore(_storeById(ad.storeId!)),
+              offerId: ad.offerId,
+            ),
+      ];
+
+  @override
+  Future<List<AdminHomeAd>> listAdminHomeAds() async =>
+      [for (final ad in _homeAds.values) _adminAd(ad)]
+        ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+
+  /// The stored fields plus everything the server derives.
+  AdminHomeAd _adminAd(AdminHomeAd ad) {
+    final offer = _offers[ad.offerId];
+    final storeId = offer?.storeId ?? ad.storeId;
+    final store = _store.stores.where((s) => s.id == storeId).firstOrNull;
+    final storeOk = store != null && store.isActive && store.cityId != null;
+    final String? hidden;
+    if (!ad.isActive) {
+      hidden = 'inactive';
+    } else if (!_homeAdImages.containsKey(ad.id)) {
+      hidden = 'no_image';
+    } else if (ad.destination == HomeAdDestination.store && !storeOk) {
+      hidden = 'store_unavailable';
+    } else if (ad.destination == HomeAdDestination.offer &&
+        (!storeOk ||
+            offer?.adminView(_clock()).isAvailableAt(_clock()) != true)) {
+      hidden = 'offer_unavailable';
+    } else if (ad.destination == HomeAdDestination.storesMap &&
+        !_discovery.mapEnabled) {
+      hidden = 'map_disabled';
+    } else {
+      hidden = _discovery.homeAdsEnabled ? null : 'carousel_disabled';
+    }
+    return AdminHomeAd(
+      id: ad.id,
+      title: ad.title,
+      destination: ad.destination,
+      storeId: storeId,
+      storeName: store?.name,
+      offerId: offer?.id,
+      offerTitle: offer?.title,
+      governorateId: ad.governorateId,
+      imageUrl: _homeAdImages.containsKey(ad.id)
+          ? 'https://demo.invalid/home-ads/${ad.id}/image'
+          : null,
+      isActive: ad.isActive,
+      displayOrder: ad.displayOrder,
+      hiddenReason: hidden,
+    );
+  }
+
+  AdminHomeAd _saveHomeAd(String id, HomeAdDraft draft, {bool active = false}) {
+    if (draft.destination == HomeAdDestination.store) {
+      _requireStore(draft.storeId ?? '');
+    }
+    if (draft.destination == HomeAdDestination.offer) {
+      _requireOffer(draft.offerId ?? '');
+    }
+    return _adminAd(_homeAds[id] = AdminHomeAd(
+      id: id,
+      title: draft.title,
+      destination: draft.destination,
+      storeId:
+          draft.destination == HomeAdDestination.store ? draft.storeId : null,
+      offerId:
+          draft.destination == HomeAdDestination.offer ? draft.offerId : null,
+      governorateId: draft.governorateId,
+      isActive: active,
+      displayOrder: draft.displayOrder,
+    ));
+  }
+
+  AdminHomeAd _requireHomeAd(String id) =>
+      _homeAds[id] ??
+      (throw const YallaCashFailure(
+        statusCode: 404,
+        code: 'not_found',
+        message: 'الإعلان غير موجود.',
+      ));
+
+  @override
+  Future<AdminHomeAd> createHomeAd(HomeAdDraft draft) async =>
+      _saveHomeAd('home-ad-${++_homeAdSequence}', draft);
+
+  @override
+  Future<AdminHomeAd> updateHomeAd(String adId, HomeAdDraft draft) async =>
+      _saveHomeAd(adId, draft, active: _requireHomeAd(adId).isActive);
+
+  @override
+  Future<AdminHomeAd> setHomeAdActive(String adId,
+      {required bool active}) async {
+    final ad = _requireHomeAd(adId);
+    if (active && !_homeAdImages.containsKey(adId)) {
+      throw const YallaCashFailure(
+        statusCode: 400,
+        code: 'bad_request',
+        message: 'ارفع صورة قبل تفعيل الإعلان.',
+      );
+    }
+    return _adminAd(_homeAds[adId] = AdminHomeAd(
+      id: ad.id,
+      title: ad.title,
+      destination: ad.destination,
+      storeId: ad.storeId,
+      offerId: ad.offerId,
+      governorateId: ad.governorateId,
+      isActive: active,
+      displayOrder: ad.displayOrder,
+    ));
+  }
+
+  @override
+  Future<AdminHomeAd> setHomeAdImage(
+      String adId, StoreLogoUpload image) async {
+    final ad = _requireHomeAd(adId);
+    _homeAdImages[adId] = image;
+    return _adminAd(ad);
+  }
+
+  @override
+  Future<void> deleteHomeAd(String adId) async {
+    _requireHomeAd(adId);
+    _homeAds.remove(adId);
+    _homeAdImages.remove(adId);
+  }
+
+  @override
+  Future<DiscoverySettings> getDiscoverySettings() async => _discovery;
+
+  @override
+  Future<DiscoverySettings> updateDiscoverySettings(
+          DiscoverySettings settings) async =>
+      _discovery = settings;
 
   @override
   Future<void> deleteStore(String storeId) async {

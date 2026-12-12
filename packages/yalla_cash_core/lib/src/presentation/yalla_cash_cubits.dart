@@ -1219,10 +1219,17 @@ class AdminAppCubit extends Cubit<AdminAppState> {
 
   /// The new store's id is assigned by the server, so the logo is uploaded
   /// only after the store has been created.
-  Future<bool> createStore(PartnerStore store, {StoreLogoUpload? logo}) =>
+  Future<bool> createStore(
+    PartnerStore store, {
+    StoreLogoUpload? logo,
+    StoreCoordinates? coordinates,
+  }) =>
       _run(() async {
         final saved = await _repository.createStore(store);
         if (logo != null) await _repository.setStoreLogo(saved.id, logo);
+        if (coordinates != null) {
+          await _repository.setStoreCoordinates(saved.id, coordinates);
+        }
         await refresh();
       });
 
@@ -1230,9 +1237,14 @@ class AdminAppCubit extends Cubit<AdminAppState> {
     PartnerStore store, {
     StoreLogoUpload? logo,
     bool removeLogo = false,
+    ({StoreCoordinates? value})? coordinates,
   }) =>
       _run(() async {
         await _repository.updateStore(store);
+        // Sent only when the admin changed it, as its own request.
+        if (coordinates != null) {
+          await _repository.setStoreCoordinates(store.id, coordinates.value);
+        }
         if (logo != null) {
           await _repository.setStoreLogo(store.id, logo);
         } else if (removeLogo) {

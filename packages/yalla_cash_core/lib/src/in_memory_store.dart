@@ -547,6 +547,13 @@ class YallaCashStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setStoreCoordinates(String storeId, StoreCoordinates? coordinates) {
+    final index = _stores.indexWhere((item) => item.id == storeId);
+    if (index < 0) return;
+    _stores[index] = _stores[index].withCoordinates(coordinates);
+    notifyListeners();
+  }
+
   void updatePartnerStore(String storeId, PartnerStore updated) {
     final index = _stores.indexWhere((item) => item.id == storeId);
     if (index < 0) return;

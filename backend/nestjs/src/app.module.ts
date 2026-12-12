@@ -9,6 +9,7 @@ import { AuthModule } from "./auth/auth.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { RolesGuard } from "./auth/guards/roles.guard";
 import { CustomerModule } from "./customer/customer.module";
+import { DiscoveryModule } from "./discovery/discovery.module";
 import { MembershipModule } from "./membership/membership.module";
 import { MerchantModule } from "./merchant/merchant.module";
 import { OffersModule } from "./offers/offers.module";
@@ -37,6 +38,7 @@ import { StoresModule } from "./stores/stores.module";
     OffersModule,
     MembershipModule,
     AssistantModule,
+    DiscoveryModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

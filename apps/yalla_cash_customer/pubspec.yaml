@@ -18,6 +18,8 @@ dependencies:
   url_launcher: ^6.3.0
   share_plus: ^10.0.0
   firebase_messaging: ^15.0.0
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
   yalla_cash_core:
     path: ../../packages/yalla_cash_core
 

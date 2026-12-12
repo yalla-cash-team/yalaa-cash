@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:yalla_cash_core/yalla_cash_core.dart' hide Banner;
 import 'package:yalla_cash_admin/src/cities_admin.dart';
+import 'package:yalla_cash_admin/src/home_ads_admin.dart';
+import 'package:yalla_cash_admin/src/store_coordinates_field.dart';
 import 'package:yalla_cash_admin/src/store_offers_admin.dart';
 import 'package:yalla_cash_core/yalla_cash_core.dart' as core show Banner;
 
@@ -222,6 +224,7 @@ enum AdminSection {
   stores('المحلات', Icons.storefront_outlined),
   governorates('المحافظات', Icons.location_on_outlined),
   banners('الإعلانات', Icons.campaign_outlined),
+  homeAds('الشريط الثانوي والخريطة', Icons.view_carousel_outlined),
   products('المنتجات الرقمية', Icons.redeem_outlined),
   merchantAccounts('حسابات المحلات', Icons.badge_outlined),
   settlements('التحاسب الشهري', Icons.account_balance_outlined),
@@ -402,6 +405,7 @@ class _AdminContent extends StatelessWidget {
           ),
         AdminSection.governorates => GovernoratesAdmin(repository: repository),
         AdminSection.banners => BannersAdmin(repository: repository),
+        AdminSection.homeAds => HomeAdsAdmin(repository: repository),
         AdminSection.products => ProductsAdmin(
             cubit: cubit,
             products: state.products,
@@ -1979,7 +1983,7 @@ class _BannerAdminMessage extends StatelessWidget {
       );
 }
 
-class StoresAdmin extends StatelessWidget {
+class StoresAdmin extends StatefulWidget {
   const StoresAdmin({
     required this.cubit,
     required this.stores,
@@ -1992,13 +1996,24 @@ class StoresAdmin extends StatelessWidget {
   final YallaCashRepository repository;
 
   @override
+  State<StoresAdmin> createState() => _StoresAdminState();
+}
+
+class _StoresAdminState extends State<StoresAdmin> {
+  var onlyWithoutCoordinates = false;
+
+  @override
   Widget build(BuildContext context) {
     // Store management shows the active roster only — a soft-deleted
     // (isActive: false) store disappears from here immediately, matching
     // "Delete", while it remains fully intact in the backend and still
     // shows up in Settlements/history (which lists every store regardless
     // of isActive) for audit purposes.
-    final activeStores = stores.where((store) => store.isActive).toList();
+    final activeStores =
+        widget.stores.where((store) => store.isActive).toList();
+    final unpinned =
+        activeStores.where((store) => store.coordinates == null).toList();
+    final filtered = onlyWithoutCoordinates && unpinned.isNotEmpty;
     return _AdminPage(children: [
       _PageTitle(
           title: 'إدارة المحلات',
@@ -2008,6 +2023,21 @@ class StoresAdmin extends StatelessWidget {
               icon: const Icon(Icons.add_rounded),
               label: const Text('إضافة محل'))),
       const SizedBox(height: 18),
+      if (unpinned.isNotEmpty)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: FilterChip(
+              key: const Key('stores-without-coordinates'),
+              selected: filtered,
+              onSelected: (value) =>
+                  setState(() => onlyWithoutCoordinates = value),
+              avatar: const Icon(Icons.location_off_outlined, size: 18),
+              label: Text('بدون إحداثيات (${unpinned.length})'),
+            ),
+          ),
+        ),
       LayoutBuilder(builder: (context, constraints) {
         final width = constraints.maxWidth >= 900
             ? (constraints.maxWidth - 24) / 3
@@ -2017,11 +2047,14 @@ class StoresAdmin extends StatelessWidget {
         return Wrap(
           spacing: 12,
           runSpacing: 12,
-          children: activeStores
+          children: (filtered ? unpinned : activeStores)
               .map((partner) => SizedBox(
                   width: width,
                   child: _StoreAdminCard(
-                      cubit: cubit, partner: partner, repository: repository)))
+                      cubit: widget.cubit,
+                      partner: partner,
+                      stores: activeStores,
+                      repository: widget.repository)))
               .toList(),
         );
       }),
@@ -2029,9 +2062,11 @@ class StoresAdmin extends StatelessWidget {
   }
 
   Future<void> _create(BuildContext context) async {
-    final created = await _showStoreEditor(context, repository: repository);
+    final created = await _showStoreEditor(context,
+        repository: widget.repository, stores: widget.stores);
     if (created != null) {
-      await cubit.createStore(created.store, logo: created.logo);
+      await widget.cubit.createStore(created.store,
+          logo: created.logo, coordinates: created.coordinates?.value);
     }
   }
 }
@@ -2040,11 +2075,15 @@ class _StoreAdminCard extends StatefulWidget {
   const _StoreAdminCard({
     required this.cubit,
     required this.partner,
+    required this.stores,
     required this.repository,
   });
 
   final AdminAppCubit cubit;
   final PartnerStore partner;
+
+  /// All active stores, to check a new position against the same city.
+  final List<PartnerStore> stores;
   final YallaCashRepository repository;
 
   @override
@@ -2107,6 +2146,25 @@ class _StoreAdminCardState extends State<_StoreAdminCard> {
                 Text('ترتيب العرض في المدينة: ${widget.partner.displayOrder}',
                     style: Theme.of(context).textTheme.bodySmall),
               ],
+              if (widget.partner.cityId != null) ...[
+                const SizedBox(height: 6),
+                Row(children: [
+                  Icon(
+                      widget.partner.coordinates == null
+                          ? Icons.location_off_outlined
+                          : Icons.location_on_outlined,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                        widget.partner.coordinates == null
+                            ? 'بدون إحداثيات — لا يظهر على الخريطة'
+                            : 'له موقع على الخريطة',
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ),
+                ]),
+              ],
               const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
@@ -2156,12 +2214,15 @@ class _StoreAdminCardState extends State<_StoreAdminCard> {
 
   Future<void> _edit(BuildContext context) async {
     final updated = await _showStoreEditor(context,
-        partner: widget.partner, repository: widget.repository);
+        partner: widget.partner,
+        repository: widget.repository,
+        stores: widget.stores);
     if (updated != null) {
       await widget.cubit.updateStore(
         updated.store,
         logo: updated.logo,
         removeLogo: updated.removeLogo,
+        coordinates: updated.coordinates,
       );
     }
   }
@@ -2213,16 +2274,21 @@ class _StoreEditorResult {
     required this.store,
     this.logo,
     this.removeLogo = false,
+    this.coordinates,
   });
 
   final PartnerStore store;
   final StoreLogoUpload? logo;
   final bool removeLogo;
+
+  /// Set only when the admin changed the position; a null value clears it.
+  final ({StoreCoordinates? value})? coordinates;
 }
 
 Future<_StoreEditorResult?> _showStoreEditor(
   BuildContext context, {
   required YallaCashRepository repository,
+  required List<PartnerStore> stores,
   PartnerStore? partner,
 }) async {
   // Governorate selection is required for every store, so the current
@@ -2259,6 +2325,7 @@ Future<_StoreEditorResult?> _showStoreEditor(
       governorates: governorates,
       cities: cities,
       repository: repository,
+      stores: stores,
     ),
   );
 }
@@ -2269,6 +2336,7 @@ class _StoreEditorDialog extends StatefulWidget {
     required this.governorates,
     required this.cities,
     required this.repository,
+    required this.stores,
     this.partner,
   });
 
@@ -2276,6 +2344,7 @@ class _StoreEditorDialog extends StatefulWidget {
   final List<Governorate> governorates;
   final List<City> cities;
   final YallaCashRepository repository;
+  final List<PartnerStore> stores;
 
   @override
   State<_StoreEditorDialog> createState() => _StoreEditorDialogState();
@@ -2303,6 +2372,9 @@ class _StoreEditorDialogState extends State<_StoreEditorDialog> {
           ? '${widget.partner!.displayOrder}'
           : '');
   String? displayOrderError;
+  late final coordinates = TextEditingController(
+      text: widget.partner?.coordinates?.toString() ?? '');
+  String? coordinatesError;
   StoreLogoUpload? pendingLogo;
   String? logoError;
   bool removeLogo = false;
@@ -2431,6 +2503,7 @@ class _StoreEditorDialogState extends State<_StoreEditorDialog> {
     location.dispose();
     description.dispose();
     displayOrder.dispose();
+    coordinates.dispose();
     super.dispose();
   }
 
@@ -2447,6 +2520,12 @@ class _StoreEditorDialogState extends State<_StoreEditorDialog> {
         cityError = selectedCityId == null ? 'اختر المدينة قبل الحفظ.' : null;
         displayOrderError = orderError;
       });
+      return;
+    }
+    final position = StoreCoordinates.tryParse(coordinates.text);
+    if (position == null && coordinates.text.trim().isNotEmpty) {
+      setState(() => coordinatesError =
+          'اكتب خط العرض ثم خط الطول، مثل: 35.000000, 36.000000');
       return;
     }
     final now = DateTime.now().microsecondsSinceEpoch;
@@ -2470,6 +2549,9 @@ class _StoreEditorDialogState extends State<_StoreEditorDialog> {
         ),
         logo: pendingLogo,
         removeLogo: removeLogo,
+        coordinates: position == widget.partner?.coordinates
+            ? null
+            : (value: position),
       ),
     );
   }
@@ -2605,6 +2687,19 @@ class _StoreEditorDialogState extends State<_StoreEditorDialog> {
                       '1 = الأول في المدينة. اتركه فارغاً ليكون الأخير.',
                   errorText: displayOrderError,
                 ),
+              ),
+              const SizedBox(height: 10),
+              StoreCoordinatesField(
+                controller: coordinates,
+                errorText: coordinatesError,
+                others: [
+                  for (final store in widget.stores)
+                    if (store.id != widget.partner?.id &&
+                        store.cityId == cityChoice &&
+                        store.coordinates != null)
+                      store.coordinates!,
+                ],
+                onChanged: () => setState(() => coordinatesError = null),
               ),
             ]),
           ),

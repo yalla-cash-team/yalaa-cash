@@ -15,8 +15,12 @@ import 'package:yalla_cash_customer/src/ui/tokens.dart';
 export 'package:yalla_cash_customer/src/features/assistant/assistant_button.dart';
 export 'package:yalla_cash_customer/src/features/assistant/assistant_page.dart'
     show CustomerAssistantPage;
+export 'package:yalla_cash_customer/src/features/home/secondary_ad_carousel.dart'
+    show SecondaryAdCarousel;
 export 'package:yalla_cash_customer/src/features/membership/membership_page.dart'
     show CustomerMembershipPage;
+export 'package:yalla_cash_customer/src/features/stores_map/stores_map_page.dart'
+    show StoresMapPage;
 
 // ---------------------------------------------------------------------------
 // Session restore

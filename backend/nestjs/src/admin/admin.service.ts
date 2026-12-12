@@ -21,6 +21,7 @@ import {
   summarizeOutcomes,
 } from "./monthly-settlement";
 import { cityNameKey, normalizeCityName } from "./city-names";
+import { resolveStoreCoordinates } from "./store-coordinates";
 import { insertAtPosition, positionChanges } from "./store-ordering";
 import { PasswordService } from "../auth/password.service";
 import {
@@ -641,6 +642,7 @@ export class AdminService {
   }
 
   async createStore(dto: CreateStoreDto) {
+    const coordinates = resolveStoreCoordinates(dto);
     const store = await this.prisma.$transaction(
       async (tx) => {
         const city = await this.resolveStoreCity(
@@ -672,6 +674,7 @@ export class AdminService {
             isActive: active,
             governorateId: dto.governorateId,
             displayOrder: 0,
+            ...coordinates,
           },
         });
         if (!active) return created;
@@ -691,6 +694,7 @@ export class AdminService {
   }
 
   async updateStore(storeId: string, dto: UpdateStoreDto) {
+    const coordinates = resolveStoreCoordinates(dto);
     const preview = await this.prisma.store.findUnique({
       where: { id: storeId },
     });
@@ -792,6 +796,7 @@ export class AdminService {
             ...(dto.governorateId !== undefined
               ? { governorateId: dto.governorateId }
               : {}),
+            ...coordinates,
             displayOrder,
           },
         });

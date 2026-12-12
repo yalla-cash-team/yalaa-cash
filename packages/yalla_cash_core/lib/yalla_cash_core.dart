@@ -11,6 +11,7 @@ export 'src/data/auth_token_store.dart';
 export 'src/data/in_memory_yalla_cash_repository.dart';
 export 'src/data/remote_yalla_cash_repository.dart';
 export 'src/data/yalla_cash_api_client.dart';
+export 'src/discovery.dart';
 export 'src/domain/yalla_cash_repository.dart';
 export 'src/in_memory_store.dart';
 export 'src/membership.dart';

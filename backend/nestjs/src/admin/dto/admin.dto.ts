@@ -106,6 +106,20 @@ export class CreateStoreDto {
 
   @IsString()
   governorateId!: string;
+
+  // GPS position, always sent together (checked in the service). Omitted =
+  // unchanged, so older admin builds never erase it; null on both = cleared.
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number | null;
 }
 
 export class UpdateStoreDto {
@@ -171,6 +185,20 @@ export class UpdateStoreDto {
   @IsOptional()
   @IsString()
   governorateId?: string;
+
+  // GPS position, always sent together (checked in the service). Omitted =
+  // unchanged, so older admin builds never erase it; null on both = cleared.
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number | null;
 }
 
 export class CreateDigitalProductDto {

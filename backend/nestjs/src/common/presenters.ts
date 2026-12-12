@@ -139,6 +139,9 @@ export function presentStore(store: Store) {
     governorateId: store.governorateId,
     cityId: store.cityId ?? null,
     displayOrder: store.displayOrder ?? 0,
+    // Both set or both null; older clients ignore these two fields.
+    latitude: store.latitude ?? null,
+    longitude: store.longitude ?? null,
     createdAt: store.createdAt.toISOString(),
   };
 }

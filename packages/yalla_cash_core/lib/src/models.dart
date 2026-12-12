@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 enum AuthMethod { facebook, gmail, phone }
 
 enum CashRequestStatus { pending, settled, rejected }
@@ -307,6 +309,63 @@ class StoreLogoUpload {
   final String contentType;
 }
 
+/// A store's real GPS position in degrees (WGS84). Always a complete pair.
+class StoreCoordinates {
+  const StoreCoordinates(this.latitude, this.longitude);
+
+  final double latitude;
+  final double longitude;
+
+  /// Null unless both values are present and valid.
+  static StoreCoordinates? fromPair(double? latitude, double? longitude) {
+    if (latitude == null || longitude == null) return null;
+    final value = StoreCoordinates(latitude, longitude);
+    return value.isValid ? value : null;
+  }
+
+  /// Reads "35.930000, 36.630000" as copied from a maps app. Null when the
+  /// text is anything else.
+  static StoreCoordinates? tryParse(String text) {
+    final match = _pair.firstMatch(text.trim());
+    if (match == null) return null;
+    return fromPair(
+        double.tryParse(match.group(1)!), double.tryParse(match.group(2)!));
+  }
+
+  static final _pair =
+      RegExp(r'^\(?\s*(-?\d+(?:\.\d+)?)\s*[,،\s]\s*(-?\d+(?:\.\d+)?)\s*\)?$');
+
+  /// Inside the real ranges, and not the (0, 0) of an empty location.
+  bool get isValid =>
+      latitude.abs() <= 90 &&
+      longitude.abs() <= 180 &&
+      !(latitude == 0 && longitude == 0);
+
+  /// Straight-line distance in kilometres.
+  double distanceKmTo(StoreCoordinates other) {
+    double radians(double degrees) => degrees * math.pi / 180;
+    final dLat = radians(other.latitude - latitude);
+    final dLng = radians(other.longitude - longitude);
+    final a = math.pow(math.sin(dLat / 2), 2) +
+        math.cos(radians(latitude)) *
+            math.cos(radians(other.latitude)) *
+            math.pow(math.sin(dLng / 2), 2);
+    return 6371 * 2 * math.asin(math.min(1, math.sqrt(a)));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is StoreCoordinates &&
+      other.latitude == latitude &&
+      other.longitude == longitude;
+
+  @override
+  int get hashCode => Object.hash(latitude, longitude);
+
+  @override
+  String toString() => '$latitude, $longitude';
+}
+
 class PartnerStore {
   const PartnerStore({
     required this.id,
@@ -321,6 +380,7 @@ class PartnerStore {
     this.displayOrder = 0,
     this.isActive = true,
     this.logoUrl,
+    this.coordinates,
   });
 
   final String id;
@@ -344,6 +404,27 @@ class PartnerStore {
   /// Absolute URL of the uploaded logo, or null when the store has none.
   final String? logoUrl;
 
+  /// Verified GPS position, or null when none was entered. Changed only with
+  /// `setStoreCoordinates`; saving the store's other fields never touches it.
+  final StoreCoordinates? coordinates;
+
+  /// The same store at [coordinates]; null removes the position.
+  PartnerStore withCoordinates(StoreCoordinates? coordinates) => PartnerStore(
+        id: id,
+        name: name,
+        category: category,
+        commissionRate: commissionRate,
+        description: description,
+        location: location,
+        iconSeed: iconSeed,
+        governorateId: governorateId,
+        cityId: cityId,
+        displayOrder: displayOrder,
+        isActive: isActive,
+        logoUrl: logoUrl,
+        coordinates: coordinates,
+      );
+
   PartnerStore copyWith({
     String? name,
     String? category,
@@ -359,6 +440,7 @@ class PartnerStore {
       PartnerStore(
         id: id,
         logoUrl: logoUrl,
+        coordinates: coordinates,
         cityId: cityId ?? this.cityId,
         displayOrder: displayOrder ?? this.displayOrder,
         name: name ?? this.name,

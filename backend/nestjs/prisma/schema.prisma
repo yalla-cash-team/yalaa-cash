@@ -199,6 +199,7 @@ model Governorate {
   banners   Banner[]
   stores    Store[]
   cities    City[]
+  homeAds   HomeAd[]
 
   @@index([isActive, displayOrder])
 }
@@ -278,9 +279,14 @@ model Store {
   /// 1-based position among the ACTIVE stores of the same city; 0 when the
   /// store is inactive. Maintained by the admin service in one transaction.
   displayOrder   Int      @default(0)
+  /// Real GPS position entered by an admin (WGS84 degrees). Both set or both
+  /// null (database CHECK); never guessed or geocoded from [location].
+  latitude       Float?
+  longitude      Float?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  homeAds          HomeAd[]
   merchantAccounts MerchantAccount[]
   transactions     LoyaltyTransaction[]
   settlements      MerchantSettlement[]
@@ -331,6 +337,8 @@ model StoreOffer {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
+  homeAds HomeAd[]
+
   @@index([storeId, isActive, displayOrder])
 }
 
@@ -342,6 +350,70 @@ model StoreOfferImage {
   contentType String
   data        Bytes
   updatedAt   DateTime   @updatedAt
+}
+
+/// What a secondary Home advertisement opens when tapped.
+enum HomeAdDestination {
+  NONE
+  STORES_MAP
+  STORE
+  OFFER
+}
+
+/// One advertisement of the SECONDARY Home carousel. Independent of Banner
+/// (the main carousel). An ad is shown to customers only when it is active,
+/// has an uploaded image, and its destination is reachable right now: see
+/// publiclyVisibleHomeAdWhere.
+///
+/// storeId is set only for STORE and offerId only for OFFER (database CHECK).
+/// If the offer is later deleted, the reference becomes null and the ad is
+/// hidden until an admin picks a new destination.
+model HomeAd {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Admin label and the spoken description of the image.
+  title         String
+  destination   HomeAdDestination @default(NONE)
+  storeId       String?           @db.Uuid
+  store         Store?            @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  offerId       String?           @db.Uuid
+  offer         StoreOffer?       @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  /// Null = shown in every governorate.
+  governorateId String?           @db.Uuid
+  governorate   Governorate?      @relation(fields: [governorateId], references: [id], onDelete: SetNull)
+  /// Bumped on every image upload or removal (cache-busting).
+  imageVersion  Int               @default(0)
+  image         HomeAdImage?
+  isActive      Boolean           @default(false)
+  displayOrder  Int               @default(0)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([isActive, displayOrder])
+}
+
+/// Secondary advertisement image bytes (same storage approach as offers).
+model HomeAdImage {
+  homeAdId    String   @id @db.Uuid
+  homeAd      HomeAd   @relation(fields: [homeAdId], references: [id], onDelete: Cascade)
+  contentType String
+  data        Bytes
+  updatedAt   DateTime @updatedAt
+}
+
+/// Single-row settings (id = 1) of the secondary carousel and the stores map.
+/// A missing row means the defaults below. The tile provider's API key is
+/// never stored here: the URL template carries an {apiKey} placeholder filled
+/// from the MAP_TILE_API_KEY environment variable.
+model DiscoverySettings {
+  id                 Int      @id @default(1)
+  homeAdsEnabled     Boolean  @default(true)
+  mapEnabled         Boolean  @default(false)
+  tilesEnabled       Boolean  @default(false)
+  tileUrlTemplate    String?
+  tileAttribution    String?
+  tileAttributionUrl String?
+  tileMaxZoom        Int      @default(18)
+  updatedAt          DateTime @updatedAt
 }
 
 /// One row per customer account that has claimed the share reward. The
