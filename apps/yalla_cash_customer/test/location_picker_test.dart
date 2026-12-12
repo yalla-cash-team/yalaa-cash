@@ -60,7 +60,7 @@ Future<
       ),
     ),
   ));
-  await tester.pumpAndSettle();
+  await _pumpShellFrames(tester);
   return (store: store, repo: repo, cubit: cubit);
 }
 
@@ -82,7 +82,7 @@ void main() {
       'stores in display order', (tester) async {
     final h = await _pumpGate(tester);
     await tester.tap(find.byKey(const Key('city-city-idlib')));
-    await tester.pumpAndSettle();
+    await _pumpShellFrames(tester);
     _ignoreImageFailures(tester);
 
     expect(h.cubit.state.customer?.cityId, 'city-idlib');
@@ -146,7 +146,7 @@ void main() {
         ),
       ),
     ));
-    await tester.pumpAndSettle();
+    await _pumpShellFrames(tester);
     _ignoreImageFailures(tester);
     expect(find.byType(CitySelectionScreen), findsNothing);
     expect(find.byType(CustomerShell), findsOneWidget);
@@ -203,5 +203,13 @@ void main() {
             greaterThan(tester.getCenter(chevron).dx));
       });
     }
+  }
+}
+
+/// Frames for 2 seconds. Home's floating assistant button animates without
+/// end, so a screen that shows the shell never settles.
+Future<void> _pumpShellFrames(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
   }
 }

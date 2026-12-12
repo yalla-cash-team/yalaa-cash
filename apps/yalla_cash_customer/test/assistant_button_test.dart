@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -19,6 +20,14 @@ Future<void> _frames(WidgetTester tester, [int ms = 1000]) async {
   for (var i = 0; i < ms / 100; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+/// Records the circles a painter draws.
+class _CircleRecorder extends Fake implements Canvas {
+  final radii = <double>[];
+
+  @override
+  void drawCircle(Offset c, double radius, Paint paint) => radii.add(radius);
 }
 
 void main() {
@@ -272,6 +281,164 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await pumpShell(tester, width: 360, brightness: Brightness.dark);
     expect(tester.takeException(), isNull);
+  });
+
+  group('animation', () {
+    final pulse = find.byKey(const ValueKey('assistant-pulse'));
+    double scale(WidgetTester tester) =>
+        tester.widget<Transform>(pulse).transform.storage[0];
+
+    /// The button alone, so nothing else on screen is animating.
+    Future<AssistantButtonController> pumpButton(WidgetTester tester,
+        {VoidCallback? onPressed}) async {
+      hints.seen = true;
+      final controller = AssistantButtonController(hints);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) =>
+            Directionality(textDirection: TextDirection.rtl, child: child!),
+        home: Scaffold(
+          floatingActionButton: AssistantFloatingButton(
+              controller: controller, onPressed: onPressed ?? () {}),
+        ),
+      ));
+      addTearDown(() => tester.pumpWidget(const SizedBox()));
+      return controller;
+    }
+
+    testWidgets('pulses between 1.0 and 1.07 every 2 seconds, forever',
+        (tester) async {
+      await pumpButton(tester);
+      final rect = tester.getRect(_button);
+      expect(scale(tester), closeTo(1, .0001));
+      for (var cycle = 0; cycle < 5; cycle++) {
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(scale(tester), closeTo(1.035, .001));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(scale(tester), closeTo(1.07, .001));
+        // The button never moves and its touch target never changes.
+        expect(tester.getRect(_button), rect);
+        await tester.pump(const Duration(milliseconds: 1000));
+        expect(scale(tester), closeTo(1, .001));
+      }
+    });
+
+    testWidgets('tappable at every moment; only the 52dp circle takes taps',
+        (tester) async {
+      var taps = 0;
+      await pumpButton(tester, onPressed: () => taps++);
+      final rect = tester.getRect(_button);
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tapAt(rect.center + const Offset(25, 0));
+        expect(taps, i + 1);
+      }
+      // At its largest, the grown edge, the halo and the corners stay inert.
+      await tester.pump(const Duration(milliseconds: 1000));
+      await tester.tapAt(rect.center + const Offset(27, 0));
+      await tester.tapAt(rect.topLeft + const Offset(2, 2));
+      expect(taps, 12);
+    });
+
+    testWidgets('halo stays within the margin; highlight crosses once a loop',
+        (tester) async {
+      await pumpButton(tester);
+      final halo = find
+          .descendant(of: _button, matching: find.byType(CustomPaint))
+          .evaluate()
+          .map((e) => e.widget as CustomPaint)
+          .firstWhere((w) => w.painter != null);
+      final shine = find
+          .descendant(of: _button, matching: find.byType(CustomPaint))
+          .evaluate()
+          .map((e) => e.widget as CustomPaint)
+          .firstWhere((w) => w.foregroundPainter != null);
+      const size = Size.square(AssistantFloatingButton.size);
+      final radii = <double>[];
+      var shineFrames = 0;
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        final canvas = _CircleRecorder();
+        halo.painter!.paint(canvas, size);
+        radii.addAll(canvas.radii);
+        final over = _CircleRecorder();
+        shine.foregroundPainter!.paint(over, size);
+        shineFrames += over.radii.length;
+        expect(over.radii.every((r) => r <= 26), isTrue);
+      }
+      expect(radii.reduce((a, b) => a > b ? a : b),
+          inInclusiveRange(40, 26 + kFloatingActionButtonMargin));
+      // About 1.1 of the 6 seconds.
+      expect(shineFrames, inInclusiveRange(8, 12));
+    });
+
+    testWidgets('stops while hidden and resumes when shown', (tester) async {
+      final controller = await pumpButton(tester);
+      await tester.pump(const Duration(milliseconds: 700));
+      controller.visible.value = false;
+      await tester.pumpAndSettle(); // hangs if anything still ticks
+      expect(tester.hasRunningAnimations, isFalse);
+      controller.visible.value = true;
+      await tester.pump();
+      final before = scale(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(scale(tester), isNot(closeTo(before, .001)));
+    });
+
+    testWidgets('pauses under another page and ends when removed',
+        (tester) async {
+      await pumpButton(tester);
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(navigator
+          .push(MaterialPageRoute<void>(builder: (_) => const Scaffold())));
+      await tester.pumpAndSettle();
+      expect(tester.hasRunningAnimations, isFalse);
+      navigator.pop();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('reduced motion: still, and follows the setting live',
+        (tester) async {
+      final accessibility = tester.platformDispatcher;
+      addTearDown(accessibility.clearAccessibilityFeaturesTestValue);
+      hints.seen = true;
+      final controller = AssistantButtonController(hints);
+      addTearDown(controller.dispose);
+      var taps = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          floatingActionButton: AssistantFloatingButton(
+              controller: controller, onPressed: () => taps++),
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(scale(tester), greaterThan(1.05));
+
+      accessibility.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(scale(tester), 1);
+      expect(tester.hasRunningAnimations, isFalse);
+      controller.visible.value = false;
+      await tester.pumpAndSettle();
+      controller.visible.value = true;
+      await tester.pumpAndSettle();
+      expect(scale(tester), 1);
+      await tester.tap(_button);
+      expect(taps, 1);
+
+      accessibility.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(scale(tester), greaterThan(1.05));
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   test('the WhatsApp destination exists exactly once in the app', () {

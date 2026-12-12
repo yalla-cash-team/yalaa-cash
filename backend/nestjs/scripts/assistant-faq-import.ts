@@ -64,7 +64,8 @@ async function main() {
           data: e.phrases.map((p) => ({ intentId: intent.id, textAr: p.trim(), normalized: normalizeArabic(p) })),
         });
       }
-    });
+      // Remote databases need more than Prisma's default 5 seconds.
+    }, { maxWait: 30_000, timeout: 120_000 });
     console.log(`Imported ${intents.length} approved intent(s).`);
     if (held.length) console.log(`Left out (loyalty, not approved): ${held.join(", ")}`);
   } finally {

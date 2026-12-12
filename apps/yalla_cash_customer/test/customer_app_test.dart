@@ -49,7 +49,7 @@ void main() {
     // Idlib has cities, so step 2 (city) comes before the shell.
     expect(find.byType(CitySelectionScreen), findsOneWidget);
     await tester.tap(find.byKey(const Key('city-city-idlib')));
-    await tester.pumpAndSettle();
+    await _pumpShellFrames(tester);
     _expectOnlyNetworkImageFailures(tester);
 
     expect(find.byType(CustomerShell), findsOneWidget);
@@ -62,5 +62,13 @@ void _expectOnlyNetworkImageFailures(WidgetTester tester) {
   while (exception != null) {
     expect(exception, isA<NetworkImageLoadException>());
     exception = tester.takeException();
+  }
+}
+
+/// Frames for 2 seconds. Home's floating assistant button animates without
+/// end, so a screen that shows the shell never settles.
+Future<void> _pumpShellFrames(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
   }
 }
