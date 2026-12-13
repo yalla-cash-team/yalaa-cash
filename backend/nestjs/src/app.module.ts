@@ -14,6 +14,7 @@ import { MembershipModule } from "./membership/membership.module";
 import { MerchantModule } from "./merchant/merchant.module";
 import { OffersModule } from "./offers/offers.module";
 import { PrismaModule } from "./prisma/prisma.module";
+import { ProximityModule } from "./proximity/proximity.module";
 import { StoresModule } from "./stores/stores.module";
 
 @Module({
@@ -39,6 +40,7 @@ import { StoresModule } from "./stores/stores.module";
     MembershipModule,
     AssistantModule,
     DiscoveryModule,
+    ProximityModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

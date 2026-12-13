@@ -9,5 +9,6 @@ import { StoreMapService } from "./store-map.service";
 @Module({
   controllers: [AdminDiscoveryController, PublicDiscoveryController],
   providers: [HomeAdsService, StoreMapService, DiscoverySettingsService],
+  exports: [DiscoverySettingsService],
 })
 export class DiscoveryModule {}

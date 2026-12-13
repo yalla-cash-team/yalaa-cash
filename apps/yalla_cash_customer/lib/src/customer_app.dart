@@ -38,11 +38,15 @@ class YallaCashCustomerApp extends StatefulWidget {
     this.store,
     this.runtime,
     this.firebaseInitialization,
+    this.proximityPlatform,
   });
 
   final YallaCashStore? store;
   final YallaCashRuntime? runtime;
   final Future<void>? firebaseInitialization;
+
+  /// Replaces the Android part of nearby-store notifications in tests.
+  final ProximityPlatform? proximityPlatform;
 
   @override
   State<YallaCashCustomerApp> createState() => _YallaCashCustomerAppState();
@@ -58,6 +62,12 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
   late final CustomerAppCubit customerCubit = widget.store == null
       ? runtime!.customerCubit()
       : CustomerAppCubit(repository);
+  late final ProximityController _proximity = ProximityController(
+    repository: repository,
+    baseUrl: (runtime?.environment ?? YallaCashEnvironment.fromEnvironment())
+        .apiBaseUrl,
+    platform: widget.proximityPlatform,
+  );
   ThemeMode themeMode = ThemeMode.light;
   bool restoringSession = false;
   final CustomerPushNotifications _push = CustomerPushNotifications();
@@ -94,6 +104,7 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
     if (state == AppLifecycleState.resumed &&
         customerCubit.state.customer != null) {
       unawaited(customerCubit.refresh());
+      unawaited(_proximity.load());
     }
   }
 
@@ -101,6 +112,8 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
   /// device token is registered only for the account that is using the app.
   void _syncPush(CustomerAppState state) {
     final signedIn = state.customer != null;
+    // Nearby-store notifications belong to the signed-in customer as well.
+    unawaited(_proximity.setAccount(state.customer?.id));
     if (signedIn && !_pushActive) {
       _pushActive = true;
       unawaited(_push.start(
@@ -148,6 +161,7 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
     WidgetsBinding.instance.removeObserver(this);
     _customerSubscription?.cancel();
     unawaited(_push.stop());
+    _proximity.dispose();
     customerCubit.close();
     if (widget.store == null && widget.runtime == null) {
       runtime?.dispose();
@@ -197,6 +211,7 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
             cubit: customerCubit,
             state: state,
             repository: repository,
+            proximity: _proximity,
             darkMode: themeMode == ThemeMode.dark,
             onDarkModeChanged: (enabled) => setState(
               () => themeMode = enabled ? ThemeMode.dark : ThemeMode.light,

@@ -8,6 +8,7 @@ import 'package:yalla_cash_core/src/discovery.dart';
 import 'package:yalla_cash_core/src/domain/yalla_cash_repository.dart';
 import 'package:yalla_cash_core/src/membership.dart';
 import 'package:yalla_cash_core/src/models.dart';
+import 'package:yalla_cash_core/src/proximity.dart';
 import 'package:yalla_cash_core/src/store_offers.dart';
 
 class RemoteYallaCashRepository implements YallaCashRepository {
@@ -1083,6 +1084,69 @@ class RemoteYallaCashRepository implements YallaCashRepository {
 
   AdminHomeAd _adminAd(Object? response) =>
       AdminHomeAd.fromJson(apiMap(response), _absoluteUrl);
+
+  // ---- Notifications near stores ----
+
+  @override
+  Future<ProximityConfig> getProximityConfig() async =>
+      ProximityConfig.fromJson(
+        apiMap(await _client.get('/proximity-alerts', authenticated: false)),
+        _absoluteUrl,
+      );
+
+  @override
+  Future<AdminProximityBanner> getProximityBanner() async =>
+      _proximityBanner(await _client.get('/admin/proximity-banner'));
+
+  @override
+  Future<AdminProximityBanner> updateProximityBanner(
+          AdminProximityBanner banner) async =>
+      _proximityBanner(
+          await _client.put('/admin/proximity-banner', body: banner.toJson()));
+
+  @override
+  Future<AdminProximityBanner> setProximityBannerImage(
+          StoreLogoUpload image) async =>
+      _proximityBanner(
+          await _client.post('/admin/proximity-banner/image', body: {
+        'contentType': image.contentType,
+        'dataBase64': base64Encode(image.bytes),
+      }));
+
+  @override
+  Future<AdminProximityBanner> removeProximityBannerImage() async =>
+      _proximityBanner(await _client.delete('/admin/proximity-banner/image'));
+
+  AdminProximityBanner _proximityBanner(Object? response) =>
+      AdminProximityBanner.fromJson(apiMap(response), _absoluteUrl);
+
+  @override
+  Future<AdminProximityCombined> getProximityCombined() async =>
+      AdminProximityCombined.fromJson(
+          apiMap(await _client.get('/admin/proximity-combined')));
+
+  @override
+  Future<AdminProximityCombined> updateProximityCombined(
+          AdminProximityCombined text) async =>
+      AdminProximityCombined.fromJson(apiMap(
+          await _client.put('/admin/proximity-combined', body: text.toJson())));
+
+  @override
+  Future<AdminProximityCombined> resetProximityCombined() async =>
+      AdminProximityCombined.fromJson(
+          apiMap(await _client.delete('/admin/proximity-combined')));
+
+  @override
+  Future<StoreProximityAlert> getStoreProximityAlert(String storeId) async =>
+      StoreProximityAlert.fromJson(
+          apiMap(await _client.get('/admin/stores/$storeId/proximity-alert')));
+
+  @override
+  Future<StoreProximityAlert> updateStoreProximityAlert(
+          StoreProximityAlert alert) async =>
+      StoreProximityAlert.fromJson(apiMap(await _client.put(
+          '/admin/stores/${alert.storeId}/proximity-alert',
+          body: alert.toJson())));
 
   // ---- Store offers. The endpoints return bare JSON arrays/objects. ----
 

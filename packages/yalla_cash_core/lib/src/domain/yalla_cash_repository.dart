@@ -4,6 +4,7 @@ import 'package:yalla_cash_core/src/membership.dart';
 import 'package:yalla_cash_core/src/data/auth_token_store.dart';
 import 'package:yalla_cash_core/src/discovery.dart';
 import 'package:yalla_cash_core/src/models.dart';
+import 'package:yalla_cash_core/src/proximity.dart';
 import 'package:yalla_cash_core/src/store_offers.dart';
 
 enum YallaUserRole { customer, merchant, admin }
@@ -382,6 +383,30 @@ abstract class YallaCashRepository {
     String storeId,
     StoreCoordinates? coordinates,
   );
+
+  // ---- Notifications near stores ----
+
+  /// Whether the feature is on, and its activation banner (public).
+  Future<ProximityConfig> getProximityConfig();
+
+  Future<AdminProximityBanner> getProximityBanner();
+
+  /// Saves the texts and the switch; the picture is a separate call.
+  Future<AdminProximityBanner> updateProximityBanner(
+      AdminProximityBanner banner);
+  Future<AdminProximityBanner> setProximityBannerImage(StoreLogoUpload image);
+  Future<AdminProximityBanner> removeProximityBannerImage();
+  Future<StoreProximityAlert> getStoreProximityAlert(String storeId);
+
+  /// The notification naming several stores (admin only).
+  Future<AdminProximityCombined> getProximityCombined();
+  Future<AdminProximityCombined> updateProximityCombined(
+      AdminProximityCombined text);
+
+  /// Back to the built-in text.
+  Future<AdminProximityCombined> resetProximityCombined();
+  Future<StoreProximityAlert> updateStoreProximityAlert(
+      StoreProximityAlert alert);
 
   // ---- Store offers (view-only; see docs/STORE_OFFERS_API.md) ----
 

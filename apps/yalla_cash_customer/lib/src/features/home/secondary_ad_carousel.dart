@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:yalla_cash_core/yalla_cash_core.dart' hide Banner;
+import 'package:yalla_cash_customer/src/features/proximity/proximity_controller.dart';
 import 'package:yalla_cash_customer/src/ui/premium.dart';
 import 'package:yalla_cash_customer/src/ui/tokens.dart';
 
@@ -37,28 +38,49 @@ double secondaryAdHeight(double width) =>
 ///   above it), while the app is in the background, or with fewer than two
 ///   advertisements.
 /// * Takes no space at all without advertisements.
+///
+/// While the customer has not answered it, the invitation to nearby-store
+/// notifications ([ProximityController.invitation]) comes first, with or
+/// without advertisements after it.
 class SecondaryAdCarousel extends StatelessWidget {
   const SecondaryAdCarousel({
     required this.cubit,
     required this.onOpen,
     this.dotsAbove = 0,
+    this.proximity,
+    this.onActivate,
     super.key,
   });
 
   final HomeAdsCubit cubit;
   final ValueChanged<HomeAd> onOpen;
 
+  /// Source of the invitation, and what tapping it opens (the settings).
+  final ProximityController? proximity;
+  final VoidCallback? onActivate;
+
   /// Height of the main carousel's page dots, when it shows them. Home counts
   /// that row as part of the space after it, so it is given back below.
   final double dotsAbove;
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<List<HomeAd>>(
+  Widget build(BuildContext context) {
+    final proximity = this.proximity;
+    if (proximity == null || onActivate == null) return _build(null);
+    return ListenableBuilder(
+      listenable: proximity,
+      builder: (context, _) => _build(proximity.invitation),
+    );
+  }
+
+  Widget _build(ProximityBanner? invitation) => StreamBuilder<List<HomeAd>>(
         stream: cubit.stream,
         initialData: cubit.state,
         builder: (context, snapshot) {
           final ads = snapshot.data ?? cubit.state;
-          if (ads.isEmpty) return const SizedBox.shrink();
+          if (ads.isEmpty && invitation == null) {
+            return const SizedBox.shrink();
+          }
           return Padding(
             padding: EdgeInsets.only(
               top: dotsAbove > 0 ? YcSpace.xs : YcSpace.md,
@@ -69,7 +91,12 @@ class SecondaryAdCarousel extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: _maxWidth),
                 child: _AdPager(
-                  key: ValueKey(ads.map((ad) => ad.id).join(',')),
+                  key: ValueKey((
+                    invitation != null,
+                    ads.map((ad) => ad.id).join(','),
+                  )),
+                  invitation: invitation,
+                  onActivate: onActivate,
                   ads: ads,
                   onOpen: onOpen,
                 ),
@@ -81,10 +108,24 @@ class SecondaryAdCarousel extends StatelessWidget {
 }
 
 class _AdPager extends StatefulWidget {
-  const _AdPager({required this.ads, required this.onOpen, super.key});
+  const _AdPager({
+    required this.ads,
+    required this.onOpen,
+    this.invitation,
+    this.onActivate,
+    super.key,
+  });
 
   final List<HomeAd> ads;
   final ValueChanged<HomeAd> onOpen;
+  final ProximityBanner? invitation;
+  final VoidCallback? onActivate;
+
+  int get count => ads.length + (invitation == null ? 0 : 1);
+
+  /// The advertisement at [index]; null is the invitation.
+  HomeAd? adAt(int index) =>
+      invitation == null ? ads[index] : (index == 0 ? null : ads[index - 1]);
 
   @override
   State<_AdPager> createState() => _AdPagerState();
@@ -92,7 +133,7 @@ class _AdPager extends StatefulWidget {
 
 class _AdPagerState extends State<_AdPager> with WidgetsBindingObserver {
   late final _controller = PageController(
-    initialPage: widget.ads.length * _laps,
+    initialPage: widget.count * _laps,
     keepPage: false,
   );
 
@@ -149,7 +190,7 @@ class _AdPagerState extends State<_AdPager> with WidgetsBindingObserver {
     _timer?.cancel();
     _timer = null;
     _epoch++;
-    if (widget.ads.length < 2 || !_visible || !_foreground || _dragging) return;
+    if (widget.count < 2 || !_visible || !_foreground || _dragging) return;
     _timer = Timer(secondaryAdInterval, () => unawaited(_advance()));
   }
 
@@ -157,11 +198,11 @@ class _AdPagerState extends State<_AdPager> with WidgetsBindingObserver {
   /// never slides in. When none can be loaded the current one stays.
   Future<void> _advance() async {
     final epoch = _epoch;
-    final count = widget.ads.length;
+    final count = widget.count;
     if (!_controller.hasClients) return _restart();
     final from = _controller.page!.round();
     for (var step = 1; step < count; step++) {
-      final ready = await _precache(widget.ads[(from + step) % count]);
+      final ready = await _precache((from + step) % count);
       if (!mounted || epoch != _epoch) return;
       if (!ready) continue;
       if (YcMotion.reduced(context)) {
@@ -178,10 +219,12 @@ class _AdPagerState extends State<_AdPager> with WidgetsBindingObserver {
     _restart();
   }
 
-  Future<bool> _precache(HomeAd ad) async {
+  Future<bool> _precache(int index) async {
+    final url = widget.adAt(index)?.imageUrl;
+    if (url == null) return true; // the invitation is readable without one
     var loaded = true;
     await precacheImage(
-      YcNetworkImage.provider(ad.imageUrl, cacheWidth: _cacheWidth),
+      YcNetworkImage.provider(url, cacheWidth: _cacheWidth),
       context,
       onError: (_, __) => loaded = false,
     );
@@ -203,16 +246,18 @@ class _AdPagerState extends State<_AdPager> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final ads = widget.ads;
-    final count = ads.length;
+    final count = widget.count;
     return RepaintBoundary(
       child: LayoutBuilder(builder: (context, constraints) {
         final width = constraints.maxWidth;
         _cacheWidth = YcNetworkImage.decodeWidth(context, width);
         return SizedBox(
-          height: secondaryAdHeight(width),
+          // Its text needs a little more room than a picture.
+          height: widget.invitation == null
+              ? secondaryAdHeight(width)
+              : ProximityBannerCard.heightOf(context),
           child: count == 1
-              ? _card(ads.first)
+              ? _page(0)
               : Stack(
                   fit: StackFit.expand,
                   clipBehavior: Clip.none,
@@ -234,7 +279,7 @@ class _AdPagerState extends State<_AdPager> with WidgetsBindingObserver {
                           itemBuilder: (context, page) => Padding(
                             padding:
                                 const EdgeInsets.symmetric(horizontal: _gap / 2),
-                            child: _card(ads[page % count]),
+                            child: _page(page % count),
                           ),
                         ),
                       ),
@@ -272,6 +317,26 @@ class _AdPagerState extends State<_AdPager> with WidgetsBindingObserver {
                 ),
         );
       }),
+    );
+  }
+
+  Widget _page(int index) {
+    final ad = widget.adAt(index);
+    if (ad != null) return _card(ad);
+    final invitation = widget.invitation!;
+    return ProximityBannerCard(
+      key: const Key('proximity-invitation'),
+      banner: invitation,
+      background: switch (invitation.imageUrl) {
+        null => null,
+        final url => YcNetworkImage(
+            url,
+            fit: BoxFit.cover,
+            cacheWidth: _cacheWidth,
+            fadeIn: false,
+          ),
+      },
+      onTap: widget.onActivate,
     );
   }
 

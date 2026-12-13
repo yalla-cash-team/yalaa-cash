@@ -9,6 +9,7 @@ class CustomerShell extends StatefulWidget {
     required this.onDarkModeChanged,
     this.cityName,
     this.assistantHintStore = const SecureAssistantHintStore(),
+    this.proximity,
     super.key,
   });
 
@@ -23,6 +24,10 @@ class CustomerShell extends StatefulWidget {
 
   /// Remembers that the assistant button's first-use label was seen.
   final AssistantHintStore assistantHintStore;
+
+  /// Nearby-store notifications; owned by the app, which also follows the
+  /// account with it.
+  final ProximityController? proximity;
 
   @override
   State<CustomerShell> createState() => _CustomerShellState();
@@ -59,6 +64,10 @@ class _CustomerShellState extends State<CustomerShell> {
     super.initState();
     _loadHomeAds();
     unawaited(_assistantButton.loadHint());
+    // Pages can be opened only after the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.proximity?.handleTaps(_openNearby);
+    });
   }
 
   @override
@@ -82,6 +91,7 @@ class _CustomerShellState extends State<CustomerShell> {
 
   @override
   void dispose() {
+    widget.proximity?.handleTaps(null);
     unawaited(_assistant.close());
     unawaited(_homeAds.close());
     _assistantButton.dispose();
@@ -110,6 +120,8 @@ class _CustomerShellState extends State<CustomerShell> {
           onNavigate: _selectTab,
           homeAds: _homeAds,
           onOpenAd: _openAd,
+          proximity: widget.proximity,
+          onOpenProximity: _openProximitySettings,
         ),
       ),
       _qrMemo.of(
@@ -174,28 +186,38 @@ class _CustomerShellState extends State<CustomerShell> {
           ),
         ),
       ),
-      drawer: CustomerDrawer(
-        governorateName: widget.cityName == null
-            ? customer.governorate
-            : '${customer.governorate} · ${widget.cityName}',
-        darkMode: widget.darkMode,
-        onDarkModeChanged: widget.onDarkModeChanged,
-        onChangeGovernorate: _changeGovernorate,
-        onContact: _contactUsOnWhatsApp,
-        onMembership: () {
-          Navigator.pop(context);
-          _openMembership();
-        },
-        onAssistant: () {
-          Navigator.pop(context);
-          _openAssistant();
-        },
-        onRate: _rateAppOnGooglePlay,
-        onInvite: () {
-          Navigator.pop(context);
-          _showShareSheet(context);
-        },
-        onLogout: widget.cubit.logout,
+      drawer: ListenableBuilder(
+        listenable: Listenable.merge([widget.proximity]),
+        builder: (context, _) => CustomerDrawer(
+          governorateName: widget.cityName == null
+              ? customer.governorate
+              : '${customer.governorate} · ${widget.cityName}',
+          darkMode: widget.darkMode,
+          onDarkModeChanged: widget.onDarkModeChanged,
+          onChangeGovernorate: _changeGovernorate,
+          onContact: _contactUsOnWhatsApp,
+          onMembership: () {
+            Navigator.pop(context);
+            _openMembership();
+          },
+          onAssistant: () {
+            Navigator.pop(context);
+            _openAssistant();
+          },
+          onProximity: widget.proximity?.hasSettings == true
+              ? () {
+                  Navigator.pop(context);
+                  _openProximitySettings();
+                }
+              : null,
+          proximitySummary: widget.proximity?.summary,
+          onRate: _rateAppOnGooglePlay,
+          onInvite: () {
+            Navigator.pop(context);
+            _showShareSheet(context);
+          },
+          onLogout: widget.cubit.logout,
+        ),
       ),
       body: SafeArea(
         // Pull-to-refresh re-syncs every section (profile, points, stores,
@@ -274,21 +296,61 @@ class _CustomerShellState extends State<CustomerShell> {
   void _openAd(HomeAd ad) {
     switch (ad.destination) {
       case HomeAdDestination.storesMap:
-        final customer = widget.state.customer;
-        unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => StoresMapPage(
-            repository: widget.repository,
-            initialGovernorateId: customer?.governorateId,
-            initialCityId: customer?.cityId,
-            onOpenStore: _openMapStore,
-          ),
-        )));
+        _openStoresMap();
       case HomeAdDestination.store || HomeAdDestination.offer:
         // An offer is shown on its store's page, with the store's offers.
         if (ad.store case final store?) _openMapStore(context, store);
       case HomeAdDestination.none:
         break;
     }
+  }
+
+  /// [announced]: the stores of a tapped notification. They come first, in
+  /// the list of their own city, which may not be the customer's.
+  void _openStoresMap([List<MapStore> announced = const []]) {
+    final customer = widget.state.customer;
+    final place = announced.firstOrNull;
+    final oneCity = announced.every((s) => s.cityId == place?.cityId);
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => StoresMapPage(
+        repository: widget.repository,
+        initialGovernorateId: place?.governorateId ?? customer?.governorateId,
+        initialCityId: place == null
+            ? customer?.cityId
+            : oneCity
+                ? place.cityId
+                : null,
+        firstStoreIds: [for (final store in announced) store.id],
+        onOpenStore: _openMapStore,
+      ),
+    )));
+  }
+
+  void _openProximitySettings() {
+    final proximity = widget.proximity;
+    if (!mounted || proximity == null) return;
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ProximitySettingsPage(controller: proximity),
+    )));
+  }
+
+  /// A tapped nearby-store notification: its store, which may be outside the
+  /// customer's own city, or the nearby stores when it named several.
+  Future<void> _openNearby(List<String> storeIds) async {
+    var stores = const <MapStore>[];
+    try {
+      final all = await widget.repository.listMapStores();
+      stores = [...all.where((s) => storeIds.contains(s.id))];
+    } on Object catch (error) {
+      debugPrint('PROXIMITY: stores not loaded ($error)');
+    }
+    if (!mounted) return;
+    if (stores.length == 1) return _openMapStore(context, stores.single);
+    if (stores.isEmpty && storeIds.length == 1) {
+      final open = _storeAction(storeIds.single);
+      if (open != null) return open();
+    }
+    _openStoresMap(stores);
   }
 
   /// The existing store page, with the store already loaded when it is one of

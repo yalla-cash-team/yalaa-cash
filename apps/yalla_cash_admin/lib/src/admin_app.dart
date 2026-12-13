@@ -9,6 +9,7 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:yalla_cash_core/yalla_cash_core.dart' hide Banner;
 import 'package:yalla_cash_admin/src/cities_admin.dart';
 import 'package:yalla_cash_admin/src/home_ads_admin.dart';
+import 'package:yalla_cash_admin/src/proximity_admin.dart';
 import 'package:yalla_cash_admin/src/store_coordinates_field.dart';
 import 'package:yalla_cash_admin/src/store_offers_admin.dart';
 import 'package:yalla_cash_core/yalla_cash_core.dart' as core show Banner;
@@ -230,6 +231,8 @@ enum AdminSection {
   governorates('المحافظات', Icons.location_on_outlined),
   banners('الإعلانات', Icons.campaign_outlined),
   homeAds('الشريط الثانوي والخريطة', Icons.view_carousel_outlined),
+  proximityBanner('بانر تفعيل تنبيهات المتاجر القريبة',
+      Icons.notifications_active_outlined),
   products('المنتجات الرقمية', Icons.redeem_outlined),
   merchantAccounts('حسابات المحلات', Icons.badge_outlined),
   settlements('التحاسب الشهري', Icons.account_balance_outlined),
@@ -411,6 +414,8 @@ class _AdminContent extends StatelessWidget {
         AdminSection.governorates => GovernoratesAdmin(repository: repository),
         AdminSection.banners => BannersAdmin(repository: repository),
         AdminSection.homeAds => HomeAdsAdmin(repository: repository),
+        AdminSection.proximityBanner =>
+          ProximityBannerAdmin(repository: repository),
         AdminSection.products => ProductsAdmin(
             cubit: cubit,
             products: state.products,
@@ -2188,6 +2193,15 @@ class _StoreAdminCardState extends State<_StoreAdminCard> {
                     label: const Text('العروض')),
               ),
               const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                    key: Key('store-proximity-${widget.partner.id}'),
+                    onPressed: _deleting ? null : () => _openProximity(context),
+                    icon: const Icon(Icons.notifications_active_outlined),
+                    label: const Text('إشعارات القرب')),
+              ),
+              const SizedBox(height: 8),
               Row(children: [
                 Expanded(
                     child: OutlinedButton.icon(
@@ -2225,6 +2239,21 @@ class _StoreAdminCardState extends State<_StoreAdminCard> {
           ),
         ),
       );
+
+  Future<void> _openProximity(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await showDialog<StoreProximityAlert>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => StoreProximityDialog(
+        repository: widget.repository,
+        store: widget.partner,
+      ),
+    );
+    if (saved == null) return;
+    messenger.showSnackBar(
+        SnackBar(content: Text(proximityAlertStatus(saved.hiddenReason))));
+  }
 
   Future<void> _edit(BuildContext context) async {
     final updated = await _showStoreEditor(context,

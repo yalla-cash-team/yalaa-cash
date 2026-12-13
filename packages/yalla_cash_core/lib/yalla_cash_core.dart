@@ -17,6 +17,8 @@ export 'src/in_memory_store.dart';
 export 'src/membership.dart';
 export 'src/models.dart';
 export 'src/presentation/yalla_cash_cubits.dart';
+export 'src/proximity.dart';
+export 'src/proximity_banner_card.dart';
 export 'src/store_ordering.dart';
 export 'src/store_offers.dart';
 export 'src/theme.dart';

@@ -7,6 +7,7 @@ class CustomerGovernorateGate extends StatefulWidget {
     required this.repository,
     required this.darkMode,
     required this.onDarkModeChanged,
+    this.proximity,
     super.key,
   });
 
@@ -15,6 +16,7 @@ class CustomerGovernorateGate extends StatefulWidget {
   final YallaCashRepository repository;
   final bool darkMode;
   final ValueChanged<bool> onDarkModeChanged;
+  final ProximityController? proximity;
 
   @override
   State<CustomerGovernorateGate> createState() =>
@@ -210,6 +212,7 @@ class _CustomerGovernorateGateState extends State<CustomerGovernorateGate> {
         darkMode: widget.darkMode,
         onDarkModeChanged: widget.onDarkModeChanged,
         cityName: _cityName(),
+        proximity: widget.proximity,
       );
     }
     if (loading) {

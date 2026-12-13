@@ -292,6 +292,7 @@ model Store {
   settlements      MerchantSettlement[]
   logo             StoreLogo?
   offers           StoreOffer[]
+  proximityAlert   StoreProximityAlert?
 
   @@index([city, category])
   @@index([isActive])
@@ -337,7 +338,8 @@ model StoreOffer {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
-  homeAds HomeAd[]
+  homeAds         HomeAd[]
+  proximityAlerts StoreProximityAlert[]
 
   @@index([storeId, isActive, displayOrder])
 }
@@ -414,6 +416,58 @@ model DiscoverySettings {
   tileAttributionUrl String?
   tileMaxZoom        Int      @default(18)
   updatedAt          DateTime @updatedAt
+}
+
+/// Single-row content (id = 1) of the banner that invites customers to switch
+/// on nearby-store notifications. Shown first in the secondary carousel; where
+/// it leads is fixed in the app. A missing row means: not shown.
+model ProximityBanner {
+  id           Int                   @id @default(1)
+  isActive     Boolean               @default(false)
+  title        String
+  description  String
+  buttonLabel  String
+  /// Bumped on every image upload or removal (cache-busting).
+  imageVersion Int                   @default(0)
+  image        ProximityBannerImage?
+  updatedAt    DateTime              @updatedAt
+}
+
+/// Optional background picture (same storage approach as HomeAdImage).
+model ProximityBannerImage {
+  bannerId    Int             @id @default(1)
+  banner      ProximityBanner @relation(fields: [bannerId], references: [id], onDelete: Cascade)
+  contentType String
+  data        Bytes
+  updatedAt   DateTime        @updatedAt
+}
+
+/// The text of a notification naming several stores, with the placeholders
+/// {stores} and {count}. A missing row means the built-in default text.
+model ProximityCombinedAlert {
+  id        Int      @id @default(1)
+  title     String
+  body      String
+  updatedAt DateTime @updatedAt
+}
+
+/// The notification a customer's own phone shows near one store, written only
+/// by an administrator. A missing row means the store sends none. The server
+/// never sends these itself and never learns where a customer is.
+///
+/// usesOffer = the text is about an offer: the alert pauses by itself while
+/// that offer is not visible, also after the offer was deleted (offerId null).
+model StoreProximityAlert {
+  storeId   String      @id @db.Uuid
+  store     Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  isEnabled Boolean     @default(false)
+  title     String
+  body      String
+  usesOffer Boolean     @default(false)
+  offerId   String?     @db.Uuid
+  offer     StoreOffer? @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 }
 
 /// One row per customer account that has claimed the share reward. The

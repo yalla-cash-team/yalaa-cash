@@ -19,6 +19,8 @@ export 'package:yalla_cash_customer/src/features/home/secondary_ad_carousel.dart
     show SecondaryAdCarousel;
 export 'package:yalla_cash_customer/src/features/membership/membership_page.dart'
     show CustomerMembershipPage;
+export 'package:yalla_cash_customer/src/features/proximity/proximity_controller.dart';
+export 'package:yalla_cash_customer/src/features/proximity/proximity_settings_page.dart';
 export 'package:yalla_cash_customer/src/features/stores_map/stores_map_page.dart'
     show StoresMapPage;
 
@@ -452,6 +454,8 @@ class CustomerDrawer extends StatelessWidget {
     required this.onLogout,
     this.onMembership,
     this.onAssistant,
+    this.onProximity,
+    this.proximitySummary,
     super.key,
   });
 
@@ -460,6 +464,10 @@ class CustomerDrawer extends StatelessWidget {
 
   /// Opens "مساعد يلا كاش". The row is shown only when set.
   final VoidCallback? onAssistant;
+
+  /// Opens "تنبيهات المتاجر القريبة". The row is shown only when set.
+  final VoidCallback? onProximity;
+  final String? proximitySummary;
 
   final String governorateName;
   final bool darkMode;
@@ -552,6 +560,15 @@ class CustomerDrawer extends StatelessWidget {
                 trailing: chevron(),
                 onTap: onChangeGovernorate,
               ),
+              if (onProximity != null)
+                YcListRow(
+                  icon: Icons.notifications_active_outlined,
+                  title: 'تنبيهات المتاجر القريبة',
+                  titleMaxLines: 2,
+                  subtitle: proximitySummary,
+                  trailing: chevron(),
+                  onTap: onProximity,
+                ),
               YcListRow(
                 icon: Icons.dark_mode_outlined,
                 title: 'الوضع الداكن',

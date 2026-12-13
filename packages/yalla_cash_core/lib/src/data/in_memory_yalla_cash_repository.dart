@@ -10,6 +10,7 @@ import 'package:yalla_cash_core/src/domain/yalla_cash_repository.dart';
 import 'package:yalla_cash_core/src/in_memory_store.dart';
 import 'package:yalla_cash_core/src/membership.dart';
 import 'package:yalla_cash_core/src/models.dart';
+import 'package:yalla_cash_core/src/proximity.dart';
 import 'package:yalla_cash_core/src/store_offers.dart';
 
 class InMemoryYallaCashRepository implements YallaCashRepository {
@@ -915,6 +916,147 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
   Future<DiscoverySettings> updateDiscoverySettings(
           DiscoverySettings settings) async =>
       _discovery = settings;
+
+  // ---- Notifications near stores. Switched off at first, like the server. ----
+
+  var _proximityBanner = const AdminProximityBanner(
+    title: 'خلّي عروض المحلات توصلك وين ما كنت',
+    description: 'فعّل الموقع والتنبيهات لتعرف شو في عروض قريبة منك، '
+        'حتى لو التطبيق مسكّر.',
+    buttonLabel: 'فعّل الآن',
+  );
+  var _proximityImageVersion = 0;
+  StoreLogoUpload? _proximityImage;
+  final Map<String, StoreProximityAlert> _proximityAlerts = {};
+  AdminProximityCombined? _proximityCombined;
+
+  @override
+  Future<AdminProximityCombined> getProximityCombined() async =>
+      _proximityCombined ?? AdminProximityCombined.defaults;
+
+  @override
+  Future<AdminProximityCombined> updateProximityCombined(
+      AdminProximityCombined text) async {
+    final problem = proximityCombinedProblem(text.title, text.body);
+    if (problem != null) {
+      throw YallaCashFailure(
+          statusCode: 400, code: 'bad_request', message: problem);
+    }
+    String clean(String value) => value.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return _proximityCombined = AdminProximityCombined(
+        title: clean(text.title), body: clean(text.body));
+  }
+
+  @override
+  Future<AdminProximityCombined> resetProximityCombined() async {
+    _proximityCombined = null;
+    return AdminProximityCombined.defaults;
+  }
+
+  @override
+  Future<ProximityConfig> getProximityConfig() async {
+    if (!_discovery.mapEnabled) return ProximityConfig.disabled;
+    final banner = await getProximityBanner();
+    return ProximityConfig(
+      enabled: true,
+      banner: banner.hiddenReason != null
+          ? null
+          : ProximityBanner(
+              title: banner.title,
+              description: banner.description,
+              buttonLabel: banner.buttonLabel,
+              imageUrl: banner.imageUrl,
+            ),
+    );
+  }
+
+  @override
+  Future<AdminProximityBanner> getProximityBanner() async {
+    final banner = _proximityBanner;
+    return AdminProximityBanner(
+      isActive: banner.isActive,
+      title: banner.title,
+      description: banner.description,
+      buttonLabel: banner.buttonLabel,
+      imageUrl: _proximityImage == null
+          ? null
+          : 'https://demo.invalid/proximity-alerts/banner/image'
+              '?v=$_proximityImageVersion',
+      hiddenReason: !banner.isActive
+          ? 'inactive'
+          : !_discovery.mapEnabled
+              ? 'feature_disabled'
+              : !_discovery.homeAdsEnabled
+                  ? 'carousel_disabled'
+                  : null,
+    );
+  }
+
+  @override
+  Future<AdminProximityBanner> updateProximityBanner(
+      AdminProximityBanner banner) {
+    _proximityBanner = banner;
+    return getProximityBanner();
+  }
+
+  @override
+  Future<AdminProximityBanner> setProximityBannerImage(StoreLogoUpload image) {
+    _proximityImage = image;
+    _proximityImageVersion++;
+    return getProximityBanner();
+  }
+
+  @override
+  Future<AdminProximityBanner> removeProximityBannerImage() {
+    _proximityImage = null;
+    return getProximityBanner();
+  }
+
+  @override
+  Future<StoreProximityAlert> getStoreProximityAlert(String storeId) async {
+    _requireStore(storeId);
+    final store = _storeById(storeId);
+    final alert =
+        _proximityAlerts[storeId] ?? StoreProximityAlert(storeId: storeId);
+    final offer = _offers[alert.offerId];
+    final offerOk = alert.offerId == null ||
+        offer?.adminView(_clock()).isAvailableAt(_clock()) == true;
+    return StoreProximityAlert(
+      storeId: storeId,
+      isEnabled: alert.isEnabled,
+      title: alert.title,
+      body: alert.body,
+      offerId: offer?.id,
+      offerTitle: offer?.title,
+      hiddenReason: !alert.isEnabled
+          ? 'inactive'
+          : !store.isActive || store.cityId == null
+              ? 'store_unavailable'
+              : store.coordinates == null
+                  ? 'no_coordinates'
+                  : !offerOk
+                      ? 'offer_unavailable'
+                      : _discovery.mapEnabled
+                          ? null
+                          : 'feature_disabled',
+    );
+  }
+
+  @override
+  Future<StoreProximityAlert> updateStoreProximityAlert(
+      StoreProximityAlert alert) async {
+    _requireStore(alert.storeId);
+    if (alert.isEnabled && _storeById(alert.storeId).coordinates == null) {
+      throw const YallaCashFailure(
+        statusCode: 400,
+        code: 'bad_request',
+        message: "Enter the store's coordinates before enabling its "
+            'notification.',
+      );
+    }
+    _proximityAlerts[alert.storeId] = alert;
+    return getStoreProximityAlert(alert.storeId);
+  }
 
   @override
   Future<void> deleteStore(String storeId) async {

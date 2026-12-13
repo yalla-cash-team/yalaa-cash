@@ -25,6 +25,7 @@ class StoresMapPage extends StatefulWidget {
     required this.onOpenStore,
     this.initialGovernorateId,
     this.initialCityId,
+    this.firstStoreIds = const [],
     this.launch = launchExternally,
     this.tileProvider,
     super.key,
@@ -34,6 +35,9 @@ class StoresMapPage extends StatefulWidget {
   final void Function(BuildContext context, MapStore store) onOpenStore;
   final String? initialGovernorateId;
   final String? initialCityId;
+
+  /// Announced by a notification: the page opens on the list with these on top.
+  final List<String> firstStoreIds;
 
   /// Replaced in tests.
   final ExternalLauncher launch;
@@ -45,7 +49,7 @@ class StoresMapPage extends StatefulWidget {
 
 class _StoresMapPageState extends State<StoresMapPage> {
   late final _cubit = StoresMapCubit(widget.repository);
-  var _showList = false;
+  late var _showList = widget.firstStoreIds.isNotEmpty;
   String? _selectedId;
 
   @override
@@ -247,7 +251,11 @@ class _StoresMapPageState extends State<StoresMapPage> {
     required bool loading,
     required bool failed,
   }) {
-    final stores = state.visibleStores;
+    bool first(MapStore store) => widget.firstStoreIds.contains(store.id);
+    final stores = [
+      ...state.visibleStores.where(first),
+      ...state.visibleStores.where((store) => !first(store)),
+    ];
     if (stores.isEmpty) {
       if (loading) return _scroll(const [YcSkeleton.card()]);
       if (failed) return _scroll([_error(state)]);

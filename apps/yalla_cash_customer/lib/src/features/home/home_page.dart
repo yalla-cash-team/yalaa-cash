@@ -13,6 +13,8 @@ class CustomerHomePage extends StatelessWidget {
     this.onNavigate,
     this.homeAds,
     this.onOpenAd,
+    this.proximity,
+    this.onOpenProximity,
   });
 
   final CustomerAppCubit cubit;
@@ -27,6 +29,11 @@ class CustomerHomePage extends StatelessWidget {
   /// The slim secondary carousel under the main one; only with both set.
   final HomeAdsCubit? homeAds;
   final ValueChanged<HomeAd>? onOpenAd;
+
+  /// The invitation to nearby-store notifications, first in that carousel,
+  /// and the settings it opens.
+  final ProximityController? proximity;
+  final VoidCallback? onOpenProximity;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +58,8 @@ class CustomerHomePage extends StatelessWidget {
         SecondaryAdCarousel(
           cubit: ads,
           onOpen: open,
+          proximity: proximity,
+          onActivate: onOpenProximity,
           dotsAbove: banners.length > 1 ? _bannerDotsSlot : 0,
         ),
       // With page dots under the carousel, the space after it is shortened by

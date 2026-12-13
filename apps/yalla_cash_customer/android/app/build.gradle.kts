@@ -85,3 +85,11 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Nearby-store notifications: Android's geofences and a scheduled refresh.
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("androidx.work:work-runtime:2.10.1")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+}
