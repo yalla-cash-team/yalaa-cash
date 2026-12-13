@@ -12,6 +12,8 @@ import 'package:yalla_cash_customer/src/ui/tokens.dart';
 
 // Screens and the floating button of the shell, exported so the shell (part of
 // customer_app.dart) reaches them through this library's existing import.
+export 'package:yalla_cash_customer/src/features/account/account_deletion_page.dart'
+    show AccountDeletionPage;
 export 'package:yalla_cash_customer/src/features/assistant/assistant_button.dart';
 export 'package:yalla_cash_customer/src/features/assistant/assistant_page.dart'
     show CustomerAssistantPage;
@@ -453,12 +455,17 @@ class CustomerDrawer extends StatelessWidget {
     required this.onRate,
     required this.onInvite,
     required this.onLogout,
+    this.onDeleteAccount,
     this.onMembership,
     this.onAssistant,
     this.onProximity,
     this.proximitySummary,
     super.key,
   });
+
+  /// Opens "حذف الحساب" (Google Play requires an in-app deletion path). The
+  /// row is shown only when set.
+  final VoidCallback? onDeleteAccount;
 
   /// Opens "مستواي". The row is shown only when set.
   final VoidCallback? onMembership;
@@ -626,6 +633,14 @@ class CustomerDrawer extends StatelessWidget {
             ]),
             const _GroupLabel('الحساب'),
             _Group(children: [
+              if (onDeleteAccount != null)
+                YcListRow(
+                  key: const Key('drawer-delete-account'),
+                  icon: Icons.person_remove_outlined,
+                  title: 'حذف الحساب',
+                  trailing: chevron(),
+                  onTap: onDeleteAccount,
+                ),
               YcListRow(
                 icon: Icons.logout_rounded,
                 iconTone: YcTone.danger,

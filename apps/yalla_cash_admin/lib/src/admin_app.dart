@@ -405,6 +405,7 @@ class _AdminContent extends StatelessWidget {
         AdminSection.customers => CustomersAdmin(
             cubit: cubit,
             customers: state.customers,
+            deletionRequests: state.deletionRequests,
           ),
         AdminSection.stores => StoresAdmin(
             cubit: cubit,
@@ -952,17 +953,37 @@ class CustomersAdmin extends StatelessWidget {
   const CustomersAdmin({
     required this.cubit,
     required this.customers,
+    this.deletionRequests = const [],
     super.key,
   });
 
   final AdminAppCubit cubit;
   final List<Customer> customers;
 
+  /// Open in-app deletion requests (oldest first), shown above the table.
+  final List<AdminAccountDeletionRequest> deletionRequests;
+
   @override
   Widget build(BuildContext context) => _AdminPage(children: [
         const _PageTitle(
             title: 'المستخدمون', subtitle: 'إدارة أرصدة الزبائن وحساباتهم'),
         const SizedBox(height: 18),
+        if (deletionRequests.isNotEmpty) ...[
+          _DeletionRequestsCard(
+            requests: deletionRequests,
+            onDelete: (request) => _deleteCustomer(
+              context,
+              _DeletionTarget(
+                customerId: request.customerId,
+                name: request.name,
+                pointsBalance: request.pointsBalance,
+                pendingCashRequests: request.pendingCashRequests,
+                pendingProductRedemptions: request.pendingProductRedemptions,
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
         _TableCard(
           child: DataTable(
             columns: const [
@@ -994,7 +1015,10 @@ class CustomersAdmin extends StatelessWidget {
                                 Icons.remove_circle_outline_rounded)),
                         IconButton(
                             tooltip: 'حذف',
-                            onPressed: () => _deleteCustomer(context, customer),
+                            onPressed: () => _deleteCustomer(
+                                context,
+                                _DeletionTarget.fromState(
+                                    cubit.state, customer)),
                             icon: Icon(Icons.delete_outline_rounded,
                                 color: Theme.of(context).colorScheme.error)),
                       ])),
@@ -1025,25 +1049,213 @@ class CustomersAdmin extends StatelessWidget {
     }
   }
 
-  Future<void> _deleteCustomer(BuildContext context, Customer customer) async {
-    final confirmed = await showDialog<bool>(
+  /// One confirmation path for the deletion queue and the per-customer
+  /// delete icon. The backend enforces the same rules (pending requests,
+  /// balance confirmation); the dialog only explains them up front.
+  Future<void> _deleteCustomer(
+      BuildContext context, _DeletionTarget target) async {
+    final confirmBalance = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('حذف المستخدم'),
-        content:
-            Text('هل تريد حذف حساب ${customer.name} وسجلات العرض المرتبطة به؟'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('إلغاء')),
-          FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('حذف')),
-        ],
-      ),
+      builder: (_) => _DeleteCustomerDialog(target: target),
     );
-    if (confirmed == true) await cubit.deleteCustomer(customer);
+    if (confirmBalance == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await cubit.deleteCustomer(target.customerId,
+        confirmBalance: confirmBalance);
+    if (result == null) {
+      final message = cubit.state.failure?.message;
+      messenger.showSnackBar(SnackBar(
+          content: Text(message == null || message.isEmpty
+              ? 'تعذر حذف الحساب.'
+              : message)));
+      return;
+    }
+    final done = result.anonymised
+        ? 'تم حذف بيانات ${target.name} الشخصية، وبقيت سجلاته المالية دون اسم.'
+        : 'تم حذف حساب ${target.name} بالكامل.';
+    messenger.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 8),
+      content: Text(result.needsManualFirebaseRemoval
+          ? '$done تعذر حذف حساب Google من Firebase تلقائياً؛ '
+              'احذفه يدوياً من لوحة Firebase.'
+          : done),
+    ));
   }
+}
+
+/// What the delete dialog needs to know about a customer.
+class _DeletionTarget {
+  const _DeletionTarget({
+    required this.customerId,
+    required this.name,
+    required this.pointsBalance,
+    required this.pendingCashRequests,
+    required this.pendingProductRedemptions,
+  });
+
+  /// From the customers table: prefers the customer's open deletion request
+  /// (server counts), otherwise counts the pending requests already loaded.
+  factory _DeletionTarget.fromState(AdminAppState state, Customer customer) {
+    for (final request in state.deletionRequests) {
+      if (request.customerId == customer.id) {
+        return _DeletionTarget(
+          customerId: customer.id,
+          name: customer.name,
+          pointsBalance: customer.pointsBalance,
+          pendingCashRequests: request.pendingCashRequests,
+          pendingProductRedemptions: request.pendingProductRedemptions,
+        );
+      }
+    }
+    return _DeletionTarget(
+      customerId: customer.id,
+      name: customer.name,
+      pointsBalance: customer.pointsBalance,
+      pendingCashRequests: state.cashRequests
+          .where((r) =>
+              r.customerId == customer.id &&
+              r.status == CashRequestStatus.pending)
+          .length,
+      pendingProductRedemptions: state.productRedemptions
+          .where((r) =>
+              r.customerId == customer.id &&
+              r.status == RedemptionStatus.pending)
+          .length,
+    );
+  }
+
+  final String customerId;
+  final String name;
+  final int pointsBalance;
+  final int pendingCashRequests;
+  final int pendingProductRedemptions;
+
+  bool get hasPending =>
+      pendingCashRequests > 0 || pendingProductRedemptions > 0;
+}
+
+/// Confirms a customer deletion. Pops `null` on cancel, otherwise whether
+/// the admin confirmed the remaining balance was explained to the customer.
+class _DeleteCustomerDialog extends StatefulWidget {
+  const _DeleteCustomerDialog({required this.target});
+
+  final _DeletionTarget target;
+
+  @override
+  State<_DeleteCustomerDialog> createState() => _DeleteCustomerDialogState();
+}
+
+class _DeleteCustomerDialogState extends State<_DeleteCustomerDialog> {
+  bool balanceConfirmed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final target = widget.target;
+    final points = formatNumber(target.pointsBalance);
+    final hasBalance = target.pointsBalance > 0;
+    final canDelete = !target.hasPending && (!hasBalance || balanceConfirmed);
+    final error = Theme.of(context).colorScheme.error;
+    return AlertDialog(
+      title: Text('حذف حساب ${target.name}'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('تُحذف البيانات الشخصية وبيانات الدخول نهائياً. سجلات '
+                'المشتريات والتسويات والعمولات تبقى دون اسم الزبون.'),
+            const SizedBox(height: 12),
+            Text('الرصيد الحالي: $points نقطة',
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+            if (target.hasPending) ...[
+              const SizedBox(height: 12),
+              Text(
+                key: const Key('delete-customer-pending'),
+                'لا يمكن الحذف قبل إنهاء الطلبات المعلقة '
+                '(سحب نقدي: ${target.pendingCashRequests}، '
+                'منتجات رقمية: ${target.pendingProductRedemptions}).',
+                style: TextStyle(color: error, fontWeight: FontWeight.w700),
+              ),
+            ] else if (hasBalance) ...[
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                key: const Key('delete-customer-confirm-balance'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: balanceConfirmed,
+                onChanged: (value) =>
+                    setState(() => balanceConfirmed = value ?? false),
+                title: Text('أبلغنا العميل أن رصيده ($points نقطة) لن يكون '
+                    'قابلاً للاستخدام بعد الحذف'),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('إلغاء')),
+        FilledButton(
+          key: const Key('delete-customer-submit'),
+          style: FilledButton.styleFrom(
+              backgroundColor: error,
+              foregroundColor: Theme.of(context).colorScheme.onError),
+          onPressed: canDelete
+              ? () => Navigator.pop(context, hasBalance && balanceConfirmed)
+              : null,
+          child: const Text('حذف نهائي'),
+        ),
+      ],
+    );
+  }
+}
+
+/// "طلبات حذف الحساب (N)": requests sent from the customer app, oldest first.
+class _DeletionRequestsCard extends StatelessWidget {
+  const _DeletionRequestsCard({required this.requests, required this.onDelete});
+
+  final List<AdminAccountDeletionRequest> requests;
+  final ValueChanged<AdminAccountDeletionRequest> onDelete;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        key: const Key('account-deletion-requests'),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('طلبات حذف الحساب (${requests.length})',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              const Text('يُنفَّذ الحذف خلال 30 يوماً من الطلب بعد التواصل '
+                  'مع الزبون بشأن رصيده وطلباته المعلقة.'),
+              for (final request in requests)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(request.name,
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text([
+                    if (request.phone != null) request.phone!,
+                    if (request.email != null) request.email!,
+                    '${formatNumber(request.pointsBalance)} نقطة',
+                    if (request.hasPendingRequests)
+                      'طلبات معلقة: ${request.pendingCashRequests + request.pendingProductRedemptions}',
+                    'منذ ${formatDate(request.requestedAt)}',
+                  ].join(' · ')),
+                  trailing: OutlinedButton(
+                    onPressed: () => onDelete(request),
+                    child: const Text('تنفيذ الحذف'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 }
 
 /// Points add/deduct prompt. Owns its TextEditingController lifecycle.

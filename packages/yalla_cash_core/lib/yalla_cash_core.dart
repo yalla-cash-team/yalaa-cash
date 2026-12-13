@@ -1,5 +1,6 @@
 library;
 
+export 'src/account_deletion.dart';
 export 'src/assistant.dart';
 export 'src/city_names.dart';
 export 'src/commission.dart';

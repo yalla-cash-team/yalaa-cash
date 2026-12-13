@@ -217,6 +217,10 @@ class _CustomerShellState extends State<CustomerShell> {
             Navigator.pop(context);
             _showShareSheet(context);
           },
+          onDeleteAccount: () {
+            Navigator.pop(context);
+            _openAccountDeletion();
+          },
           onLogout: widget.cubit.logout,
         ),
       ),
@@ -262,6 +266,17 @@ class _CustomerShellState extends State<CustomerShell> {
     if (!mounted) return; // opened from the chat after the session ended
     unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => CustomerMembershipPage(repository: widget.repository),
+    )));
+  }
+
+  void _openAccountDeletion() {
+    final customer = widget.state.customer;
+    if (customer == null) return;
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => AccountDeletionPage(
+        repository: widget.repository,
+        pointsBalance: customer.pointsBalance,
+      ),
     )));
   }
 

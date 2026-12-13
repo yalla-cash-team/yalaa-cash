@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:yalla_cash_core/src/account_deletion.dart';
 import 'package:yalla_cash_core/src/assistant.dart';
 import 'package:yalla_cash_core/src/core/failure.dart';
 import 'package:yalla_cash_core/src/customer_notifications.dart';
@@ -223,6 +224,16 @@ class RemoteYallaCashRepository implements YallaCashRepository {
   Future<void> unregisterDeviceToken(String token) async {
     await _client.post('/customer/device-token/remove', body: {'token': token});
   }
+
+  @override
+  Future<AccountDeletionStatus> getAccountDeletionStatus() async =>
+      AccountDeletionStatus.fromJson(
+          apiMap(await _client.get('/customer/account-deletion')));
+
+  @override
+  Future<AccountDeletionStatus> requestAccountDeletion() async =>
+      AccountDeletionStatus.fromJson(
+          apiMap(await _client.post('/customer/account-deletion')));
 
   @override
   Future<List<PartnerStore>> listActiveStores(
@@ -521,9 +532,18 @@ class RemoteYallaCashRepository implements YallaCashRepository {
       );
 
   @override
-  Future<void> deleteCustomer(String customerId) async {
-    await _client.delete('/admin/customers/$customerId');
-  }
+  Future<CustomerDeletionResult> deleteCustomer(String customerId,
+          {bool confirmBalance = false}) async =>
+      CustomerDeletionResult.fromJson(apiMap(await _client.delete(
+          '/admin/customers/$customerId',
+          query: confirmBalance ? {'confirmBalance': 'true'} : null)));
+
+  @override
+  Future<List<AdminAccountDeletionRequest>>
+      listAccountDeletionRequests() async =>
+          apiItems(await _client.get('/admin/account-deletion-requests'))
+              .map(AdminAccountDeletionRequest.fromJson)
+              .toList(growable: false);
 
   @override
   Future<List<CashRedemptionRequest>> listAdminCashRequests(

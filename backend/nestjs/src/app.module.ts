@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { AccountDeletionModule } from "./account-deletion/account-deletion.module";
 import { AdminModule } from "./admin/admin.module";
 import { AssistantModule } from "./assistant/assistant.module";
 import { envValidationSchema } from "./config/env.validation";
@@ -41,6 +42,7 @@ import { StoresModule } from "./stores/stores.module";
     AssistantModule,
     DiscoveryModule,
     ProximityModule,
+    AccountDeletionModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -145,7 +145,7 @@
     <p>Depending on how you use Yalla Cash and the sign-in method you choose, we may collect:</p>
     <ul>
       <li>Your name.</li>
-      <li>Your selected governorate.</li>
+      <li>Your selected governorate and, if you choose one, your city.</li>
       <li>Your email address when you sign in using Google.</li>
       <li>Your phone number when you sign in using phone authentication.</li>
       <li>A unique account identifier.</li>
@@ -155,6 +155,9 @@
       <li>Cashback and cash redemption requests.</li>
       <li>Digital product redemption information.</li>
       <li>Loyalty transaction information, including transaction amounts and participating stores.</li>
+      <li>The phone number you enter to receive a digital product.</li>
+      <li>Questions you type to the in-app assistant (stored masked, see section 4).</li>
+      <li>A device notification token (see section 6).</li>
     </ul>
     <p>We do not collect payment card numbers or bank account information through the Yalla Cash Customer application.</p>
 
@@ -181,6 +184,7 @@
       <li>Respond to support and account-related requests.</li>
       <li>If you switch on nearby store alerts, notify you about nearby participating stores and their offers (see section 5).</li>
     </ul>
+    <p>In-app assistant: the assistant answers questions about Yalla Cash inside our own service; your questions are not sent to any outside service. To improve the answers we log each question after removing email addresses, links and numbers (such as phone numbers), together with the topic it matched and whether you found the answer helpful. Our team reviews these logs without your account identifier, and they are deleted automatically after 30 days.</p>
 
     <h3>5. Location and Nearby Store Alerts (Optional)</h3>
     <p>Nearby store alerts are an optional feature. They are off by default and only start when you switch them on in the app and grant the permissions the phone asks for.</p>
@@ -236,13 +240,19 @@
 
     <h3>9. Data Retention</h3>
     <p>We retain account information and related service records for as long as reasonably necessary to operate Yalla Cash, maintain account functionality, administer loyalty and redemption records, meet applicable legal or operational requirements, resolve disputes, and prevent abuse or fraud.</p>
-    <p>When deletion is requested, personal information associated with the account will be handled according to the applicable deletion process, except where certain information must be retained for legitimate legal, security, fraud-prevention, accounting, or dispute-resolution purposes.</p>
+    <p>Masked assistant questions are deleted after 30 days (section 4). Device notification tokens are deleted as described in section 6.</p>
+    <p>When an account is deleted (section 10), its personal information is deleted. Records of purchases, points, redemptions, merchant settlements and commissions are kept without the customer's name, phone number or email address, linked only to an anonymous identifier, for as long as needed for merchant settlement, accounting and legal obligations.</p>
 
     <h3>10. Account and Data Deletion</h3>
-    <p>Users may request deletion of their Yalla Cash account and associated personal information by contacting:</p>
-    <p><a class="mail" href="mailto:muhialdeen91@gmail.com">muhialdeen91@gmail.com</a></p>
-    <p>Please send the request from, or provide sufficient information to verify, the account associated with the deletion request.</p>
+    <p>You can request deletion of your Yalla Cash account and associated personal information in either of these ways:</p>
+    <ul>
+      <li>In the app: open the menu, and under "الحساب" (Account) tap "حذف الحساب" (Delete account), then confirm the request.</li>
+      <li>By email to <a class="mail" href="mailto:muhialdeen91@gmail.com">muhialdeen91@gmail.com</a>, sent from the email address of your Google sign-in or including the phone number registered to your account.</li>
+    </ul>
+    <p>Full instructions: <a class="mail" href="https://yalla-cash-team.github.io/yalaa-cash/account-deletion/">yalla-cash-team.github.io/yalaa-cash/account-deletion/</a></p>
     <p>We may need to verify the identity of the requester before processing an account deletion request to protect accounts from unauthorized deletion.</p>
+    <p>Deletion is completed within 30 days of the request. It deletes your name, phone number, email address, sign-in data (including the linked Google / Firebase sign-in record), device notification tokens, notifications, assistant questions, verification-code records, selected governorate and city, membership level data, and the phone number entered for digital products. If the account has no purchase or redemption records, the whole account is erased; otherwise the records described in section 9 are kept without personal information.</p>
+    <p>You can use your points until the deletion is carried out. Any remaining points can no longer be used after deletion; our team contacts you about the remaining balance before deleting the account. A pending cash or digital product request is completed or closed first.</p>
 
     <h3>11. Children's Privacy</h3>
     <p>Yalla Cash is not intended to knowingly collect personal information from children in violation of applicable law.</p>
@@ -276,7 +286,7 @@
     <p>اعتمادًا على طريقة استخدام التطبيق وطريقة تسجيل الدخول التي تختارها، قد نجمع:</p>
     <ul>
       <li>الاسم.</li>
-      <li>المحافظة التي يحددها المستخدم.</li>
+      <li>المحافظة التي يحددها المستخدم، والمدينة إن اختارها.</li>
       <li>البريد الإلكتروني عند تسجيل الدخول باستخدام Google.</li>
       <li>رقم الهاتف عند استخدام تسجيل الدخول عبر الهاتف.</li>
       <li>معرّف فريد للحساب.</li>
@@ -286,6 +296,9 @@
       <li>طلبات استبدال النقاط والمبالغ النقدية.</li>
       <li>بيانات استبدال المنتجات الرقمية.</li>
       <li>بيانات معاملات برنامج الولاء، مثل قيمة المعاملة والمتجر المرتبط بها.</li>
+      <li>رقم الهاتف الذي تُدخله لاستلام منتج رقمي.</li>
+      <li>الأسئلة التي تكتبها لمساعد التطبيق (تُحفظ بعد إخفاء البيانات الشخصية، انظر البند 4).</li>
+      <li>رمز إشعارات الجهاز (انظر البند 6).</li>
     </ul>
     <p>لا يجمع تطبيق Yalla Cash للمستخدمين بيانات البطاقات المصرفية أو الحسابات البنكية.</p>
 
@@ -313,6 +326,7 @@
       <li>الاستجابة لطلبات الدعم وإدارة الحساب.</li>
       <li>إرسال إشعارات حول المحلات المشاركة والعروض القريبة منك إذا فعّلت تنبيهات المتاجر القريبة (انظر البند 5).</li>
     </ul>
+    <p>مساعد التطبيق: يجيب المساعد عن الأسئلة المتعلقة بـ Yalla Cash ضمن خدمتنا، ولا تُرسل أسئلتك إلى أي خدمة خارجية. ولتحسين الإجابات نسجّل كل سؤال بعد إزالة عناوين البريد الإلكتروني والروابط والأرقام (مثل أرقام الهواتف)، مع الموضوع المطابق وما إذا كانت الإجابة مفيدة. يراجع فريقنا هذه السجلات دون معرّف حسابك، وتُحذف تلقائيًا بعد 30 يومًا.</p>
 
     <h3>5. الموقع الجغرافي وتنبيهات المتاجر القريبة (اختيارية)</h3>
     <p>تنبيهات المتاجر القريبة ميزة اختيارية، وهي متوقفة افتراضيًا، ولا تعمل إلا إذا فعّلتها بنفسك داخل التطبيق ومنحت الأذونات التي يطلبها الهاتف.</p>
@@ -368,13 +382,19 @@
 
     <h3>9. الاحتفاظ بالبيانات</h3>
     <p>نحتفظ ببيانات الحساب والسجلات المرتبطة بالخدمة طالما كان ذلك ضروريًا بشكل معقول لتشغيل Yalla Cash، وتقديم وظائف الحساب والنقاط والاستبدال، والوفاء بالمتطلبات التشغيلية أو القانونية المعمول بها، وتسوية النزاعات، ومنع الاحتيال أو إساءة الاستخدام.</p>
-    <p>عند طلب الحذف، يتم التعامل مع البيانات الشخصية المرتبطة بالحساب وفق إجراءات الحذف المعتمدة، باستثناء المعلومات التي قد يلزم الاحتفاظ بها لأسباب قانونية أو أمنية أو محاسبية أو لمنع الاحتيال وتسوية النزاعات.</p>
+    <p>تُحذف أسئلة المساعد المحفوظة بعد إخفاء البيانات الشخصية بعد 30 يومًا (البند 4)، وتُحذف رموز إشعارات الأجهزة كما هو موضح في البند 6.</p>
+    <p>عند حذف الحساب (البند 10) تُحذف بياناته الشخصية. وتُحفظ سجلات المشتريات والنقاط وعمليات الاستبدال وتسويات المتاجر وعمولاتها دون اسم العميل أو رقم هاتفه أو بريده الإلكتروني، مرتبطةً بمعرّف مجهول فقط، بقدر ما يلزم لتسوية حسابات المتاجر والمحاسبة والالتزامات القانونية.</p>
 
     <h3>10. حذف الحساب والبيانات</h3>
-    <p>يمكن للمستخدم طلب حذف حساب Yalla Cash والبيانات الشخصية المرتبطة به عن طريق التواصل عبر:</p>
-    <p><a class="mail" href="mailto:muhialdeen91@gmail.com">muhialdeen91@gmail.com</a></p>
-    <p>يرجى إرسال الطلب من البريد أو تقديم معلومات كافية تسمح لنا بالتحقق من الحساب المرتبط بطلب الحذف.</p>
+    <p>يمكنك طلب حذف حساب Yalla Cash والبيانات الشخصية المرتبطة به بإحدى الطريقتين:</p>
+    <ul>
+      <li>من داخل التطبيق: افتح القائمة، ومن مجموعة "الحساب" اضغط "حذف الحساب"، ثم أكّد الطلب.</li>
+      <li>عبر البريد الإلكتروني إلى <a class="mail" href="mailto:muhialdeen91@gmail.com">muhialdeen91@gmail.com</a>، من البريد المرتبط بتسجيل دخولك عبر Google أو مع ذكر رقم الهاتف المسجّل في حسابك.</li>
+    </ul>
+    <p>التعليمات الكاملة: <a class="mail" href="https://yalla-cash-team.github.io/yalaa-cash/account-deletion/">yalla-cash-team.github.io/yalaa-cash/account-deletion/</a></p>
     <p>قد نطلب معلومات كافية للتحقق من ملكية الحساب قبل تنفيذ الحذف، وذلك لحماية الحسابات من طلبات الحذف غير المصرح بها.</p>
+    <p>يُنفَّذ الحذف خلال 30 يومًا من تاريخ الطلب، ويشمل: الاسم ورقم الهاتف والبريد الإلكتروني، وبيانات تسجيل الدخول (بما فيها سجل الدخول المرتبط في Google / Firebase)، ورموز إشعارات الجهاز، والإشعارات، وأسئلة المساعد، وسجلات رموز التحقق، والمحافظة والمدينة المختارتين، وبيانات مستوى العضوية، ورقم الهاتف المُدخل للمنتجات الرقمية. إذا لم يكن في الحساب أي مشتريات أو عمليات استبدال يُحذف الحساب بالكامل، وإلا تُحفظ السجلات الموضحة في البند 9 دون بيانات شخصية.</p>
+    <p>يمكنك استخدام نقاطك حتى تنفيذ الحذف. بعد الحذف لا يمكن استخدام الرصيد المتبقي، ويتواصل معك فريقنا بشأنه قبل حذف الحساب. ويُستكمل أو يُغلق أولًا أي طلب سحب نقدي أو منتج رقمي قيد المراجعة.</p>
 
     <h3>11. خصوصية الأطفال</h3>
     <p>لا يهدف Yalla Cash إلى جمع معلومات شخصية من الأطفال بما يخالف القوانين المعمول بها.</p>

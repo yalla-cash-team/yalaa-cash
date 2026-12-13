@@ -96,7 +96,9 @@ export class MerchantService {
       where: { userId: customerId },
       include: { user: true },
     });
-    if (!customer) throw new NotFoundException("Customer was not found.");
+    // A deleted account (anonymised, sign-in removed) is not a customer.
+    if (!customer || !customer.user.isActive)
+      throw new NotFoundException("Customer was not found.");
     return presentCustomer(customer);
   }
 
@@ -125,9 +127,14 @@ export class MerchantService {
 
         const customer = await tx.customerProfile.findUnique({
           where: { userId: customerId },
-          select: { pointsBalance: true, pointRemainderSyp: true },
+          select: {
+            pointsBalance: true,
+            pointRemainderSyp: true,
+            user: { select: { isActive: true } },
+          },
         });
-        if (!customer) throw new NotFoundException("Customer was not found.");
+        if (!customer || !customer.user.isActive)
+          throw new NotFoundException("Customer was not found.");
 
         const settings = await tx.platformSettings.findUniqueOrThrow({
           where: { id: 1 },

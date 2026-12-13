@@ -91,4 +91,31 @@ export class FirebaseOAuthService implements OnModuleInit {
       phone: token.phone_number,
     };
   }
+
+  /**
+   * Removes a deleted customer's Firebase Authentication record (the Google
+   * or Facebook sign-in). A record that no longer exists counts as removed.
+   */
+  async deleteAuthUser(
+    uid: string,
+  ): Promise<"DELETED" | "FAILED" | "NOT_CONFIGURED"> {
+    let app: App;
+    try {
+      app = this.getApp();
+    } catch {
+      return "NOT_CONFIGURED";
+    }
+    try {
+      await getAuth(app).deleteUser(uid);
+      return "DELETED";
+    } catch (error) {
+      if ((error as { code?: string }).code === "auth/user-not-found") {
+        return "DELETED";
+      }
+      this.logger.warn(
+        `Firebase user removal failed: ${(error as { code?: string }).code ?? "unknown"}`,
+      );
+      return "FAILED";
+    }
+  }
 }

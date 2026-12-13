@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:yalla_cash_core/src/account_deletion.dart';
 import 'package:yalla_cash_core/src/core/failure.dart';
 import 'package:yalla_cash_core/src/customer_notifications.dart';
 import 'package:yalla_cash_core/src/domain/yalla_cash_repository.dart';
@@ -957,6 +958,7 @@ class AdminAppState extends Equatable {
     this.shareRewardPoints,
     this.failure,
     this.storeOffers = const {},
+    this.deletionRequests = const [],
   });
 
   final LoadStatus status;
@@ -986,6 +988,9 @@ class AdminAppState extends Equatable {
   /// [AdminAppCubit.loadStoreOffers]. Read them with [offersFor].
   final Map<String, StoreOffersState> storeOffers;
 
+  /// Open account deletion requests from customers, oldest first.
+  final List<AdminAccountDeletionRequest> deletionRequests;
+
   bool get isAuthenticated => session?.role == YallaUserRole.admin;
 
   StoreOffersState offersFor(String storeId) =>
@@ -1003,6 +1008,7 @@ class AdminAppState extends Equatable {
     List<MerchantAccount>? merchantAccounts,
     List<MerchantSettlementSummary>? settlements,
     List<LoyaltyTransaction>? recentTransactions,
+    List<AdminAccountDeletionRequest>? deletionRequests,
     Object? pointValueSyp = _unset,
     Object? minCashWithdrawalSyp = _unset,
     Object? shareRewardPoints = _unset,
@@ -1037,6 +1043,7 @@ class AdminAppState extends Equatable {
             ? this.failure
             : failure as YallaCashFailure?,
         storeOffers: storeOffers ?? this.storeOffers,
+        deletionRequests: deletionRequests ?? this.deletionRequests,
       );
 
   @override
@@ -1057,6 +1064,7 @@ class AdminAppState extends Equatable {
         shareRewardPoints,
         failure,
         storeOffers,
+        deletionRequests,
       ];
 }
 
@@ -1104,6 +1112,7 @@ class AdminAppCubit extends Cubit<AdminAppState> {
         _repository.listAdminRecentTransactions(limit: 8),
         _repository.getMinCashWithdrawal(),
         _repository.getShareRewardPoints(),
+        _repository.listAccountDeletionRequests(),
       ]);
 
       // A newer refresh has started while this one was in flight: discard
@@ -1125,6 +1134,7 @@ class AdminAppCubit extends Cubit<AdminAppState> {
           recentTransactions: results[9] as List<LoyaltyTransaction>,
           minCashWithdrawalSyp: results[10] as int,
           shareRewardPoints: results[11] as int,
+          deletionRequests: results[12] as List<AdminAccountDeletionRequest>,
           failure: null,
         ),
       );
@@ -1169,10 +1179,18 @@ class AdminAppCubit extends Cubit<AdminAppState> {
         await refresh();
       });
 
-  Future<bool> deleteCustomer(Customer customer) => _run(() async {
-        await _repository.deleteCustomer(customer.id);
-        await refresh();
-      });
+  /// Carries out an account deletion. Returns what was done, or null when it
+  /// was refused (the reason is in [AdminAppState.failure]).
+  Future<CustomerDeletionResult?> deleteCustomer(String customerId,
+      {bool confirmBalance = false}) async {
+    CustomerDeletionResult? result;
+    final ok = await _run(() async {
+      result = await _repository.deleteCustomer(customerId,
+          confirmBalance: confirmBalance);
+      await refresh();
+    });
+    return ok ? result : null;
+  }
 
   Future<bool> resolveCashRequest(
           CashRedemptionRequest request, bool approve) =>

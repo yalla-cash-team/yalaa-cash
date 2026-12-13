@@ -36,7 +36,7 @@ function setup(account: { storeActive: boolean } | null) {
         cityId: null,
         pointsBalance: 10n,
         createdAt: new Date(0),
-        user: { phone: "+963900000001", authMethod: "PHONE" },
+        user: { phone: "+963900000001", authMethod: "PHONE", isActive: true },
       }),
     },
   };

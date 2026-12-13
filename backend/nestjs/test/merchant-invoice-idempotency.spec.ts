@@ -23,8 +23,8 @@ function setup() {
     s2: { isActive: true, commissionRate: 7, name: "two" },
   };
   const profiles: Record<string, any> = {
-    c1: { pointsBalance: 0n, pointRemainderSyp: 0 },
-    c2: { pointsBalance: 0n, pointRemainderSyp: 0 },
+    c1: { pointsBalance: 0n, pointRemainderSyp: 0, user: { isActive: true } },
+    c2: { pointsBalance: 0n, pointRemainderSyp: 0, user: { isActive: true } },
   };
   const tx = {
     loyaltyTransaction: {

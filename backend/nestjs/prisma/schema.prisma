@@ -75,6 +75,9 @@ model User {
   oauthProvider AuthMethod?
   oauthSubject  String?
   isActive      Boolean      @default(true)
+  /// Set when a customer account was deleted but its purchase records had to
+  /// be kept: the row then holds no personal data and cannot sign in.
+  deletedAt     DateTime?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
@@ -85,6 +88,7 @@ model User {
   refreshTokens   RefreshToken[]
   deviceTokens    DeviceToken[]
   notifications   CustomerNotification[]
+  accountDeletionRequests AccountDeletionRequest[]
 
   @@unique([oauthProvider, oauthSubject])
   @@index([role])
@@ -949,4 +953,31 @@ model AssistantQueryLog {
   @@index([createdAt])
   @@index([customerId, createdAt])
   @@index([outcome, createdAt])
+}
+
+enum AccountDeletionStatus {
+  REQUESTED
+  COMPLETED
+}
+
+/// A customer's request to delete the account, and the record that it was
+/// done. Holds no personal data: after a full erasure userId becomes null,
+/// after an anonymisation it points to the anonymous row.
+model AccountDeletionRequest {
+  id                      String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                  String?               @db.Uuid
+  user                    User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  status                  AccountDeletionStatus @default(REQUESTED)
+  /// IN_APP (the customer asked in the app) | ADMIN (e-mail or other request)
+  source                  String
+  requestedAt             DateTime              @default(now())
+  completedAt             DateTime?
+  completedByUserId       String?               @db.Uuid
+  /// Unused points the customer was told about before the deletion.
+  pointsBalanceAtDeletion BigInt?
+  /// ERASED | ANONYMISED
+  mode                    String?
+
+  @@index([status, requestedAt])
+  @@index([userId, status])
 }

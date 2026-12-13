@@ -112,6 +112,8 @@ export class AdminService {
 
   async listCustomers() {
     const customers = await this.prisma.customerProfile.findMany({
+      // Deleted accounts whose purchase records are kept are not listed.
+      where: { user: { deletedAt: null } },
       include: { user: true },
       orderBy: { createdAt: "desc" },
     });
@@ -142,11 +144,6 @@ export class AdminService {
     dto: AdjustCustomerPointsDto,
   ) {
     return this.adjustPoints(adminUserId, customerId, dto, -dto.points);
-  }
-
-  async deleteCustomer(customerId: string) {
-    await this.prisma.user.delete({ where: { id: customerId } });
-    return { success: true };
   }
 
   async listCashRequests(query: AdminListCashRequestsDto) {

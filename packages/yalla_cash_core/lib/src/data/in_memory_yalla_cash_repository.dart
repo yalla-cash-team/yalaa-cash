@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:yalla_cash_core/src/account_deletion.dart';
 import 'package:yalla_cash_core/src/assistant.dart';
 import 'package:yalla_cash_core/src/data/auth_token_store.dart';
 import 'package:yalla_cash_core/src/city_names.dart';
@@ -217,6 +218,24 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
 
   @override
   Future<void> unregisterDeviceToken(String token) async {}
+
+  /// Open deletion requests: customer id -> when it was asked.
+  final Map<String, DateTime> _deletionRequests = {};
+
+  @override
+  Future<AccountDeletionStatus> getAccountDeletionStatus() async {
+    final at = _deletionRequests[_store.currentCustomer!.id];
+    return at == null
+        ? AccountDeletionStatus.none
+        : AccountDeletionStatus(requested: true, requestedAt: at);
+  }
+
+  @override
+  Future<AccountDeletionStatus> requestAccountDeletion() async {
+    final at = _deletionRequests.putIfAbsent(
+        _store.currentCustomer!.id, DateTime.now);
+    return AccountDeletionStatus(requested: true, requestedAt: at);
+  }
 
   @override
   Future<Customer> getCustomerProfile() async => _store.currentCustomer!;
@@ -547,8 +566,62 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
   }
 
   @override
-  Future<void> deleteCustomer(String customerId) async {
+  Future<CustomerDeletionResult> deleteCustomer(String customerId,
+      {bool confirmBalance = false}) async {
+    final customer = _store.customerById(customerId);
+    final pending = _store.cashRequests
+        .where((r) =>
+            r.customerId == customerId &&
+            r.status == CashRequestStatus.pending)
+        .length;
+    if (pending > 0) {
+      throw YallaCashFailure(
+          statusCode: 409,
+          code: 'conflict',
+          message: 'Finish the pending requests first (cash: $pending).');
+    }
+    if (customer.pointsBalance > 0 && !confirmBalance) {
+      throw YallaCashFailure(
+          statusCode: 409,
+          code: 'conflict',
+          message: 'The customer still has ${customer.pointsBalance} points.');
+    }
+    final anonymised =
+        _store.transactions.any((t) => t.customerId == customerId);
     _store.removeCustomer(customerId);
+    _deletionRequests.remove(customerId);
+    return CustomerDeletionResult(
+      anonymised: anonymised,
+      pointsBalanceAtDeletion: customer.pointsBalance,
+      firebaseAuth: 'NOT_APPLICABLE',
+    );
+  }
+
+  @override
+  Future<List<AdminAccountDeletionRequest>>
+      listAccountDeletionRequests() async {
+    final items = <AdminAccountDeletionRequest>[];
+    for (final entry in _deletionRequests.entries) {
+      final customer =
+          _store.customers.where((c) => c.id == entry.key).firstOrNull;
+      if (customer == null) continue;
+      items.add(AdminAccountDeletionRequest(
+        id: 'deletion-${customer.id}',
+        customerId: customer.id,
+        name: customer.name,
+        phone: customer.phone,
+        pointsBalance: customer.pointsBalance,
+        pendingCashRequests: _store.cashRequests
+            .where((r) =>
+                r.customerId == customer.id &&
+                r.status == CashRequestStatus.pending)
+            .length,
+        pendingProductRedemptions: 0,
+        requestedAt: entry.value,
+      ));
+    }
+    items.sort((a, b) => a.requestedAt.compareTo(b.requestedAt));
+    return items;
   }
 
   @override

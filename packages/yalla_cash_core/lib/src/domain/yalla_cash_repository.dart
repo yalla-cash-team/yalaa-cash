@@ -1,3 +1,4 @@
+import 'package:yalla_cash_core/src/account_deletion.dart';
 import 'package:yalla_cash_core/src/assistant.dart';
 import 'package:yalla_cash_core/src/customer_notifications.dart';
 import 'package:yalla_cash_core/src/membership.dart';
@@ -187,6 +188,10 @@ abstract class YallaCashRepository {
   Future<void> registerDeviceToken(String token);
   Future<void> unregisterDeviceToken(String token);
 
+  /// The signed-in customer's own account deletion request.
+  Future<AccountDeletionStatus> getAccountDeletionStatus();
+  Future<AccountDeletionStatus> requestAccountDeletion();
+
   Future<Customer> getCustomerProfile();
   Future<Customer> updateCustomerProfile({
     required String name,
@@ -250,7 +255,12 @@ abstract class YallaCashRepository {
     required int points,
     required String note,
   });
-  Future<void> deleteCustomer(String customerId);
+  /// Deletes (or, when purchase records must be kept, anonymises) a
+  /// customer. [confirmBalance]: the customer was told remaining points can
+  /// no longer be used; required when the balance is above zero.
+  Future<CustomerDeletionResult> deleteCustomer(String customerId,
+      {bool confirmBalance = false});
+  Future<List<AdminAccountDeletionRequest>> listAccountDeletionRequests();
   Future<List<Governorate>> listAdminGovernorates();
   Future<List<Banner>> listAdminBanners({String? placement});
   Future<Banner> createBanner(Banner banner);

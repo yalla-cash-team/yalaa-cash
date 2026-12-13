@@ -99,6 +99,7 @@ class _HarnessState extends State<_Harness> {
         onPrivacyPolicy: () => log('privacy'),
         onRate: () => log('rate'),
         onInvite: () => log('invite'),
+        onDeleteAccount: () => log('delete-account'),
         onLogout: () => log('logout'),
       ),
       body: Center(child: Text('tab $index')),
@@ -433,6 +434,7 @@ void main() {
         'قيّم التطبيق',
         'ادعُ أصدقاءك واربح نقاط',
         'الحساب',
+        'حذف الحساب',
         'تسجيل الخروج',
       ]) {
         expect(find.text(t), findsOneWidget, reason: t);
@@ -476,14 +478,38 @@ void main() {
         'سياسة الخصوصية',
         'قيّم التطبيق',
         'ادعُ أصدقاءك واربح نقاط',
+        'حذف الحساب',
         'تسجيل الخروج',
       ]) {
         await tester.ensureVisible(find.text(t));
         await tester.tap(find.text(t));
         await tester.pump();
       }
-      expect(calls,
-          ['governorate', 'contact', 'privacy', 'rate', 'invite', 'logout']);
+      expect(calls, [
+        'governorate',
+        'contact',
+        'privacy',
+        'rate',
+        'invite',
+        'delete-account',
+        'logout',
+      ]);
+    });
+
+    testWidgets('the delete-account row sits in "الحساب" above logout',
+        (tester) async {
+      _viewport(tester, 412, 1);
+      await tester.pumpWidget(_app(const _Harness()));
+      await open(tester);
+      final row = find.byKey(const Key('drawer-delete-account'));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: row, matching: find.text('حذف الحساب')),
+          findsOneWidget);
+      expect(tester.getTopLeft(row).dy,
+          greaterThan(tester.getTopLeft(find.text('الحساب')).dy));
+      expect(tester.getTopLeft(row).dy,
+          lessThan(tester.getTopLeft(find.text('تسجيل الخروج')).dy));
     });
 
     for (final dark in [false, true]) {

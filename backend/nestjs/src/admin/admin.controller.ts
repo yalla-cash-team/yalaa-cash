@@ -84,11 +84,6 @@ export class AdminController {
     return this.admin.deductPoints(user.id, customerId, dto);
   }
 
-  @Delete("customers/:customerId")
-  deleteCustomer(@Param("customerId") customerId: string) {
-    return this.admin.deleteCustomer(customerId);
-  }
-
   @Get("cash-requests")
   listCashRequests(@Query() query: AdminListCashRequestsDto) {
     return this.admin.listCashRequests(query);

@@ -88,7 +88,8 @@ class YallaCashApiClient {
   }) =>
       _send('PUT', path, body: body);
 
-  Future<Object?> delete(String path) => _send('DELETE', path);
+  Future<Object?> delete(String path, {Map<String, Object?>? query}) =>
+      _send('DELETE', path, query: query);
 
   /// Downloads a binary resource, such as the admin offer-image preview.
   ///
