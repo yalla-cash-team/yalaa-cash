@@ -80,6 +80,72 @@ describe("Finding merchant-qr-resolve-skips-active-account-check", () => {
     });
   });
 
+  it("sends the merchant only what the scan screen needs", async () => {
+    const t = setup({ storeActive: true });
+    // The database returns more than the scan may expose: simulate every
+    // sensitive field so a regression cannot hide behind a narrow fake.
+    t.prisma.customerProfile.findUnique.mockResolvedValue({
+      userId: CUSTOMER_ID,
+      name: "Dummy Customer",
+      governorate: "Damascus",
+      governorateId: "gov-1",
+      cityId: "city-1",
+      pointsBalance: 4321n,
+      pointRemainderSyp: 777n,
+      createdAt: new Date("2026-03-04T05:06:07Z"),
+      user: {
+        isActive: true,
+        phone: "+963900000001",
+        email: "secret@example.com",
+        passwordHash: "HASH",
+        authMethod: "GOOGLE",
+        oauthSubject: "firebase-uid-secret",
+      },
+    });
+    const response = await t.service.resolveCustomerQr(MERCHANT_USER, { payload: QR });
+    expect(Object.keys(response).sort()).toEqual(
+      ["createdAt", "governorate", "id", "name", "pointsBalance"].sort(),
+    );
+    expect(response).toEqual({
+      id: CUSTOMER_ID,
+      name: "Dummy Customer",
+      governorate: "Damascus",
+      // Placeholders kept only for already installed Merchant apps.
+      pointsBalance: 0,
+      createdAt: "1970-01-01T00:00:00.000Z",
+    });
+    const text = JSON.stringify(response);
+    for (const secret of [
+      "+963900000001",
+      "secret@example.com",
+      "HASH",
+      "firebase-uid-secret",
+      "4321",
+      "777",
+      "city-1",
+      "gov-1",
+      "2026-03-04",
+      "google",
+      "GOOGLE",
+    ]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it("asks the database only for the fields the scan shows", async () => {
+    const t = setup({ storeActive: true });
+    await t.service.resolveCustomerQr(MERCHANT_USER, { payload: QR });
+    expect(t.prisma.customerProfile.findUnique).toHaveBeenCalledWith({
+      where: { userId: CUSTOMER_ID },
+      select: {
+        userId: true,
+        name: true,
+        governorate: true,
+        user: { select: { isActive: true } },
+      },
+    });
+  });
+
   it("passes the authenticated merchant's id from the controller", async () => {
     const service = { resolveCustomerQr: jest.fn().mockResolvedValue({}) };
     const controller = new MerchantController(service as never);

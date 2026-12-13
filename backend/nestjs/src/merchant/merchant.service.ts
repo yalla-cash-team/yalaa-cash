@@ -12,8 +12,8 @@ import { PointsEntryType, Prisma, SettlementStatus } from "@prisma/client";
 import { createHmac } from "crypto";
 import { PaginationQueryDto } from "../common/pagination.dto";
 import {
-  presentCustomer,
   presentMerchantAccount,
+  presentScannedCustomer,
   presentStore,
   presentTransaction,
   toNumber,
@@ -92,14 +92,20 @@ export class MerchantService {
       throw new ForbiddenException("Store is not active.");
     }
     const customerId = await this.customerIdFromQr(dto.payload);
+    // Read only what the scan screen shows: nothing else leaves the database.
     const customer = await this.prisma.customerProfile.findUnique({
       where: { userId: customerId },
-      include: { user: true },
+      select: {
+        userId: true,
+        name: true,
+        governorate: true,
+        user: { select: { isActive: true } },
+      },
     });
     // A deleted account (anonymised, sign-in removed) is not a customer.
     if (!customer || !customer.user.isActive)
       throw new NotFoundException("Customer was not found.");
-    return presentCustomer(customer);
+    return presentScannedCustomer(customer);
   }
 
   async registerInvoice(userId: string, dto: RegisterInvoiceDto) {

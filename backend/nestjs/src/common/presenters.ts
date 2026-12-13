@@ -73,6 +73,31 @@ export function presentCustomer(customer: CustomerWithUser) {
   };
 }
 
+/// What a merchant receives when scanning a customer's QR code: only what the
+/// scan screen needs to confirm who is paying (name and governorate) plus the
+/// account id that the invoice flow refers to. No phone number, email, sign-in
+/// method, city, points balance or account date is sent.
+///
+/// `pointsBalance` and `createdAt` are neutral placeholders on purpose: Merchant
+/// app versions already installed parse both fields as required and would fail
+/// the scan if they were missing, and they never display them. They carry no
+/// customer data. Remove them once no installed Merchant app needs them.
+export const SCANNED_CUSTOMER_PLACEHOLDER_DATE = "1970-01-01T00:00:00.000Z";
+
+export function presentScannedCustomer(customer: {
+  userId: string;
+  name: string;
+  governorate: string;
+}) {
+  return {
+    id: customer.userId,
+    name: customer.name,
+    governorate: customer.governorate,
+    pointsBalance: 0,
+    createdAt: SCANNED_CUSTOMER_PLACEHOLDER_DATE,
+  };
+}
+
 export function presentGovernorate(governorate: Governorate) {
   return {
     id: governorate.id,
