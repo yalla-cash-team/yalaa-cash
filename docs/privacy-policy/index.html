@@ -123,7 +123,7 @@
 
   <header class="top">
     <h1>Yalla Cash Privacy Policy</h1>
-    <p>Idea Teck · Last Updated: August 26, 2026</p>
+    <p>Idea Teck · Last Updated: December 13, 2026</p>
   </header>
 
   <div class="lang-switch">
@@ -133,7 +133,7 @@
 
   <section class="policy ltr" id="english" lang="en">
     <h2>Privacy Policy for Yalla Cash</h2>
-    <p class="meta">Last Updated: August 26, 2026</p>
+    <p class="meta">Last Updated: December 13, 2026</p>
 
     <p>Idea Teck ("we", "our", or "us") operates the Yalla Cash mobile application. This Privacy Policy explains what information we collect, why we collect it, how it is used and protected, and the choices available to users.</p>
 
@@ -179,13 +179,22 @@
       <li>Prevent unauthorized access and maintain service security.</li>
       <li>Operate, maintain, and improve the application's core functionality.</li>
       <li>Respond to support and account-related requests.</li>
+      <li>If you switch on nearby store alerts, notify you about nearby participating stores and their offers (see section 5).</li>
     </ul>
 
-    <h3>5. Information We Do Not Currently Collect</h3>
-    <p>The current Yalla Cash Customer application does not request or collect:</p>
+    <h3>5. Location and Nearby Store Alerts (Optional)</h3>
+    <p>Nearby store alerts are an optional feature. They are off by default and only start when you switch them on in the app and grant the permissions the phone asks for.</p>
+    <p>When they are on, the app uses your device's precise location and approximate location, including location in the background when the app is closed or not in use, to notify you when you are near a participating store. These notifications are promotional: they tell you about participating stores and their current offers.</p>
+    <p>How it works:</p>
     <ul>
-      <li>Precise GPS location.</li>
-      <li>Approximate device location.</li>
+      <li>The app downloads from our servers the list of participating stores, their notification areas and the notification texts. This request does not contain your location.</li>
+      <li>Your phone's Android location services (Google Play services) compare your position with these areas on your device. Your location is processed on your device and is not sent to Yalla Cash servers, to stores or to any other third party. We do not store your location, and it is not used for advertising networks or analytics.</li>
+      <li>To apply the limits (at most three alerts a day, and the same store not more than once in six hours), the app keeps on your device only which stores have already alerted you and when. This information is not sent to us.</li>
+      <li>Google Play services, which provides location on Android devices, processes location under Google's own privacy policy.</li>
+    </ul>
+    <p>The feature also needs the notifications permission. You can switch nearby store alerts off at any time in the app (Settings menu, "تنبيهات المتاجر القريبة") or withdraw the location permission in your phone's settings. Switching the feature off removes the store areas from your device and stops the alerts. Signing out pauses the feature.</p>
+    <p>Information we do not collect: the current Yalla Cash Customer application does not request or collect:</p>
+    <ul>
       <li>Photos or videos.</li>
       <li>Camera data.</li>
       <li>Files or device storage.</li>
@@ -194,38 +203,57 @@
     </ul>
     <p>Yalla Cash also does not currently integrate advertising networks or analytics SDKs.</p>
 
-    <h3>6. Third-Party Services</h3>
+    <h3>6. Push Notifications, Promotional Messages and Advertising</h3>
+    <p>After you sign in, the app asks for permission to show notifications and obtains a device token from Firebase Cloud Messaging (FCM), a Google service. The app sends this token to our servers, where it is stored with your account so that we can deliver notifications to your device. If Firebase issues a new token, the app sends the new one.</p>
+    <p>We send push notifications for:</p>
+    <ul>
+      <li>Updates about your own requests: when we receive your request to redeem points for cash or for a digital product, and when that request is completed.</li>
+      <li>Messages that Yalla Cash sends to all customers, such as announcements and promotions. These messages are also saved in the notification inbox inside the app.</li>
+    </ul>
+    <p>To deliver a notification, the device token and the notification's title and text are processed by Google Firebase.</p>
+    <p>Retention: when you sign out, the app deletes the device token on your phone. Our servers delete a token when Firebase reports that it is no longer valid, normally when the next notification is sent, and all device tokens are deleted when the account is deleted. You can turn notifications off at any time in your phone's settings; the rest of the app keeps working.</p>
+    <p>Nearby store alerts (section 5) are different: they are created on your device and do not use the device token.</p>
+    <p>Promotional notifications are not advertising tracking:</p>
+    <ul>
+      <li>Messages to all customers are the same for every customer. Nearby store alerts use the same list of participating stores for every user who switches them on, and the comparison with your location happens only on your device.</li>
+      <li>We do not use an advertising ID, advertising networks or analytics tools, and we do not build advertising profiles.</li>
+      <li>We do not sell personal information or share it with third parties for advertising.</li>
+      <li>Your points and transaction history are used to provide the loyalty points service (section 4), not to target advertising.</li>
+    </ul>
+
+    <h3>7. Third-Party Services</h3>
     <p>Yalla Cash relies on selected third-party service providers to operate the service.</p>
-    <p>Google / Firebase is used for authentication and Google Sign-In.</p>
+    <p>Google / Firebase is used for authentication, Google Sign-In and delivering push notifications (Firebase Cloud Messaging, see section 6).</p>
     <p>Render provides infrastructure used to host Yalla Cash backend services and database infrastructure.</p>
     <p>LinkSyria is used to deliver SMS verification codes for phone authentication.</p>
+    <p>Google Play services on your device provides location and geofencing for the optional nearby store alerts (see section 5). Yalla Cash does not receive your location from it.</p>
     <p>These providers may process information necessary to perform their respective services according to their own privacy and security practices.</p>
 
-    <h3>7. Data Storage and Security</h3>
+    <h3>8. Data Storage and Security</h3>
     <p>Yalla Cash account and application data is stored on backend infrastructure used to operate the service.</p>
     <p>Authentication access and refresh tokens stored on the user's device are handled using secure storage mechanisms provided through Android security facilities.</p>
     <p>We use reasonable technical and organizational measures intended to protect user information. However, no electronic storage or transmission system can be guaranteed to be completely secure.</p>
 
-    <h3>8. Data Retention</h3>
+    <h3>9. Data Retention</h3>
     <p>We retain account information and related service records for as long as reasonably necessary to operate Yalla Cash, maintain account functionality, administer loyalty and redemption records, meet applicable legal or operational requirements, resolve disputes, and prevent abuse or fraud.</p>
     <p>When deletion is requested, personal information associated with the account will be handled according to the applicable deletion process, except where certain information must be retained for legitimate legal, security, fraud-prevention, accounting, or dispute-resolution purposes.</p>
 
-    <h3>9. Account and Data Deletion</h3>
+    <h3>10. Account and Data Deletion</h3>
     <p>Users may request deletion of their Yalla Cash account and associated personal information by contacting:</p>
     <p><a class="mail" href="mailto:muhialdeen91@gmail.com">muhialdeen91@gmail.com</a></p>
     <p>Please send the request from, or provide sufficient information to verify, the account associated with the deletion request.</p>
     <p>We may need to verify the identity of the requester before processing an account deletion request to protect accounts from unauthorized deletion.</p>
 
-    <h3>10. Children's Privacy</h3>
+    <h3>11. Children's Privacy</h3>
     <p>Yalla Cash is not intended to knowingly collect personal information from children in violation of applicable law.</p>
     <p>If you believe that a child has provided personal information through Yalla Cash inappropriately, please contact us at:</p>
     <p><a class="mail" href="mailto:muhialdeen91@gmail.com">muhialdeen91@gmail.com</a></p>
 
-    <h3>11. Changes to This Privacy Policy</h3>
+    <h3>12. Changes to This Privacy Policy</h3>
     <p>We may update this Privacy Policy when Yalla Cash features, services, legal requirements, or data practices change.</p>
     <p>When material changes are made, the updated policy will be published with a revised "Last Updated" date.</p>
 
-    <h3>12. Contact Us</h3>
+    <h3>13. Contact Us</h3>
     <p>For questions about this Privacy Policy, privacy practices, or account/data deletion requests, contact:</p>
     <p>Idea Teck<br>
     Developer: Muhi Aldeen Abdan<br>
@@ -236,7 +264,7 @@
 
   <section class="policy rtl" id="arabic" lang="ar" dir="rtl">
     <h2>سياسة الخصوصية لتطبيق Yalla Cash</h2>
-    <p class="meta">آخر تحديث: 26 أغسطس 2026</p>
+    <p class="meta">آخر تحديث: 13 ديسمبر 2026</p>
 
     <p>تدير شركة Idea Teck تطبيق Yalla Cash. توضح سياسة الخصوصية هذه المعلومات التي نجمعها، وأسباب جمعها، وكيفية استخدامها وحمايتها، والخيارات المتاحة للمستخدم.</p>
 
@@ -283,13 +311,22 @@
       <li>حماية الخدمة من الوصول غير المصرح به.</li>
       <li>تشغيل وصيانة وتحسين الوظائف الأساسية للتطبيق.</li>
       <li>الاستجابة لطلبات الدعم وإدارة الحساب.</li>
+      <li>إرسال إشعارات حول المحلات المشاركة والعروض القريبة منك إذا فعّلت تنبيهات المتاجر القريبة (انظر البند 5).</li>
     </ul>
 
-    <h3>5. معلومات لا يجمعها التطبيق حاليًا</h3>
-    <p>لا يطلب تطبيق Yalla Cash للمستخدمين حاليًا الوصول إلى أو جمع:</p>
+    <h3>5. الموقع الجغرافي وتنبيهات المتاجر القريبة (اختيارية)</h3>
+    <p>تنبيهات المتاجر القريبة ميزة اختيارية، وهي متوقفة افتراضيًا، ولا تعمل إلا إذا فعّلتها بنفسك داخل التطبيق ومنحت الأذونات التي يطلبها الهاتف.</p>
+    <p>عند تفعيلها يستخدم التطبيق موقعك الجغرافي الدقيق والتقريبي، بما في ذلك الموقع في الخلفية عندما يكون التطبيق مغلقًا أو غير مستخدم، لإرسال إشعار عند اقترابك من محل مشارك. هذه الإشعارات ترويجية، أي أنها تعرّفك بالمحلات المشاركة وعروضها الحالية.</p>
+    <p>كيف تعمل الميزة:</p>
     <ul>
-      <li>الموقع الجغرافي الدقيق.</li>
-      <li>الموقع الجغرافي التقريبي.</li>
+      <li>يحمّل التطبيق من خوادمنا قائمة المحلات المشاركة ومناطق التنبيه ونصوص الإشعارات، ولا يتضمن هذا الطلب موقعك.</li>
+      <li>تقارن خدمات الموقع في نظام Android على هاتفك (خدمات Google Play) موقعك بهذه المناطق على جهازك. تتم معالجة موقعك على جهازك ولا يُرسل إلى خوادم Yalla Cash أو إلى المحلات أو إلى أي طرف ثالث، ولا نخزّن موقعك، ولا يُستخدم لشبكات الإعلانات أو أدوات التحليلات.</li>
+      <li>لتطبيق الحدود (ثلاثة تنبيهات في اليوم كحد أقصى، ولا يتكرر المحل نفسه خلال ست ساعات) يحتفظ التطبيق على جهازك فقط بالمحلات التي نبّهك عنها ووقت ذلك، ولا تُرسل هذه المعلومات إلينا.</li>
+      <li>تعالج خدمات Google Play، التي توفر الموقع على أجهزة Android، بيانات الموقع وفقًا لسياسة الخصوصية الخاصة بـ Google.</li>
+    </ul>
+    <p>تحتاج الميزة أيضًا إلى إذن الإشعارات. يمكنك تعطيل تنبيهات المتاجر القريبة في أي وقت من إعدادات التطبيق ("تنبيهات المتاجر القريبة" في القائمة)، أو سحب إذن الموقع من إعدادات الهاتف. عند التعطيل تُحذف مناطق المحلات من جهازك وتتوقف التنبيهات، ويؤدي تسجيل الخروج إلى إيقافها مؤقتًا.</p>
+    <p>معلومات لا نجمعها: لا يطلب تطبيق Yalla Cash للمستخدمين حاليًا الوصول إلى أو جمع:</p>
+    <ul>
       <li>الصور أو الفيديوهات.</li>
       <li>بيانات الكاميرا.</li>
       <li>الملفات أو مساحة تخزين الجهاز.</li>
@@ -298,38 +335,57 @@
     </ul>
     <p>كما لا يحتوي الإصدار الحالي على شبكات إعلانية أو أدوات تحليلات مدمجة.</p>
 
-    <h3>6. الخدمات الخارجية</h3>
+    <h3>6. الإشعارات الفورية والرسائل الترويجية والإعلانات</h3>
+    <p>بعد تسجيل الدخول يطلب التطبيق إذن عرض الإشعارات، ويحصل على رمز جهاز (Device Token) من خدمة Firebase Cloud Messaging التابعة لـ Google. يرسل التطبيق هذا الرمز إلى خوادمنا حيث يُحفظ مع حسابك لنتمكن من إيصال الإشعارات إلى جهازك. وإذا أصدرت Firebase رمزًا جديدًا يرسل التطبيق الرمز الجديد.</p>
+    <p>نرسل الإشعارات الفورية من أجل:</p>
+    <ul>
+      <li>تحديثات طلباتك الخاصة: عند استلام طلبك لاستبدال النقاط بكاش أو بمنتج رقمي، وعند إتمام هذا الطلب.</li>
+      <li>رسائل يرسلها Yalla Cash إلى جميع العملاء، مثل الإعلانات عن الخدمة والعروض الترويجية، وتُحفظ هذه الرسائل أيضًا في صندوق الإشعارات داخل التطبيق.</li>
+    </ul>
+    <p>لإيصال الإشعار تعالج Google Firebase رمز الجهاز وعنوان الإشعار ونصه.</p>
+    <p>مدة الاحتفاظ: عند تسجيل الخروج يحذف التطبيق رمز الجهاز من هاتفك. وتحذف خوادمنا الرمز عندما تبلغ Firebase بأنه لم يعد صالحًا، وعادةً عند إرسال الإشعار التالي، وتُحذف جميع رموز الأجهزة عند حذف الحساب. يمكنك إيقاف الإشعارات في أي وقت من إعدادات الهاتف، ويبقى باقي التطبيق يعمل.</p>
+    <p>تنبيهات المتاجر القريبة (البند 5) مختلفة: فهي تُنشأ على جهازك ولا تستخدم رمز الجهاز.</p>
+    <p>الإشعارات الترويجية ليست تتبعًا إعلانيًا:</p>
+    <ul>
+      <li>الرسائل الموجهة إلى جميع العملاء واحدة لكل العملاء. وتستخدم تنبيهات المتاجر القريبة قائمة المحلات المشاركة نفسها لكل مستخدم يفعّلها، وتتم مقارنتها بموقعك على جهازك فقط.</li>
+      <li>لا نستخدم معرّف الإعلانات أو شبكات الإعلانات أو أدوات التحليلات، ولا ننشئ ملفات تعريف إعلانية.</li>
+      <li>لا نبيع المعلومات الشخصية ولا نشاركها مع أطراف ثالثة لأغراض إعلانية.</li>
+      <li>تُستخدم نقاطك وسجل معاملاتك لتقديم خدمة نقاط الولاء (البند 4)، وليس لاستهداف الإعلانات.</li>
+    </ul>
+
+    <h3>7. الخدمات الخارجية</h3>
     <p>يستخدم Yalla Cash خدمات خارجية ضرورية لتشغيل بعض الوظائف.</p>
-    <p>Google / Firebase:<br>تستخدم للمصادقة وتسجيل الدخول باستخدام Google.</p>
+    <p>Google / Firebase:<br>تستخدم للمصادقة وتسجيل الدخول باستخدام Google وإيصال الإشعارات الفورية (Firebase Cloud Messaging، انظر البند 6).</p>
     <p>Render:<br>يوفر البنية التحتية المستخدمة لاستضافة خدمات خادم Yalla Cash وقاعدة البيانات.</p>
     <p>LinkSyria:<br>تستخدم لإرسال رموز التحقق عبر الرسائل النصية عند تسجيل الدخول باستخدام رقم الهاتف.</p>
+    <p>خدمات Google Play على جهازك:<br>توفر الموقع والمناطق الجغرافية لميزة تنبيهات المتاجر القريبة الاختيارية (انظر البند 5)، ولا يتلقى Yalla Cash موقعك منها.</p>
     <p>قد تقوم هذه الجهات بمعالجة البيانات الضرورية لتقديم خدماتها وفقًا لممارسات الخصوصية والأمان الخاصة بها.</p>
 
-    <h3>7. تخزين البيانات وأمانها</h3>
+    <h3>8. تخزين البيانات وأمانها</h3>
     <p>يتم تخزين بيانات الحساب والخدمة ضمن البنية الخلفية المستخدمة لتشغيل Yalla Cash.</p>
     <p>ويتم حفظ رموز المصادقة على جهاز المستخدم باستخدام آليات تخزين آمنة تعتمد على وسائل الحماية المتوفرة في Android.</p>
     <p>نتخذ إجراءات تقنية وتنظيمية معقولة لحماية بيانات المستخدمين، مع العلم أنه لا توجد وسيلة تخزين أو نقل إلكتروني يمكن ضمان أمانها بشكل مطلق.</p>
 
-    <h3>8. الاحتفاظ بالبيانات</h3>
+    <h3>9. الاحتفاظ بالبيانات</h3>
     <p>نحتفظ ببيانات الحساب والسجلات المرتبطة بالخدمة طالما كان ذلك ضروريًا بشكل معقول لتشغيل Yalla Cash، وتقديم وظائف الحساب والنقاط والاستبدال، والوفاء بالمتطلبات التشغيلية أو القانونية المعمول بها، وتسوية النزاعات، ومنع الاحتيال أو إساءة الاستخدام.</p>
     <p>عند طلب الحذف، يتم التعامل مع البيانات الشخصية المرتبطة بالحساب وفق إجراءات الحذف المعتمدة، باستثناء المعلومات التي قد يلزم الاحتفاظ بها لأسباب قانونية أو أمنية أو محاسبية أو لمنع الاحتيال وتسوية النزاعات.</p>
 
-    <h3>9. حذف الحساب والبيانات</h3>
+    <h3>10. حذف الحساب والبيانات</h3>
     <p>يمكن للمستخدم طلب حذف حساب Yalla Cash والبيانات الشخصية المرتبطة به عن طريق التواصل عبر:</p>
     <p><a class="mail" href="mailto:muhialdeen91@gmail.com">muhialdeen91@gmail.com</a></p>
     <p>يرجى إرسال الطلب من البريد أو تقديم معلومات كافية تسمح لنا بالتحقق من الحساب المرتبط بطلب الحذف.</p>
     <p>قد نطلب معلومات كافية للتحقق من ملكية الحساب قبل تنفيذ الحذف، وذلك لحماية الحسابات من طلبات الحذف غير المصرح بها.</p>
 
-    <h3>10. خصوصية الأطفال</h3>
+    <h3>11. خصوصية الأطفال</h3>
     <p>لا يهدف Yalla Cash إلى جمع معلومات شخصية من الأطفال بما يخالف القوانين المعمول بها.</p>
     <p>إذا كنت تعتقد أن طفلًا قد قدم معلومات شخصية بطريقة غير مناسبة عبر التطبيق، يرجى التواصل معنا عبر:</p>
     <p><a class="mail" href="mailto:muhialdeen91@gmail.com">muhialdeen91@gmail.com</a></p>
 
-    <h3>11. التغييرات على سياسة الخصوصية</h3>
+    <h3>12. التغييرات على سياسة الخصوصية</h3>
     <p>قد نقوم بتحديث سياسة الخصوصية عند تغيير ميزات Yalla Cash أو خدماته أو ممارسات معالجة البيانات أو المتطلبات القانونية.</p>
     <p>سيتم نشر النسخة المحدثة مع تعديل تاريخ "آخر تحديث" عند إجراء تغييرات جوهرية.</p>
 
-    <h3>12. التواصل معنا</h3>
+    <h3>13. التواصل معنا</h3>
     <p>للاستفسارات المتعلقة بالخصوصية أو سياسة الخصوصية أو طلبات حذف الحساب والبيانات:</p>
     <p>Idea Teck<br>
     المطور: Muhi Aldeen Abdan<br>

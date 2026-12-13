@@ -96,6 +96,7 @@ class _HarnessState extends State<_Harness> {
         onDarkModeChanged: (v) => log('dark:$v'),
         onChangeGovernorate: () => log('governorate'),
         onContact: () => log('contact'),
+        onPrivacyPolicy: () => log('privacy'),
         onRate: () => log('rate'),
         onInvite: () => log('invite'),
         onLogout: () => log('logout'),
@@ -428,6 +429,7 @@ void main() {
         'العربية',
         'الدعم والمشاركة',
         'تواصل معنا',
+        'سياسة الخصوصية',
         'قيّم التطبيق',
         'ادعُ أصدقاءك واربح نقاط',
         'الحساب',
@@ -435,6 +437,25 @@ void main() {
       ]) {
         expect(find.text(t), findsOneWidget, reason: t);
       }
+    });
+
+    testWidgets('the privacy policy row sits under "contact us"',
+        (tester) async {
+      _viewport(tester, 412, 1);
+      await tester.pumpWidget(_app(const _Harness()));
+      await open(tester);
+      final row = find.byKey(const Key('drawer-privacy-policy'));
+      expect(row, findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('سياسة الخصوصية')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: row, matching: find.byIcon(Icons.privacy_tip_outlined)),
+          findsOneWidget);
+      expect(tester.getTopLeft(row).dy,
+          greaterThan(tester.getTopLeft(find.text('تواصل معنا')).dy));
+      expect(privacyPolicyUrl,
+          'https://yalla-cash-team.github.io/yalaa-cash/privacy-policy/');
     });
 
     testWidgets('opens from the right edge in RTL', (tester) async {
@@ -452,6 +473,7 @@ void main() {
       for (final t in [
         'تغيير المحافظة',
         'تواصل معنا',
+        'سياسة الخصوصية',
         'قيّم التطبيق',
         'ادعُ أصدقاءك واربح نقاط',
         'تسجيل الخروج',
@@ -460,7 +482,8 @@ void main() {
         await tester.tap(find.text(t));
         await tester.pump();
       }
-      expect(calls, ['governorate', 'contact', 'rate', 'invite', 'logout']);
+      expect(calls,
+          ['governorate', 'contact', 'privacy', 'rate', 'invite', 'logout']);
     });
 
     for (final dark in [false, true]) {
@@ -491,6 +514,10 @@ void main() {
         (tester) async {
       await tester.pumpWidget(_app(const _Harness()));
       await open(tester);
+      // The list is lazy: bring the last row into view first.
+      await tester.scrollUntilVisible(find.text('تسجيل الخروج'), 200,
+          scrollable: find.descendant(
+              of: find.byType(Drawer), matching: find.byType(Scrollable)));
       final style = tester.widget<Text>(find.text('تسجيل الخروج')).style!;
       expect(style.color, isNotNull);
       expect(

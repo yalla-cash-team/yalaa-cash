@@ -449,6 +449,7 @@ class CustomerDrawer extends StatelessWidget {
     required this.onDarkModeChanged,
     required this.onChangeGovernorate,
     required this.onContact,
+    required this.onPrivacyPolicy,
     required this.onRate,
     required this.onInvite,
     required this.onLogout,
@@ -474,6 +475,10 @@ class CustomerDrawer extends StatelessWidget {
   final ValueChanged<bool> onDarkModeChanged;
   final VoidCallback onChangeGovernorate;
   final VoidCallback onContact;
+
+  /// Opens the published privacy policy (Google Play requires a link inside
+  /// the app).
+  final VoidCallback onPrivacyPolicy;
   final VoidCallback onRate;
   final VoidCallback onInvite;
   final VoidCallback onLogout;
@@ -596,6 +601,13 @@ class CustomerDrawer extends StatelessWidget {
                 title: 'تواصل معنا',
                 trailing: chevron(),
                 onTap: onContact,
+              ),
+              YcListRow(
+                key: const Key('drawer-privacy-policy'),
+                icon: Icons.privacy_tip_outlined,
+                title: 'سياسة الخصوصية',
+                trailing: chevron(),
+                onTap: onPrivacyPolicy,
               ),
               YcListRow(
                 icon: Icons.star_outline_rounded,

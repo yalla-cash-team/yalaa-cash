@@ -196,6 +196,7 @@ class _CustomerShellState extends State<CustomerShell> {
           onDarkModeChanged: widget.onDarkModeChanged,
           onChangeGovernorate: _changeGovernorate,
           onContact: _contactUsOnWhatsApp,
+          onPrivacyPolicy: _openPrivacyPolicy,
           onMembership: () {
             Navigator.pop(context);
             _openMembership();
@@ -446,6 +447,11 @@ class _CustomerShellState extends State<CustomerShell> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  Future<void> _openPrivacyPolicy() async {
+    await launchUrl(Uri.parse(privacyPolicyUrl),
+        mode: LaunchMode.externalApplication);
+  }
+
   Future<void> _showShareSheet(BuildContext context) =>
       showModalBottomSheet<void>(
         context: context,
@@ -465,6 +471,10 @@ class _CustomerShellState extends State<CustomerShell> {
     await launchUrl(Uri.parse(webUri), mode: LaunchMode.externalApplication);
   }
 }
+
+/// The published privacy policy (the same address as in Google Play).
+const privacyPolicyUrl =
+    'https://yalla-cash-team.github.io/yalaa-cash/privacy-policy/';
 
 /// Invitation text and official Play Store link (same app id as "rate us").
 const _shareAppMessage = 'حمّل تطبيق يلا كاش واستبدل نقاطك بكاش! '
