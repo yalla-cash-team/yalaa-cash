@@ -1227,11 +1227,26 @@ class AdminAppCubit extends Cubit<AdminAppState> {
       _run(() async {
         final saved = await _repository.createStore(store);
         if (logo != null) await _repository.setStoreLogo(saved.id, logo);
-        if (coordinates != null) {
-          await _repository.setStoreCoordinates(saved.id, coordinates);
-        }
+        if (coordinates != null) await _saveCoordinates(saved.id, coordinates);
         await refresh();
       });
+
+  /// Sent last, after everything else is saved. When it fails (e.g. a server
+  /// that does not know coordinates yet) the list is still refreshed and the
+  /// message says the store itself was saved, so it is not added twice.
+  Future<void> _saveCoordinates(String storeId, StoreCoordinates? value) async {
+    try {
+      await _repository.setStoreCoordinates(storeId, value);
+    } on YallaCashFailure catch (failure) {
+      await refresh();
+      throw YallaCashFailure(
+        statusCode: failure.statusCode,
+        code: 'coordinates_not_saved',
+        message: 'تم حفظ المحل، لكن تعذر حفظ إحداثياته الآن. جرّب لاحقاً.',
+        details: failure,
+      );
+    }
+  }
 
   Future<bool> updateStore(
     PartnerStore store, {
@@ -1241,14 +1256,14 @@ class AdminAppCubit extends Cubit<AdminAppState> {
   }) =>
       _run(() async {
         await _repository.updateStore(store);
-        // Sent only when the admin changed it, as its own request.
-        if (coordinates != null) {
-          await _repository.setStoreCoordinates(store.id, coordinates.value);
-        }
         if (logo != null) {
           await _repository.setStoreLogo(store.id, logo);
         } else if (removeLogo) {
           await _repository.removeStoreLogo(store.id);
+        }
+        // Sent only when the admin changed it, as its own request.
+        if (coordinates != null) {
+          await _saveCoordinates(store.id, coordinates.value);
         }
         await refresh();
       });

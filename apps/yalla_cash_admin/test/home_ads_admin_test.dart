@@ -23,6 +23,14 @@ class _Repo extends InMemoryYallaCashRepository {
   var bannerCalls = 0;
   YallaCashFailure? imageFailure;
   YallaCashFailure? listFailure;
+  YallaCashFailure? coordinatesFailure;
+
+  @override
+  Future<PartnerStore> setStoreCoordinates(
+      String storeId, StoreCoordinates? coordinates) async {
+    if (coordinatesFailure != null) throw coordinatesFailure!;
+    return super.setStoreCoordinates(storeId, coordinates);
+  }
 
   @override
   Future<List<AdminHomeAd>> listAdminHomeAds() async {
@@ -318,6 +326,20 @@ void main() {
       await tester.enterText(field, '');
       await tap(tester, find.text('حفظ'));
       expect(now().coordinates, isNull);
+    });
+
+    testWidgets('an older server: the store is saved and the message says so',
+        (tester) async {
+      repo.coordinatesFailure = const YallaCashFailure(
+          statusCode: 400,
+          code: 'bad_request',
+          message: 'property latitude should not exist');
+      await openStore(tester);
+      await tester.enterText(field, '35.93, 36.63');
+      await tap(tester, find.text('حفظ'));
+      expect(find.textContaining('تم حفظ المحل، لكن تعذر حفظ إحداثياته'),
+          findsOneWidget);
+      expect(find.textContaining('latitude'), findsNothing);
     });
 
     test('warns about a place that is probably swapped', () {

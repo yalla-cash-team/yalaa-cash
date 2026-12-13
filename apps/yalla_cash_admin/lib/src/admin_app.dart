@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:yalla_cash_core/yalla_cash_core.dart' hide Banner;
@@ -109,8 +110,11 @@ class AdminLoginScreen extends StatefulWidget {
 }
 
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
-  final emailController = TextEditingController(text: 'admin@yallacash.app');
-  final passwordController = TextEditingController(text: '123456');
+  // Demo sign-in for local runs only; release builds start empty.
+  final emailController =
+      TextEditingController(text: kReleaseMode ? '' : 'admin@yallacash.app');
+  final passwordController =
+      TextEditingController(text: kReleaseMode ? '' : '123456');
   String? error;
   bool submitting = false;
 
@@ -178,9 +182,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                         onPressed: loading ? null : _login,
                         child: const Text('تسجيل الدخول')),
                     const SizedBox(height: 10),
-                    Text('بيانات العرض مدخلة مسبقاً',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall),
+                    if (!kReleaseMode)
+                      Text('بيانات العرض مدخلة مسبقاً',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall),
                   ],
                 ),
               ),
@@ -2064,11 +2069,20 @@ class _StoresAdminState extends State<StoresAdmin> {
   Future<void> _create(BuildContext context) async {
     final created = await _showStoreEditor(context,
         repository: widget.repository, stores: widget.stores);
-    if (created != null) {
-      await widget.cubit.createStore(created.store,
-          logo: created.logo, coordinates: created.coordinates?.value);
-    }
+    if (created == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await widget.cubit.createStore(created.store,
+        logo: created.logo, coordinates: created.coordinates?.value);
+    if (!saved) _showStoreFailure(messenger, widget.cubit);
   }
+}
+
+void _showStoreFailure(ScaffoldMessengerState messenger, AdminAppCubit cubit) {
+  final message = cubit.state.failure?.message;
+  messenger.showSnackBar(SnackBar(
+      content: Text(message == null || message.isEmpty
+          ? 'تعذر حفظ المتجر.'
+          : message)));
 }
 
 class _StoreAdminCard extends StatefulWidget {
@@ -2217,14 +2231,15 @@ class _StoreAdminCardState extends State<_StoreAdminCard> {
         partner: widget.partner,
         repository: widget.repository,
         stores: widget.stores);
-    if (updated != null) {
-      await widget.cubit.updateStore(
-        updated.store,
-        logo: updated.logo,
-        removeLogo: updated.removeLogo,
-        coordinates: updated.coordinates,
-      );
-    }
+    if (updated == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await widget.cubit.updateStore(
+      updated.store,
+      logo: updated.logo,
+      removeLogo: updated.removeLogo,
+      coordinates: updated.coordinates,
+    );
+    if (!saved) _showStoreFailure(messenger, widget.cubit);
   }
 
   Future<void> _delete() async {

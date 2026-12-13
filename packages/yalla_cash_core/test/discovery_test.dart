@@ -379,6 +379,47 @@ void main() {
     });
   });
 
+  group('admin, on a server without coordinates', () {
+    test('the store is saved once, shown, and the message says so', () async {
+      final store = YallaCashStore.demo();
+      final cubit = AdminAppCubit(_OldServerRepo(store));
+      final draft = store.stores.first;
+      const position = StoreCoordinates(35.93, 36.63);
+      final count = store.stores.length;
+      for (final (saved, stores) in [
+        (
+          await cubit.createStore(
+              PartnerStore(
+                id: 'new',
+                name: 'محل جديد',
+                category: 'فئة جديدة',
+                commissionRate: 5,
+                description: '',
+                location: '',
+                iconSeed: 0,
+                governorateId: draft.governorateId,
+                cityId: draft.cityId,
+              ),
+              coordinates: position),
+          count + 1
+        ),
+        (
+          await cubit.updateStore(draft.copyWith(name: 'اسم جديد'),
+              coordinates: (value: position)),
+          count + 1
+        ),
+      ]) {
+        expect(saved, isFalse);
+        expect(cubit.state.failure!.code, 'coordinates_not_saved');
+        expect(cubit.state.failure!.message, contains('تم حفظ المحل'));
+        expect(cubit.state.stores, hasLength(stores));
+      }
+      expect(cubit.state.stores.map((s) => s.name),
+          containsAll(['محل جديد', 'اسم جديد']));
+      await cubit.close();
+    });
+  });
+
   group('in-memory rules mirror the server', () {
     test('a store update keeps the position; clearing is explicit', () async {
       final repo = InMemoryYallaCashRepository(YallaCashStore.demo());
@@ -421,4 +462,17 @@ void main() {
           'offer_unavailable');
     });
   });
+}
+
+/// The currently deployed backend rejects the two new fields.
+class _OldServerRepo extends InMemoryYallaCashRepository {
+  _OldServerRepo(super.store);
+
+  @override
+  Future<PartnerStore> setStoreCoordinates(
+          String storeId, StoreCoordinates? coordinates) async =>
+      throw const YallaCashFailure(
+          statusCode: 400,
+          code: 'bad_request',
+          message: 'property latitude should not exist');
 }
