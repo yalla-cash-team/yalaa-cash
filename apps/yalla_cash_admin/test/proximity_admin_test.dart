@@ -341,7 +341,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(YallaCashAdminApp(store: store, skipLogin: true));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('بانر تفعيل تنبيهات المتاجر القريبة'));
+    await tester.tap(find.text('بانر تنبيهات القرب'));
     await tester.pumpAndSettle();
     expect(find.byType(ProximityBannerAdmin), findsOneWidget);
     await tester.tap(find.text('المحلات').first);

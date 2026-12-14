@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:yalla_cash_admin/src/ui/admin_ui.dart';
 import 'package:yalla_cash_core/yalla_cash_core.dart' hide Banner;
 
 /// Admin management of one exclusive store's view-only offers.
@@ -99,6 +100,8 @@ class StoreOffersAdminPage extends StatefulWidget {
     required this.repository,
     required this.store,
     this.pickImage = pickOfferImageFile,
+    this.embedded = false,
+    this.backTo,
     super.key,
   });
 
@@ -106,6 +109,11 @@ class StoreOffersAdminPage extends StatefulWidget {
   final YallaCashRepository repository;
   final PartnerStore store;
   final OfferImagePicker pickImage;
+
+  /// Inside the dashboard frame: no own app bar; a page header with a back
+  /// button to [backTo] instead.
+  final bool embedded;
+  final String? backTo;
 
   @override
   State<StoreOffersAdminPage> createState() => _StoreOffersAdminPageState();
@@ -131,6 +139,31 @@ class _StoreOffersAdminPageState extends State<StoreOffersAdminPage> {
         builder: (context, snapshot) {
           final offers =
               (snapshot.data ?? widget.cubit.state).offersFor(_storeId);
+          if (widget.embedded) {
+            final pad = context.isCompact ? AdminSpace.lg : AdminSpace.xxl;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(pad, pad, pad, 0),
+                  child: PageHeader(
+                    title: 'عروض ${widget.store.name}',
+                    subtitle: 'العروض التي تظهر للعملاء في صفحة المحل',
+                    backTo: widget.backTo ?? '/stores',
+                    backLabel: widget.store.name,
+                    actions: [
+                      FilledButton.icon(
+                        onPressed: () => _openEditor(),
+                        icon: const Icon(Icons.add_rounded, size: 20),
+                        label: const Text('إضافة عرض'),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(child: _body(context, offers)),
+              ],
+            );
+          }
           return Scaffold(
             appBar: AppBar(
               title: Text('عروض ${widget.store.name}'),

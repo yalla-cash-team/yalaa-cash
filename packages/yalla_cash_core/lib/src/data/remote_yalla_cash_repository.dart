@@ -4,6 +4,7 @@ import 'package:yalla_cash_core/src/account_deletion.dart';
 import 'package:yalla_cash_core/src/assistant.dart';
 import 'package:yalla_cash_core/src/core/failure.dart';
 import 'package:yalla_cash_core/src/customer_notifications.dart';
+import 'package:yalla_cash_core/src/customer_profile.dart';
 import 'package:yalla_cash_core/src/data/yalla_cash_api_client.dart';
 import 'package:yalla_cash_core/src/discovery.dart';
 import 'package:yalla_cash_core/src/domain/yalla_cash_repository.dart';
@@ -544,6 +545,62 @@ class RemoteYallaCashRepository implements YallaCashRepository {
           apiItems(await _client.get('/admin/account-deletion-requests'))
               .map(AdminAccountDeletionRequest.fromJson)
               .toList(growable: false);
+
+  @override
+  Future<AdminCustomerProfile> getAdminCustomerProfile(
+          String customerId) async =>
+      AdminCustomerProfile.fromJson(
+          apiMap(await _client.get('/admin/customers/$customerId')));
+
+  @override
+  Future<HistoryPage<CustomerPurchase>> listCustomerPurchases(
+    String customerId, {
+    String? cursor,
+    int limit = 25,
+    HistoryRange range = HistoryRange.all,
+    String? storeId,
+  }) async {
+    final json = apiMap(await _client.get(
+      '/admin/customers/$customerId/transactions',
+      query: {
+        'cursor': cursor,
+        'limit': limit,
+        'storeId': storeId,
+        ...range.toQuery(),
+      },
+    ));
+    return HistoryPage(
+      items: apiItems(json)
+          .map(CustomerPurchase.fromJson)
+          .toList(growable: false),
+      nextCursor: json['nextCursor'] as String?,
+    );
+  }
+
+  @override
+  Future<HistoryPage<PointsLedgerItem>> listCustomerPointsLedger(
+    String customerId, {
+    String? cursor,
+    int limit = 25,
+    HistoryRange range = HistoryRange.all,
+    List<PointsEntryKind> kinds = const [],
+  }) async {
+    final json = apiMap(await _client.get(
+      '/admin/customers/$customerId/points-ledger',
+      query: {
+        'cursor': cursor,
+        'limit': limit,
+        'type': kinds.isEmpty ? null : kinds.map((k) => k.apiValue).join(','),
+        ...range.toQuery(),
+      },
+    ));
+    return HistoryPage(
+      items: apiItems(json)
+          .map(PointsLedgerItem.fromJson)
+          .toList(growable: false),
+      nextCursor: json['nextCursor'] as String?,
+    );
+  }
 
   @override
   Future<List<CashRedemptionRequest>> listAdminCashRequests(

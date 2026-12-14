@@ -1,6 +1,7 @@
 import 'package:yalla_cash_core/src/account_deletion.dart';
 import 'package:yalla_cash_core/src/assistant.dart';
 import 'package:yalla_cash_core/src/customer_notifications.dart';
+import 'package:yalla_cash_core/src/customer_profile.dart';
 import 'package:yalla_cash_core/src/membership.dart';
 import 'package:yalla_cash_core/src/data/auth_token_store.dart';
 import 'package:yalla_cash_core/src/discovery.dart';
@@ -261,6 +262,23 @@ abstract class YallaCashRepository {
   Future<CustomerDeletionResult> deleteCustomer(String customerId,
       {bool confirmBalance = false});
   Future<List<AdminAccountDeletionRequest>> listAccountDeletionRequests();
+
+  /// Read-only customer profile and history (Admin only).
+  Future<AdminCustomerProfile> getAdminCustomerProfile(String customerId);
+  Future<HistoryPage<CustomerPurchase>> listCustomerPurchases(
+    String customerId, {
+    String? cursor,
+    int limit = 25,
+    HistoryRange range = HistoryRange.all,
+    String? storeId,
+  });
+  Future<HistoryPage<PointsLedgerItem>> listCustomerPointsLedger(
+    String customerId, {
+    String? cursor,
+    int limit = 25,
+    HistoryRange range = HistoryRange.all,
+    List<PointsEntryKind> kinds = const [],
+  });
   Future<List<Governorate>> listAdminGovernorates();
   Future<List<Banner>> listAdminBanners({String? placement});
   Future<Banner> createBanner(Banner banner);

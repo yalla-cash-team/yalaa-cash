@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:yalla_cash_core/src/account_deletion.dart';
+import 'package:yalla_cash_core/src/customer_profile.dart';
 import 'package:yalla_cash_core/src/assistant.dart';
 import 'package:yalla_cash_core/src/data/auth_token_store.dart';
 import 'package:yalla_cash_core/src/city_names.dart';
@@ -552,6 +553,7 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
     required String note,
   }) async {
     _store.grantPoints(customerId, points);
+    _adjustments.add((customerId, points, note, DateTime.now()));
     return _store.customerById(customerId);
   }
 
@@ -562,6 +564,7 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
     required String note,
   }) async {
     _store.deductPoints(customerId, points);
+    _adjustments.add((customerId, -points, note, DateTime.now()));
     return _store.customerById(customerId);
   }
 
@@ -595,6 +598,204 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
       pointsBalanceAtDeletion: customer.pointsBalance,
       firebaseAuth: 'NOT_APPLICABLE',
     );
+  }
+
+  /// Admin point adjustments made in this session (customer, delta, note).
+  final List<(String, int, String, DateTime)> _adjustments = [];
+
+  List<PointsLedgerItem> _ledgerOf(String customerId) {
+    final entries = <PointsLedgerItem>[
+      for (final t in _store.transactionsForCustomer(customerId))
+        PointsLedgerItem(
+          id: 'earn-${t.id}',
+          kind: PointsEntryKind.invoiceEarn,
+          pointsDelta: t.customerPointsEarned,
+          balanceAfter: 0,
+          storeName: t.storeName,
+          createdAt: t.createdAt,
+        ),
+      for (final r in _store.cashRequests.where((r) =>
+          r.customerId == customerId && r.status == CashRequestStatus.settled))
+        PointsLedgerItem(
+          id: 'cash-${r.id}',
+          kind: PointsEntryKind.cashSettle,
+          pointsDelta: -r.pointsRequested,
+          balanceAfter: 0,
+          referenceId: r.id,
+          createdAt: r.settledAt ?? r.createdAt,
+        ),
+      for (final (i, a) in _adjustments.indexed)
+        if (a.$1 == customerId)
+          PointsLedgerItem(
+            id: 'adjust-$i',
+            kind: a.$2 >= 0
+                ? PointsEntryKind.adminGrant
+                : PointsEntryKind.adminDeduct,
+            pointsDelta: a.$2,
+            balanceAfter: 0,
+            note: a.$3,
+            createdAt: a.$4,
+          ),
+    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    var running = 0;
+    final withBalance = [
+      for (final e in entries)
+        PointsLedgerItem(
+          id: e.id,
+          kind: e.kind,
+          pointsDelta: e.pointsDelta,
+          balanceAfter: running += e.pointsDelta,
+          note: e.note,
+          storeName: e.storeName,
+          referenceId: e.referenceId,
+          createdAt: e.createdAt,
+        ),
+    ];
+    return withBalance.reversed.toList();
+  }
+
+  static HistoryPage<T> _page<T>(List<T> all, String? cursor, int limit) {
+    final start = int.tryParse(cursor ?? '') ?? 0;
+    final end = (start + limit).clamp(0, all.length);
+    return HistoryPage(
+      items: all.sublist(start.clamp(0, all.length), end),
+      nextCursor: end < all.length ? '$end' : null,
+    );
+  }
+
+  static bool _inRange(DateTime at, HistoryRange range) =>
+      (range.from == null || !at.isBefore(range.from!)) &&
+      (range.to == null || at.isBefore(range.to!));
+
+  @override
+  Future<AdminCustomerProfile> getAdminCustomerProfile(
+      String customerId) async {
+    final customer = _store.customerById(customerId);
+    final purchases = _store.transactionsForCustomer(customerId);
+    final ledger = _ledgerOf(customerId);
+    int sum(PointsEntryKind kind) => ledger
+        .where((e) => e.kind == kind)
+        .fold(0, (s, e) => s + e.pointsDelta);
+    int count(PointsEntryKind kind) =>
+        ledger.where((e) => e.kind == kind).length;
+    final byStore = <String, List<LoyaltyTransaction>>{};
+    for (final t in purchases) {
+      byStore.putIfAbsent(t.storeId, () => []).add(t);
+    }
+    final cash = _store.cashRequests.where((r) => r.customerId == customerId);
+    int cashCount(CashRequestStatus status) =>
+        cash.where((r) => r.status == status).length;
+    final ledgerNet = ledger.fold(0, (s, e) => s + e.pointsDelta);
+    final dates = purchases.map((t) => t.createdAt).toList()..sort();
+    final requestedAt = _deletionRequests[customerId];
+    return AdminCustomerProfile(
+      id: customer.id,
+      name: customer.name,
+      phone: customer.phone,
+      authMethod: customer.authMethod,
+      isActive: true,
+      governorate: customer.governorate,
+      cityId: customer.cityId,
+      createdAt: customer.createdAt,
+      pointsBalance: customer.pointsBalance,
+      purchaseCount: purchases.length,
+      totalPurchasesSyp: purchases.fold(0, (s, t) => s + t.amountSyp),
+      totalPurchasePoints:
+          purchases.fold(0, (s, t) => s + t.customerPointsEarned),
+      firstPurchaseAt: dates.firstOrNull,
+      lastPurchaseAt: dates.lastOrNull,
+      lastActivityAt: dates.lastOrNull,
+      lastActivitySource:
+          dates.isEmpty ? null : CustomerActivitySource.purchase,
+      pointsEarnedFromPurchases: sum(PointsEntryKind.invoiceEarn),
+      shareRewardPoints: 0,
+      adminGrantedPoints: sum(PointsEntryKind.adminGrant),
+      adminGrantCount: count(PointsEntryKind.adminGrant),
+      adminDeductedPoints: -sum(PointsEntryKind.adminDeduct),
+      adminDeductCount: count(PointsEntryKind.adminDeduct),
+      redeemedCashPoints: -sum(PointsEntryKind.cashSettle),
+      redeemedProductPoints: 0,
+      pointValueChangePoints: 0,
+      ledgerEntryCount: ledger.length,
+      ledgerNet: ledgerNet,
+      ledgerMatchesBalance: ledgerNet == customer.pointsBalance,
+      stores: [
+        for (final MapEntry(key: storeId, value: rows) in byStore.entries)
+          CustomerStoreSummary(
+            storeId: storeId,
+            storeName: rows.first.storeName,
+            transactionCount: rows.length,
+            totalAmountSyp: rows.fold(0, (s, t) => s + t.amountSyp),
+            pointsEarned: rows.fold(0, (s, t) => s + t.customerPointsEarned),
+            lastPurchaseAt: rows
+                .map((t) => t.createdAt)
+                .reduce((a, b) => a.isAfter(b) ? a : b),
+          ),
+      ]..sort((a, b) => b.totalAmountSyp.compareTo(a.totalAmountSyp)),
+      pendingCashRequests: cashCount(CashRequestStatus.pending),
+      settledCashRequests: cashCount(CashRequestStatus.settled),
+      rejectedCashRequests: cashCount(CashRequestStatus.rejected),
+      settledCashSyp: cash
+          .where((r) => r.status == CashRequestStatus.settled)
+          .fold(0, (s, r) => s + r.cashValueSyp),
+      pendingProductRedemptions: 0,
+      fulfilledProductRedemptions: 0,
+      rejectedProductRedemptions: 0,
+      deletionRequests: [
+        if (requestedAt != null)
+          CustomerDeletionRecord(
+            id: 'deletion-$customerId',
+            status: 'REQUESTED',
+            source: 'IN_APP',
+            requestedAt: requestedAt,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<HistoryPage<CustomerPurchase>> listCustomerPurchases(
+    String customerId, {
+    String? cursor,
+    int limit = 25,
+    HistoryRange range = HistoryRange.all,
+    String? storeId,
+  }) async {
+    _store.customerById(customerId);
+    final rows = _store
+        .transactionsForCustomer(customerId)
+        .where((t) =>
+            (storeId == null || t.storeId == storeId) &&
+            _inRange(t.createdAt, range))
+        .map((t) => CustomerPurchase(
+              id: t.id,
+              storeId: t.storeId,
+              storeName: t.storeName,
+              amountSyp: t.amountSyp,
+              pointsEarned: t.customerPointsEarned,
+              customerShareSyp: t.customerShareSyp,
+              createdAt: t.createdAt,
+            ))
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return _page(rows, cursor, limit);
+  }
+
+  @override
+  Future<HistoryPage<PointsLedgerItem>> listCustomerPointsLedger(
+    String customerId, {
+    String? cursor,
+    int limit = 25,
+    HistoryRange range = HistoryRange.all,
+    List<PointsEntryKind> kinds = const [],
+  }) async {
+    _store.customerById(customerId);
+    final rows = _ledgerOf(customerId)
+        .where((e) =>
+            (kinds.isEmpty || kinds.contains(e.kind)) &&
+            _inRange(e.createdAt, range))
+        .toList();
+    return _page(rows, cursor, limit);
   }
 
   @override

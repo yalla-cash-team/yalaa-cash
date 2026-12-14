@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_cash_admin/src/ui/admin_ui.dart';
 import 'package:yalla_cash_core/yalla_cash_core.dart' hide Banner;
 
 /// Opens the city manager for one governorate: list, add, rename and
@@ -72,11 +73,18 @@ class CitiesManagerDialog extends StatefulWidget {
   const CitiesManagerDialog({
     required this.repository,
     required this.governorate,
+    this.embedded = false,
+    this.backTo,
     super.key,
   });
 
   final YallaCashRepository repository;
   final Governorate governorate;
+
+  /// Shown as a dashboard sub-page (with a back button to [backTo]) instead
+  /// of a dialog. Same list, same actions, same rules.
+  final bool embedded;
+  final String? backTo;
 
   @override
   State<CitiesManagerDialog> createState() => _CitiesManagerDialogState();
@@ -195,8 +203,90 @@ class _CitiesManagerDialogState extends State<CitiesManagerDialog> {
     }
   }
 
+  Widget _page(BuildContext context) {
+    final p = context.palette;
+    return AdminPage(children: [
+      PageHeader(
+        title: 'مدن ${widget.governorate.nameAr}',
+        subtitle: 'إضافة المدن وتعديل أسمائها وتفعيلها',
+        backTo: widget.backTo ?? '/governorates',
+        backLabel: 'المحافظات',
+        actions: [
+          FilledButton.icon(
+            key: const Key('city-add'),
+            onPressed: loading ? null : _add,
+            icon: const Icon(Icons.add_location_alt_outlined, size: 20),
+            label: const Text('إضافة مدينة'),
+          ),
+        ],
+      ),
+      if (message != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AdminSpace.lg),
+          child: AdminBanner(
+              key: const Key('cities-message'),
+              message: message!,
+              tone: AdminTone.danger),
+        ),
+      SectionCard(
+        padding: EdgeInsets.zero,
+        child: loading
+            ? const AdminSkeleton()
+            : cities.isEmpty
+                ? const AdminEmptyState(
+                    icon: Icons.location_city_outlined,
+                    title: 'لا توجد مدن بعد. أضف أول مدينة.')
+                : Column(
+                    children: [
+                      for (final city in cities)
+                        Container(
+                          key: Key('city-row-${city.id}'),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AdminSpace.xl, vertical: 10),
+                          decoration: BoxDecoration(
+                              border:
+                                  Border(bottom: BorderSide(color: p.border))),
+                          child: Row(children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(city.nameAr,
+                                      style: context.text.titleSmall),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                      '${activeStores[city.id] ?? 0} محل نشط',
+                                      style: context.text.bodySmall),
+                                ],
+                              ),
+                            ),
+                            StatusBadge(city.isActive ? 'نشطة' : 'غير نشطة',
+                                tone: city.isActive
+                                    ? AdminTone.success
+                                    : AdminTone.neutral),
+                            const SizedBox(width: AdminSpace.md),
+                            Switch(
+                              key: Key('city-active-${city.id}'),
+                              value: city.isActive,
+                              onChanged: (value) => _setActive(city, value),
+                            ),
+                            IconButton(
+                              key: Key('city-rename-${city.id}'),
+                              tooltip: 'تعديل الاسم',
+                              onPressed: () => _rename(city),
+                              icon: const Icon(Icons.edit_outlined),
+                            ),
+                          ]),
+                        ),
+                    ],
+                  ),
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) return _page(context);
     final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
       title: Text('مدن ${widget.governorate.nameAr}'),

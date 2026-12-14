@@ -12,6 +12,12 @@ dependencies:
   yalla_cash_core:
     path: ../../packages/yalla_cash_core
   file_picker: ^8.0.0
+  go_router: ^18.2.1
+  fl_chart: ^1.3.2
+  flutter_localizations:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:
@@ -20,3 +26,17 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Admin-only Arabic typeface: the complete Almarai family (SIL Open Font
+  # License 1.1, see assets/fonts/OFL.txt), copied from the customer app.
+  # The shared core package keeps its single ExtraBold file unchanged.
+  fonts:
+    - family: Almarai
+      fonts:
+        - asset: assets/fonts/Almarai-Light.ttf
+          weight: 300
+        - asset: assets/fonts/Almarai-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Almarai-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Almarai-ExtraBold.ttf
+          weight: 800
