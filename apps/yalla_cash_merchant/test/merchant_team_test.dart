@@ -154,6 +154,13 @@ Future<void> _signIn(WidgetTester tester, _Repo repo,
   await tester.pumpAndSettle();
 }
 
+Future<void> _openAccounts(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('merchant-menu')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('menu-linked-accounts')));
+  await tester.pumpAndSettle();
+}
+
 const _removed = [
   'أداء الفريق',
   'التسويات',
@@ -165,51 +172,89 @@ const _removed = [
 ];
 
 void main() {
-  testWidgets('owner dashboard: big new-sale button above recent activity, '
-      'linked accounts, no removed sections', (tester) async {
+  testWidgets('owner home: summary hierarchy, big new-sale button above '
+      'recent activity, no accounts and no removed sections', (tester) async {
     final repo = _Repo(_routes());
     await _signIn(tester, repo);
+
+    // Header: store name, bell, menu.
+    expect(find.byKey(const Key('merchant-store-name')), findsOneWidget);
+    expect(find.byKey(const Key('merchant-bell')), findsOneWidget);
+    expect(find.byKey(const Key('merchant-menu')), findsOneWidget);
+
+    // Summary: context, one primary figure, three metric tiles.
+    expect(find.text('العمليات غير المسوّاة'), findsOneWidget);
+    expect(find.text('لا توجد تسوية سابقة'), findsOneWidget);
+    expect(find.byKey(const Key('merchant-summary')), findsOneWidget);
+    expect(find.text('العمولة المستحقة'), findsOneWidget);
+    for (final k in ['metric-count', 'metric-sales', 'metric-rate']) {
+      expect(find.byKey(Key(k)), findsOneWidget, reason: k);
+    }
+    expect(find.text('عدد العمليات'), findsOneWidget);
+    expect(find.text('قيمة المبيعات'), findsOneWidget);
+    expect(find.text('نسبة العمولة'), findsOneWidget);
+    expect(
+        tester.getTopLeft(find.byKey(const Key('merchant-summary'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const Key('metric-count'))).dy));
 
     final newSale = find.byKey(const Key('merchant-new-sale'));
     expect(newSale, findsOneWidget);
     expect(tester.getSize(newSale).height, greaterThanOrEqualTo(64));
     expect(tester.getTopLeft(newSale).dy,
         lessThan(tester.getTopLeft(find.text('آخر العمليات')).dy));
-    // Reachable without scrolling on a phone screen.
     expect(tester.getBottomLeft(newSale).dy,
         lessThan(tester.view.physicalSize.height / tester.view.devicePixelRatio));
 
-    expect(find.text('الحسابات المرتبطة بالمحل'), findsOneWidget);
-    expect(find.byKey(const Key('linked-account-a-cash')), findsOneWidget);
-    expect(find.text('كاشير'), findsOneWidget);
-    expect(find.text('موظف · موقوف'), findsOneWidget);
-    expect(find.byKey(const Key('team-add')), findsOneWidget);
-    // The owner row cannot be managed here; the others can.
-    expect(find.byKey(const Key('team-member-menu-a-owner')), findsNothing);
-    expect(find.byKey(const Key('team-member-menu-a-cash')), findsOneWidget);
-
+    // Linked accounts are not on the home screen.
+    expect(find.byKey(const Key('linked-accounts')), findsNothing);
+    expect(find.text('الحسابات المرتبطة بالمحل'), findsNothing);
+    expect(repo.calls, isNot(contains('GET /merchant/team')));
     for (final text in _removed) {
       expect(find.text(text), findsNothing, reason: text);
     }
-    expect(find.byKey(const Key('team-tile-export')), findsNothing);
-    expect(find.byKey(const Key('team-tile-inbox')), findsNothing);
     expect(repo.calls, isNot(contains('GET /merchant/settlements')));
-    expect(find.byKey(const Key('merchant-summary')), findsOneWidget);
-    expect(find.textContaining('العمولة المستحقة'), findsOneWidget);
+  });
+
+  testWidgets('owner menu opens linked accounts; staff show as "موظف"',
+      (tester) async {
+    final repo = _Repo(_routes());
+    await _signIn(tester, repo);
+    await _openAccounts(tester);
+
+    expect(find.byKey(const Key('linked-accounts')), findsOneWidget);
+    expect(find.byKey(const Key('linked-account-a-cash')), findsOneWidget);
+    expect(find.text('مالك'), findsOneWidget);
+    expect(find.text('موظف'), findsOneWidget); // the cashier
+    expect(find.text('موظف · موقوف'), findsOneWidget); // the employee
+    expect(find.text('كاشير'), findsNothing);
+    expect(find.byKey(const Key('team-member-menu-a-owner')), findsNothing);
+    expect(find.byKey(const Key('team-member-menu-a-cash')), findsOneWidget);
   });
 
   testWidgets('tapping an account shows its unsettled sales of this month',
       (tester) async {
     final repo = _Repo(_routes());
     await _signIn(tester, repo);
+    await _openAccounts(tester);
 
     await tester.tap(find.byKey(const Key('linked-account-a-cash')));
     await tester.pumpAndSettle();
 
     expect(repo.calls, contains('GET /merchant/team/a-cash/open-transactions'));
-    expect(find.byKey(const Key('account-open-totals')), findsOneWidget);
-    expect(find.text('30,000 ل.س'), findsOneWidget);
-    expect(find.text('3,000 ل.س'), findsOneWidget);
+    expect(find.text('غير المسوّاة هذا الشهر'), findsOneWidget);
+    expect(find.byKey(const Key('merchant-summary')), findsOneWidget);
+    expect(find.byKey(const Key('summary-commission')), findsOneWidget);
+    expect(
+        tester.widget<Text>(find.byKey(const Key('summary-commission'))).data,
+        '3,000');
+    expect(find.descendant(
+            of: find.byKey(const Key('account-open-sales')),
+            matching: find.textContaining('30,000')),
+        findsOneWidget);
+    expect(find.descendant(
+            of: find.byKey(const Key('account-open-count')),
+            matching: find.text('2')),
+        findsOneWidget);
     expect(find.byKey(const Key('open-transaction-t2')), findsOneWidget);
     expect(find.byKey(const Key('open-transaction-t1')), findsOneWidget);
     expect(find.text('20,000 ل.س'), findsOneWidget);
@@ -224,6 +269,7 @@ void main() {
       (tester) async {
     final repo = _Repo(_routes(openEmpty: true));
     await _signIn(tester, repo);
+    await _openAccounts(tester);
 
     await tester.tap(find.byKey(const Key('linked-account-a-cash')));
     await tester.pumpAndSettle();
@@ -232,9 +278,11 @@ void main() {
     expect(find.byKey(const Key('open-transaction-t1')), findsNothing);
   });
 
-  testWidgets('owner adds an account from the section', (tester) async {
+  testWidgets('owner adds a "موظف" account from the accounts page',
+      (tester) async {
     final repo = _Repo(_routes());
     await _signIn(tester, repo);
+    await _openAccounts(tester);
 
     await tester.tap(find.byKey(const Key('team-add')));
     await tester.pumpAndSettle();
@@ -247,6 +295,7 @@ void main() {
 
     expect(repo.bodies['POST /merchant/team'],
         containsPair('displayLabel', 'رامي'));
+    expect(repo.bodies['POST /merchant/team'], containsPair('role', 'EMPLOYEE'));
     expect(find.byKey(const Key('team-temporary-password')), findsOneWidget);
     expect(find.text('12345678'), findsOneWidget);
   });
@@ -291,23 +340,32 @@ void main() {
     await _signIn(tester, repo);
 
     expect(find.byKey(const Key('own-scope-note')), findsOneWidget);
-    expect(find.textContaining('عمولة عملياتك'), findsOneWidget);
+    expect(find.text('عملياتك غير المسوّاة'), findsOneWidget);
+    expect(find.text('عمولة عملياتك'), findsOneWidget);
+    expect(find.text('كاشير الصباح · موظف'), findsOneWidget);
     expect(find.byKey(const Key('merchant-new-sale')), findsOneWidget);
     expect(find.byKey(const Key('linked-accounts')), findsNothing);
-    expect(repo.calls, isNot(contains('GET /merchant/team')));
     expect(find.byKey(const Key('merchant-bell')), findsOneWidget);
+    // The menu has sign-out only.
+    await tester.tap(find.byKey(const Key('merchant-menu')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('menu-logout')), findsOneWidget);
+    expect(find.byKey(const Key('menu-linked-accounts')), findsNothing);
+    expect(repo.calls, isNot(contains('GET /merchant/team')));
     for (final text in _removed) {
       expect(find.text(text), findsNothing, reason: text);
     }
   });
 
-  testWidgets('flag off: no linked accounts, the rest unchanged',
+  testWidgets('flag off: no linked accounts in the menu',
       (tester) async {
     final repo = _Repo(_routes(teams: false));
     await _signIn(tester, repo);
 
     expect(find.textContaining('العمولة المستحقة'), findsOneWidget);
-    expect(find.byKey(const Key('linked-accounts')), findsNothing);
+    await tester.tap(find.byKey(const Key('merchant-menu')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('menu-linked-accounts')), findsNothing);
     expect(repo.calls, isNot(contains('GET /merchant/team')));
     expect(find.byKey(const Key('merchant-new-sale')), findsOneWidget);
   });

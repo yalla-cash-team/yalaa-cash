@@ -8,7 +8,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
-import { MerchantRole, PointsEntryType, Prisma, SettlementStatus } from "@prisma/client";
+import { MerchantRole, PointsEntryType, Prisma } from "@prisma/client";
 import { createHmac } from "crypto";
 import { PaginationQueryDto } from "../common/pagination.dto";
 import {
@@ -26,6 +26,7 @@ import {
   RegisterMerchantDeviceDto,
   ResolveCustomerQrDto,
 } from "./dto/merchant.dto";
+import { unsettledPurchaseFilter } from "./unsettled-purchases";
 
 interface QrPayload {
   sub: string;
@@ -232,45 +233,31 @@ export class MerchantService {
     }
   }
 
-  /// The start of this store's current unpaid accounting cycle: the
-  /// `settledAt` instant of its most recent SETTLED settlement, or
-  /// `undefined` if never settled (current cycle = its entire history).
-  ///
-  /// `settledAt` (not `periodEnd`) is used deliberately: `periodEnd` is a
-  /// calendar-month boundary that can be in the future relative to the
-  /// moment "تم التسديد" is actually clicked, so using it as the new cycle's
-  /// start would wrongly exclude legitimate transactions made after
-  /// settlement but before the calendar month ends. `settledAt` is the exact
-  /// instant the settlement action occurred. Mirrors
-  /// AdminService.currentCycleStart() so Admin and Merchant agree exactly.
-  private async currentCycleStart(storeId: string): Promise<Date | undefined> {
-    const last = await this.prisma.merchantSettlement.findFirst({
-      where: { storeId, status: SettlementStatus.SETTLED },
-      orderBy: { settledAt: "desc" },
-    });
-    return last?.settledAt ?? undefined;
-  }
-
   async getSummary(userId: string, query: MerchantPeriodQueryDto) {
     const account = await this.getMerchantAccount(userId);
     const hasExplicitPeriod = Boolean(query.from || query.to);
     const { from, to } = this.periodBounds(query);
 
     // Explicit period query (historical browsing) keeps the original
-    // calendar-bounded behavior. The default "current" view instead
-    // aggregates from this store's own current-cycle start, so it resets to
-    // 0/0/0 immediately after settlement and accumulates only new activity.
-    const cycleStart = hasExplicitPeriod
-      ? from
-      : await this.currentCycleStart(account.storeId);
+    // calendar-bounded behavior. The default view is the unsettled sales:
+    // exactly what the next Admin settlement covers (after the last settled
+    // cycle, outside settled monthly periods), so it is 0/0/0 right after a
+    // settlement and grows with new activity. Recent transactions are a
+    // separate list (latest sales, settled or not).
+    const unsettled = hasExplicitPeriod
+      ? null
+      : await unsettledPurchaseFilter(this.prisma, account.storeId);
+    const cycleStart = hasExplicitPeriod ? from : (unsettled?.since ?? undefined);
     const createdAt: Prisma.DateTimeFilter | undefined = hasExplicitPeriod
       ? { gte: from, lt: to }
-      : cycleStart
-        ? { gte: cycleStart }
-        : undefined;
+      : unsettled?.createdAt;
 
     const aggregate = await this.prisma.loyaltyTransaction.aggregate({
-      where: { ...merchantScope(account), createdAt },
+      where: {
+        ...merchantScope(account),
+        createdAt,
+        ...(unsettled?.exclusions ? { AND: unsettled.exclusions } : {}),
+      },
       _count: { id: true },
       _sum: {
         amountSyp: true,
@@ -283,6 +270,9 @@ export class MerchantService {
       // "store": the whole store (owner); "own": only this account's sales.
       scope: account.role === MerchantRole.OWNER ? "store" : "own",
       from: (cycleStart ?? from).toISOString(),
+      // Default view only: start of the unsettled sales (the last settled
+      // cycle), or null when the store was never settled.
+      unsettledSince: hasExplicitPeriod ? undefined : (unsettled?.since?.toISOString() ?? null),
       to: to.toISOString(),
       transactionCount: aggregate._count.id,
       totalSalesSyp: toNumber(aggregate._sum.amountSyp ?? 0n),

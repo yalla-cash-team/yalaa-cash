@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:yalla_cash_core/yalla_cash_core.dart';
+import 'package:yalla_cash_merchant/src/ui/merchant_summary.dart';
 
 // ---------------------------------------------------------------------------
 // Store accounts (owner only, behind the `merchantTeams` flag) and the
@@ -37,6 +38,11 @@ void _snack(BuildContext context, String message) {
 
 String _errorText(Object error, String fallback) =>
     platformErrorMessage(error, fallback: fallback);
+
+/// The Merchant app shows two roles: the owner and "موظف" (cashiers and
+/// employees have the same permissions; only the stored name differs).
+String merchantRoleLabel(String role) =>
+    role.toLowerCase() == MerchantTeamRole.owner ? 'مالك' : 'موظف';
 
 // ---- header ----
 
@@ -232,22 +238,19 @@ class _MerchantNotificationsPageState extends State<MerchantNotificationsPage> {
 
 // ---- linked store accounts ----
 
-/// "الحسابات المرتبطة بالمحل": the store's accounts with their role. Tapping
-/// one opens its unsettled sales of this month; adding and managing accounts
-/// happens here too.
-class LinkedAccountsSection extends StatefulWidget {
-  const LinkedAccountsSection({required this.api, this.reloadKey, super.key});
+/// "الحسابات المرتبطة بالمحل" (owner menu): the store's accounts with their
+/// role. Tapping one opens its unsettled sales of this month; adding and
+/// managing accounts happens here too.
+class LinkedAccountsPage extends StatefulWidget {
+  const LinkedAccountsPage({required this.api, super.key});
 
   final PlatformApi api;
 
-  /// Changes when the dashboard is refreshed.
-  final Object? reloadKey;
-
   @override
-  State<LinkedAccountsSection> createState() => _LinkedAccountsSectionState();
+  State<LinkedAccountsPage> createState() => _LinkedAccountsPageState();
 }
 
-class _LinkedAccountsSectionState extends State<LinkedAccountsSection> {
+class _LinkedAccountsPageState extends State<LinkedAccountsPage> {
   List<TeamAccount>? _accounts;
   Object? _error;
   var _generation = 0;
@@ -256,12 +259,6 @@ class _LinkedAccountsSectionState extends State<LinkedAccountsSection> {
   void initState() {
     super.initState();
     unawaited(_load());
-  }
-
-  @override
-  void didUpdateWidget(covariant LinkedAccountsSection oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.reloadKey != widget.reloadKey) unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -280,12 +277,14 @@ class _LinkedAccountsSectionState extends State<LinkedAccountsSection> {
   }
 
   Future<void> _add() async {
-    final input = await showDialog<(String, String, String)>(
-        context: context, builder: (_) => const _MemberDialog());
+    final input = await showDialog<(String, String)>(
+        context: context, builder: (_) => const _NewMemberDialog());
     if (input == null || !mounted) return;
     try {
       final created = await widget.api.addTeamMember(
-          displayLabel: input.$1, email: input.$2, role: input.$3);
+          displayLabel: input.$1,
+          email: input.$2,
+          role: MerchantTeamRole.employee);
       if (!mounted) return;
       unawaited(_load());
       await _showPassword(
@@ -296,14 +295,15 @@ class _LinkedAccountsSectionState extends State<LinkedAccountsSection> {
   }
 
   Future<void> _edit(TeamAccount member) async {
-    final result = await showDialog<(String, String, bool)>(
+    final result = await showDialog<(String, bool)>(
       context: context,
-      builder: (_) => _MemberDialog(member: member),
+      builder: (_) => _EditMemberDialog(member: member),
     );
     if (result == null || !mounted) return;
     try {
+      // The role is never changed here (both staff roles are "موظف").
       await widget.api.updateTeamMember(member.id,
-          displayLabel: result.$1, role: result.$2, isActive: result.$3);
+          displayLabel: result.$1, isActive: result.$2);
       if (!mounted) return;
       unawaited(_load());
       _snack(context, 'تم تحديث الحساب.');
@@ -350,49 +350,60 @@ class _LinkedAccountsSectionState extends State<LinkedAccountsSection> {
     final Widget body;
     if (accounts == null && _error != null) {
       body = _Retry(
-        message: _errorText(_error!, 'تعذر تحميل الحسابات.'),
-        onRetry: _load,
-        compact: true,
-      );
+          message: _errorText(_error!, 'تعذر تحميل الحسابات.'),
+          onRetry: _load);
     } else if (accounts == null) {
-      body = const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      body = const Center(child: CircularProgressIndicator());
     } else {
-      body = Column(
-        children: [
-          for (final (i, m) in accounts.indexed) ...[
-            if (i > 0) const Divider(height: 1, indent: 68),
-            _AccountRow(
-              account: m,
-              onTap: () => _openAccount(m),
-              onEdit: m.isOwner ? null : () => _edit(m),
-              onResetPassword: m.isOwner ? null : () => _reset(m),
-            ),
-          ],
-        ],
-      );
-    }
-    return Column(
-      key: const Key('linked-accounts'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _SectionHeader(
-          title: 'الحسابات المرتبطة بالمحل',
-          action: TextButton.icon(
-            key: const Key('team-add'),
-            onPressed: _add,
-            icon: const Icon(Icons.person_add_alt_1_outlined, size: 20),
-            label: const Text('إضافة'),
+      body = RefreshIndicator(
+        onRefresh: _load,
+        child: _Constrained(
+          child: ListView(
+            key: const Key('linked-accounts'),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              Text(
+                'يسجّل كل موظف دخوله بحسابه، وتُنسب كل عملية إلى الحساب الذي سجّلها. '
+                'اضغط على أي حساب لعرض عملياته غير المسوّاة هذا الشهر.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    for (final (i, m) in accounts.indexed) ...[
+                      if (i > 0) const Divider(height: 1, indent: 68),
+                      _AccountRow(
+                        account: m,
+                        onTap: () => _openAccount(m),
+                        onEdit: m.isOwner ? null : () => _edit(m),
+                        onResetPassword: m.isOwner ? null : () => _reset(m),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-        Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: body,
-        ),
-      ],
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('الحسابات المرتبطة'),
+        actions: [
+          IconButton(
+            key: const Key('team-add'),
+            tooltip: 'إضافة موظف',
+            onPressed: _add,
+            icon: const Icon(Icons.person_add_alt_1_outlined),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: body,
     );
   }
 }
@@ -432,8 +443,8 @@ class _AccountRow extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w800)),
       subtitle: Text(
         account.isActive
-            ? MerchantTeamRole.label(account.role)
-            : '${MerchantTeamRole.label(account.role)} · موقوف',
+            ? merchantRoleLabel(account.role)
+            : '${merchantRoleLabel(account.role)} · موقوف',
         style: TextStyle(
             color: account.isActive ? scheme.onSurfaceVariant : scheme.error),
       ),
@@ -513,7 +524,7 @@ class _AccountTransactionsPageState extends State<AccountTransactionsPage> {
             Text(widget.account.displayLabel,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w900)),
-            Text(MerchantTeamRole.label(widget.account.role),
+            Text(merchantRoleLabel(widget.account.role),
                 style: theme.textTheme.labelSmall),
           ],
         ),
@@ -531,10 +542,32 @@ class _AccountTransactionsPageState extends State<AccountTransactionsPage> {
                       key: const Key('account-open-transactions'),
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                       children: [
-                        _TotalsCard(data: data),
-                        const SizedBox(height: 20),
-                        _SectionHeader(
-                            title: 'عمليات الشهر الحالي غير المسوّاة'),
+                        SummaryContext(
+                          title: 'غير المسوّاة هذا الشهر',
+                          detail: data.from == null
+                              ? null
+                              : 'منذ ${formatDate(data.from!.toLocal())}',
+                        ),
+                        PrimaryFigureCard(
+                          label: 'العمولة المستحقة',
+                          amountSyp: data.commissionSyp,
+                        ),
+                        const SizedBox(height: 8),
+                        MetricRow(children: [
+                          MetricTile(
+                            key: const Key('account-open-count'),
+                            label: 'عدد العمليات',
+                            value: formatNumber(data.transactionCount),
+                          ),
+                          MetricTile(
+                            key: const Key('account-open-sales'),
+                            label: 'قيمة المبيعات',
+                            value: formatNumber(data.salesSyp),
+                            unit: 'ل.س',
+                          ),
+                        ]),
+                        const SizedBox(height: 24),
+                        const _SectionHeader(title: 'العمليات'),
                         if (data.items.isEmpty)
                           const Card(
                             margin: EdgeInsets.zero,
@@ -570,67 +603,6 @@ class _AccountTransactionsPageState extends State<AccountTransactionsPage> {
   }
 }
 
-class _TotalsCard extends StatelessWidget {
-  const _TotalsCard({required this.data});
-
-  final AccountOpenTransactions data;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        key: const Key('account-open-totals'),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-              colors: [YallaColors.primaryStrong, YallaColors.primary]),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('مبيعات غير مسوّاة هذا الشهر',
-                style: TextStyle(color: Colors.white70)),
-            const SizedBox(height: 4),
-            Text(_syp(data.salesSyp),
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900)),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: _TotalFigure(
-                    label: 'عدد العمليات',
-                    value: formatNumber(data.transactionCount)),
-              ),
-              Expanded(
-                child: _TotalFigure(
-                    label: 'العمولة', value: _syp(data.commissionSyp)),
-              ),
-            ]),
-          ],
-        ),
-      );
-}
-
-class _TotalFigure extends StatelessWidget {
-  const _TotalFigure({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label,
-              style: const TextStyle(color: Colors.white70, fontSize: 12)),
-          Text(value,
-              style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w800)),
-        ],
-      );
-}
-
 class _OpenTransactionRow extends StatelessWidget {
   const _OpenTransactionRow({required this.transaction});
 
@@ -650,8 +622,8 @@ class _OpenTransactionRow extends StatelessWidget {
         children: [
           Text('العمولة', style: Theme.of(context).textTheme.labelSmall),
           Text(_syp(transaction.commissionSyp),
-              style: const TextStyle(
-                  color: YallaColors.primaryStrong,
+              style: TextStyle(
+                  color: accentColor(context),
                   fontWeight: FontWeight.w800)),
         ],
       ),
@@ -662,27 +634,18 @@ class _OpenTransactionRow extends StatelessWidget {
 // ---- shared pieces ----
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, this.action});
+  const _SectionHeader({required this.title});
 
   final String title;
-  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 40),
-          child: Row(children: [
-            Expanded(
-              child: Text(title,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w900)),
-            ),
-            if (action != null) action!,
-          ]),
-        ),
+        child: Text(title,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w900)),
       );
 }
 
@@ -709,29 +672,23 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _Retry extends StatelessWidget {
-  const _Retry({
-    required this.message,
-    required this.onRetry,
-    this.compact = false,
-  });
+  const _Retry({required this.message, required this.onRetry});
 
   final String message;
   final Future<void> Function() onRetry;
-  final bool compact;
 
   @override
-  Widget build(BuildContext context) {
-    final content = Padding(
-      padding: EdgeInsets.all(compact ? 16 : 24),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(message, textAlign: TextAlign.center),
-        const SizedBox(height: 12),
-        OutlinedButton(
-            onPressed: onRetry, child: const Text('إعادة المحاولة')),
-      ]),
-    );
-    return compact ? content : Center(child: content);
-  }
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            OutlinedButton(
+                onPressed: onRetry, child: const Text('إعادة المحاولة')),
+          ]),
+        ),
+      );
 }
 
 /// Keeps content at a readable width on tablets and wide windows.
@@ -784,23 +741,16 @@ Future<void> _showPassword(
       ),
     );
 
-class _MemberDialog extends StatefulWidget {
-  const _MemberDialog({this.member});
-
-  final TeamAccount? member;
+class _NewMemberDialog extends StatefulWidget {
+  const _NewMemberDialog();
 
   @override
-  State<_MemberDialog> createState() => _MemberDialogState();
+  State<_NewMemberDialog> createState() => _NewMemberDialogState();
 }
 
-class _MemberDialogState extends State<_MemberDialog> {
-  late final _label =
-      TextEditingController(text: widget.member?.displayLabel ?? '');
+class _NewMemberDialogState extends State<_NewMemberDialog> {
+  final _label = TextEditingController();
   final _email = TextEditingController();
-  late var _role = widget.member?.role ?? MerchantTeamRole.cashier;
-  late var _active = widget.member?.isActive ?? true;
-
-  bool get _isNew => widget.member == null;
 
   @override
   void dispose() {
@@ -810,55 +760,35 @@ class _MemberDialogState extends State<_MemberDialog> {
   }
 
   bool get _valid =>
-      _label.text.trim().length >= 2 &&
-      (!_isNew || _email.text.trim().contains('@'));
+      _label.text.trim().length >= 2 && _email.text.trim().contains('@');
 
   @override
   Widget build(BuildContext context) => AlertDialog(
         key: const Key('team-member-dialog'),
-        title: Text(_isNew ? 'إضافة حساب للمحل' : 'تعديل الحساب'),
+        title: const Text('إضافة موظف'),
         content: SingleChildScrollView(
           child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  key: const Key('team-member-label'),
-                  controller: _label,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(labelText: 'اسم الموظف'),
-                ),
-                if (_isNew) ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const Key('team-member-email'),
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    textDirection: TextDirection.ltr,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                        labelText: 'البريد الإلكتروني لتسجيل الدخول'),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(
-                        value: MerchantTeamRole.cashier, label: Text('كاشير')),
-                    ButtonSegment(
-                        value: MerchantTeamRole.employee, label: Text('موظف')),
-                  ],
-                  selected: {_role},
-                  onSelectionChanged: (v) => setState(() => _role = v.first),
-                ),
-                if (!_isNew)
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('الحساب نشط'),
-                    value: _active,
-                    onChanged: (v) => setState(() => _active = v),
-                  ),
-              ]),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const Key('team-member-label'),
+                controller: _label,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(labelText: 'اسم الموظف'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('team-member-email'),
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                textDirection: TextDirection.ltr,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                    labelText: 'البريد الإلكتروني لتسجيل الدخول'),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -869,12 +799,64 @@ class _MemberDialogState extends State<_MemberDialog> {
             onPressed: !_valid
                 ? null
                 : () => Navigator.pop(
-                      context,
-                      _isNew
-                          ? (_label.text.trim(), _email.text.trim(), _role)
-                          : (_label.text.trim(), _role, _active),
-                    ),
-            child: Text(_isNew ? 'إضافة' : 'حفظ'),
+                    context, (_label.text.trim(), _email.text.trim())),
+            child: const Text('إضافة'),
+          ),
+        ],
+      );
+}
+
+class _EditMemberDialog extends StatefulWidget {
+  const _EditMemberDialog({required this.member});
+
+  final TeamAccount member;
+
+  @override
+  State<_EditMemberDialog> createState() => _EditMemberDialogState();
+}
+
+class _EditMemberDialogState extends State<_EditMemberDialog> {
+  late final _label = TextEditingController(text: widget.member.displayLabel);
+  late var _active = widget.member.isActive;
+
+  @override
+  void dispose() {
+    _label.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        key: const Key('team-member-dialog'),
+        title: const Text('تعديل الحساب'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const Key('team-member-label'),
+              controller: _label,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(labelText: 'اسم الموظف'),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('الحساب نشط'),
+              value: _active,
+              onChanged: (v) => setState(() => _active = v),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إلغاء')),
+          FilledButton(
+            key: const Key('team-member-save'),
+            onPressed: _label.text.trim().length < 2
+                ? null
+                : () => Navigator.pop(context, (_label.text.trim(), _active)),
+            child: const Text('حفظ'),
           ),
         ],
       );

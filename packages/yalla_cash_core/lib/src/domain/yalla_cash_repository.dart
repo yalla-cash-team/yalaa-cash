@@ -72,6 +72,7 @@ class MerchantSummary {
     required this.transactionCount,
     required this.totalSalesSyp,
     required this.commissionDueSyp,
+    this.unsettledSince,
   });
 
   final String storeId;
@@ -80,6 +81,11 @@ class MerchantSummary {
   final int transactionCount;
   final int totalSalesSyp;
   final int commissionDueSyp;
+
+  /// The default (current) summary counts the sales no completed settlement
+  /// covers yet; this is when they start (the last settlement), or null when
+  /// the store was never settled.
+  final DateTime? unsettledSince;
 }
 
 class MerchantWorkspaceSnapshot {

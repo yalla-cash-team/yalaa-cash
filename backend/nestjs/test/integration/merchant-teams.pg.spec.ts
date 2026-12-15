@@ -250,6 +250,34 @@ describePg("merchant teams against real PostgreSQL", () => {
     await expect(team.accountOpenTransactions(ownerA.userId, ownerB.accountId)).rejects.toThrow("not found");
   });
 
+  it("summary = unsettled sales = what the next admin settlement records, even after a late monthly settlement", async () => {
+    const monthStart = damascusMonthStart(new Date());
+    const lastMonth = damascusMonthStart(new Date(monthStart.getTime() - 3_600_000));
+    const old = await sell(ownerA.userId, 50_000); // last month, settled monthly below
+    await prisma.loyaltyTransaction.update({ where: { id: old.id }, data: { createdAt: new Date(monthStart.getTime() - 7_200_000) } });
+    await sell(ownerA.userId, 10_000); // this month
+    await sell(ownerA.userId, 20_000); // this month
+    // Last month's monthly settlement, completed AFTER this month's sales.
+    await prisma.merchantSettlement.create({
+      data: {
+        storeId: storeA, kind: "MONTHLY", status: "SETTLED", settledAt: new Date(),
+        periodStart: lastMonth, periodEnd: monthStart, transactionCount: 1, totalSalesSyp: 50_000n, commissionDueSyp: 5_000n,
+      },
+    });
+
+    const summary = await merchants.getSummary(ownerA.userId, {});
+    expect(summary).toMatchObject({ transactionCount: 2, totalSalesSyp: 30_000, commissionDueSyp: 3_000, unsettledSince: null });
+    expect((await team.settlements(ownerA.userId)).outstanding).toMatchObject({ transactionCount: 2, commissionSyp: 3_000 });
+
+    const settled = await adminController.settleStore({ id: adminId, role: "ADMIN" } as never, { storeId: storeA } as never);
+    const row = await prisma.merchantSettlement.findUniqueOrThrow({ where: { id: settled.id } });
+    expect(row).toMatchObject({ transactionCount: 2, commissionDueSyp: 3_000n });
+    const after = await merchants.getSummary(ownerA.userId, {});
+    expect(after).toMatchObject({ transactionCount: 0, commissionDueSyp: 0, unsettledSince: row.settledAt!.toISOString() });
+    // Recent transactions still show every sale.
+    expect((await merchants.listTransactions(ownerA.userId, { limit: 20 } as never)).items).toHaveLength(3);
+  });
+
   it("Damascus month start", () => {
     expect(damascusMonthStart(new Date("2026-11-30T21:30:00Z")).toISOString()).toBe("2026-11-30T21:00:00.000Z");
     expect(damascusMonthStart(new Date("2026-11-30T20:59:00Z")).toISOString()).toBe("2026-10-31T21:00:00.000Z");

@@ -18,6 +18,7 @@ import { PasswordService } from "../auth/password.service";
 import { buildXlsx } from "../common/xlsx";
 import { presentMerchantAccount, toNumber } from "../common/presenters";
 import { PrismaService } from "../prisma/prisma.service";
+import { unsettledPurchaseFilter } from "./unsettled-purchases";
 
 const ACCOUNT_INCLUDE = {
   user: { select: { email: true } },
@@ -297,11 +298,6 @@ export class MerchantTeamService {
 
   // ---- settlements ----
 
-  /** Same rules as the admin cycle settlement (AdminService.settleStore). */
-  private async cycleStart(storeId: string): Promise<Date | null> {
-    return (await this.latestCycleSettlement(storeId))?.settledAt ?? null;
-  }
-
   async latestCycleSettlement(storeId: string) {
     return this.prisma.merchantSettlement.findFirst({
       where: { storeId, kind: SettlementKind.CYCLE, status: SettlementStatus.SETTLED },
@@ -335,20 +331,10 @@ export class MerchantTeamService {
    * settlements change nothing; nothing is ever deleted.
    */
   private async unsettledWhere(storeId: string): Promise<{ since: Date | null; where: Prisma.LoyaltyTransactionWhereInput }> {
-    const since = await this.cycleStart(storeId);
-    const monthly = await this.prisma.merchantSettlement.findMany({
-      where: { storeId, kind: SettlementKind.MONTHLY, status: SettlementStatus.SETTLED },
-      select: { periodStart: true, periodEnd: true },
-    });
+    const { since, createdAt, exclusions } = await unsettledPurchaseFilter(this.prisma, storeId);
     return {
       since,
-      where: {
-        storeId,
-        ...(since ? { createdAt: { gte: since } } : {}),
-        ...(monthly.length
-          ? { AND: monthly.map((m) => ({ NOT: { createdAt: { gte: m.periodStart, lt: m.periodEnd } } })) }
-          : {}),
-      },
+      where: { storeId, ...(createdAt ? { createdAt } : {}), ...(exclusions ? { AND: exclusions } : {}) },
     };
   }
 

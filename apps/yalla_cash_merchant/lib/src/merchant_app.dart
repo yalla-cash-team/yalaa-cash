@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:yalla_cash_core/yalla_cash_core.dart';
 import 'package:yalla_cash_merchant/src/team/merchant_team.dart';
+import 'package:yalla_cash_merchant/src/ui/merchant_summary.dart';
 
 class YallaCashMerchantApp extends StatefulWidget {
   const YallaCashMerchantApp({
@@ -288,7 +289,6 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
   /// it simply show no bell).
   var _inboxAvailable = false;
   var _unread = 0;
-  var _refreshTick = 0;
 
   @override
   void initState() {
@@ -297,7 +297,64 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
     unawaited(_loadUnread());
   }
 
-  /// The flag decides whether the linked-accounts section appears at all.
+  /// Menu: the owner's linked store accounts (with the flag on) and sign-out.
+  void _openMenu(MerchantWorkspaceSnapshot snapshot) {
+    final api = widget.platform;
+    final showAccounts = api != null &&
+        _flags.merchantTeams &&
+        snapshot.account.role == MerchantTeamRole.owner;
+    unawaited(showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final scheme = Theme.of(sheetContext).colorScheme;
+        return SafeArea(
+          child: Padding(
+            key: const Key('merchant-menu-sheet'),
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  title: Text(snapshot.store.name,
+                      style: const TextStyle(fontWeight: FontWeight.w900)),
+                  subtitle: Text(
+                      '${snapshot.account.displayLabel ?? snapshot.account.email} · ${merchantRoleLabel(snapshot.account.role)}'),
+                ),
+                const Divider(),
+                if (showAccounts)
+                  ListTile(
+                    key: const Key('menu-linked-accounts'),
+                    leading: const Icon(Icons.groups_2_outlined),
+                    title: const Text('الحسابات المرتبطة بالمحل'),
+                    subtitle: const Text('الموظفون وعملياتهم غير المسوّاة'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      unawaited(Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) => LinkedAccountsPage(api: api))));
+                    },
+                  ),
+                ListTile(
+                  key: const Key('menu-logout'),
+                  leading: Icon(Icons.logout_rounded, color: scheme.error),
+                  title: Text('تسجيل الخروج',
+                      style: TextStyle(color: scheme.error)),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    unawaited(widget.cubit.logout());
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ));
+  }
+
+  /// The flag decides whether the owner's menu offers linked accounts.
   Future<void> _loadFeatures() async {
     final api = widget.platform;
     if (api == null) return;
@@ -358,19 +415,19 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'يلا كاش للمحلات',
+                    snapshot.store.name,
+                    key: const Key('merchant-store-name'),
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w900,
-                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w900),
                   ),
                   Text(
                       snapshot.account.role == MerchantTeamRole.owner
-                          ? snapshot.store.name
-                          : '${snapshot.store.name} · ${snapshot.account.displayLabel ?? MerchantTeamRole.label(snapshot.account.role)}',
+                          ? 'يلا كاش للمحلات'
+                          : '${snapshot.account.displayLabel ?? 'حساب المحل'} · ${merchantRoleLabel(snapshot.account.role)}',
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Theme.of(context).colorScheme.primary,
+                          )),
                 ],
               ),
             ),
@@ -388,10 +445,10 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
             ),
           const SizedBox(width: 6),
           MerchantHeaderButton(
-            icon: Icons.logout_rounded,
-            tooltip: 'تسجيل الخروج',
-            onPressed:
-                isLoading ? null : () => unawaited(widget.cubit.logout()),
+            key: const Key('merchant-menu'),
+            icon: Icons.menu_rounded,
+            tooltip: 'القائمة',
+            onPressed: isLoading ? null : () => _openMenu(snapshot),
           ),
           const SizedBox(width: 10),
         ],
@@ -410,17 +467,8 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
                 onRefresh: () {
                   unawaited(widget.cubit.refresh());
                   unawaited(_loadUnread());
-                  setState(() => _refreshTick++);
                 },
                 ownOnly: snapshot.account.role != MerchantTeamRole.owner,
-                linkedAccounts: widget.platform != null &&
-                        _flags.merchantTeams &&
-                        snapshot.account.role == MerchantTeamRole.owner
-                    ? LinkedAccountsSection(
-                        api: widget.platform!,
-                        reloadKey: _refreshTick,
-                      )
-                    : null,
               ),
             MerchantView.scan => MerchantScanner(
                 isResolving: isLoading,
@@ -518,15 +566,11 @@ class MerchantDashboard extends StatelessWidget {
     required this.isRefreshing,
     this.errorMessage,
     this.ownOnly = false,
-    this.linkedAccounts,
     super.key,
   });
 
   /// Cashier or employee: the server sends this account's own figures.
   final bool ownOnly;
-
-  /// Owner only: "الحسابات المرتبطة بالمحل".
-  final Widget? linkedAccounts;
   final MerchantWorkspaceSnapshot snapshot;
   final VoidCallback onScan;
   final VoidCallback onRefresh;
@@ -552,7 +596,7 @@ class MerchantDashboard extends StatelessWidget {
                 _InlineError(message: errorMessage!),
                 const SizedBox(height: 10),
               ],
-              _SummaryCard(
+              _UnsettledSummary(
                 summary: snapshot.summary,
                 commissionRate: snapshot.store.commissionRate,
                 ownOnly: ownOnly,
@@ -567,10 +611,6 @@ class MerchantDashboard extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall,
                 ),
-              ],
-              if (linkedAccounts != null) ...[
-                const SizedBox(height: 24),
-                linkedAccounts!,
               ],
               const SizedBox(height: 24),
               ConstrainedBox(
@@ -630,10 +670,10 @@ class MerchantDashboard extends StatelessWidget {
   }
 }
 
-/// One card for the figures that matter: commission due, then the number
-/// and value of sales.
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
+/// The sales no completed settlement covers yet (what the next settlement
+/// will cover): the commission due first, then count, value and rate.
+class _UnsettledSummary extends StatelessWidget {
+  const _UnsettledSummary({
     required this.summary,
     required this.commissionRate,
     required this.ownOnly,
@@ -644,79 +684,43 @@ class _SummaryCard extends StatelessWidget {
   final bool ownOnly;
 
   @override
-  Widget build(BuildContext context) => Container(
-        key: const Key('merchant-summary'),
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-              colors: [YallaColors.primaryStrong, YallaColors.primary]),
-          borderRadius: BorderRadius.circular(20),
+  Widget build(BuildContext context) {
+    final since = summary.unsettledSince;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SummaryContext(
+          title: ownOnly ? 'عملياتك غير المسوّاة' : 'العمليات غير المسوّاة',
+          detail: since == null
+              ? 'لا توجد تسوية سابقة'
+              : 'منذ آخر تسوية ${formatDate(since.toLocal())}',
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              ownOnly
-                  ? 'عمولة عملياتك · النسبة $commissionRate%'
-                  : 'العمولة المستحقة · النسبة $commissionRate%',
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${formatNumber(summary.commissionDueSyp)} ل.س',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 28,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _SummaryFigure(
-                    label: ownOnly ? 'مبيعاتك' : 'عدد المبيعات',
-                    value: formatNumber(summary.transactionCount),
-                  ),
-                ),
-                Expanded(
-                  child: _SummaryFigure(
-                    label: 'قيمة المبيعات',
-                    value: '${formatNumber(summary.totalSalesSyp)} ل.س',
-                  ),
-                ),
-              ],
-            ),
-          ],
+        PrimaryFigureCard(
+          label: ownOnly ? 'عمولة عملياتك' : 'العمولة المستحقة',
+          amountSyp: summary.commissionDueSyp,
         ),
-      );
-}
-
-class _SummaryFigure extends StatelessWidget {
-  const _SummaryFigure({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label,
-              style: const TextStyle(color: Colors.white70, fontSize: 12)),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
+        const SizedBox(height: 8),
+        MetricRow(children: [
+          MetricTile(
+            key: const Key('metric-count'),
+            label: 'عدد العمليات',
+            value: formatNumber(summary.transactionCount),
           ),
-        ],
-      );
+          MetricTile(
+            key: const Key('metric-sales'),
+            label: 'قيمة المبيعات',
+            value: formatNumber(summary.totalSalesSyp),
+            unit: 'ل.س',
+          ),
+          MetricTile(
+            key: const Key('metric-rate'),
+            label: 'نسبة العمولة',
+            value: formatRate(commissionRate),
+          ),
+        ]),
+      ],
+    );
+  }
 }
 
 /// The main action: large, first under the figures, never at the bottom.
@@ -771,8 +775,8 @@ class _RecentTransactionRow extends StatelessWidget {
       ),
       trailing: Text(
         '${formatNumber(transaction.commissionAmountSyp)} ل.س',
-        style: const TextStyle(
-          color: YallaColors.primaryStrong,
+        style: TextStyle(
+          color: accentColor(context),
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -1062,8 +1066,8 @@ class MerchantSuccess extends StatelessWidget {
                     title: const Text('العمولة المستحقة عليك'),
                     trailing: Text(
                       '${formatNumber(transaction.commissionAmountSyp)} ل.س',
-                      style: const TextStyle(
-                        color: YallaColors.primaryStrong,
+                      style: TextStyle(
+                        color: accentColor(context),
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
                       ),

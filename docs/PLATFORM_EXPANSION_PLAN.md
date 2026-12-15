@@ -157,6 +157,17 @@ DB: `FinancialAlert`, thresholds in `CrmSettings` (shared single row).
   only). A request removes nothing; nothing is deleted. Every account gets a
   header bell (unread dot, opening hides the item). The backend endpoints for
   settlements, requests and exports stay, used by Admin.
+* Merchant redesign (2026-12-15, owner request): home holds only the store
+  name, bell, summary, "عملية جديدة" and recent sales. The summary is one
+  primary card (العمولة المستحقة) plus count / sales / rate tiles, labelled
+  "العمليات غير المسوّاة" with the date of the last settlement. Linked
+  accounts moved to the owner's menu; cashier and employee both show as
+  "موظف" and new accounts are created as EMPLOYEE.
+* Summary fix: the default merchant summary and the per-account list now use
+  the same rule as Admin `settleStore` (shared `unsettledPurchaseFilter`):
+  sales after the last completed CYCLE settlement, minus completed MONTHLY
+  periods. Before, a monthly settlement completed after its month ended hid
+  later, uncovered sales. `GET /merchant/me` returns `summary.unsettledSince`.
 
 ### Phase 6 — Customer app (backend + Customer app; behind flags)
 

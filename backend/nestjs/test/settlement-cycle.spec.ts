@@ -1,4 +1,4 @@
-import { SettlementStatus } from "@prisma/client";
+import { SettlementKind, SettlementStatus } from "@prisma/client";
 import { AdminService } from "../src/admin/admin.service";
 import { MerchantService } from "../src/merchant/merchant.service";
 
@@ -142,9 +142,10 @@ describe("Settlement accounting cycle", () => {
 
     await merchant.getSummary(USER_ID, {});
 
+    // Same boundary as the Admin cycle settlement: the latest settled CYCLE.
     expect(prisma.merchantSettlement.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { storeId: STORE_ID, status: SettlementStatus.SETTLED },
+        where: { storeId: STORE_ID, kind: SettlementKind.CYCLE, status: SettlementStatus.SETTLED },
         orderBy: { settledAt: "desc" },
       }),
     );
@@ -153,6 +154,38 @@ describe("Settlement accounting cycle", () => {
         where: { storeId: STORE_ID, createdAt: { gte: latestSettledAt } },
       }),
     );
+  });
+
+  // A monthly settlement completed after its month ended must not hide the
+  // sales after that month: they are still unsettled (the next cycle
+  // settlement covers them), so the summary keeps them.
+  it("monthly settlements: excluded by their own period, never used as the cycle boundary", async () => {
+    const prisma = fakePrisma();
+    const cycleSettledAt = new Date("2026-10-05T09:00:00.000Z");
+    prisma.merchantSettlement.findFirst.mockResolvedValue({ settledAt: cycleSettledAt });
+    const novStart = new Date("2026-10-31T21:00:00.000Z");
+    const decStart = new Date("2026-11-30T21:00:00.000Z");
+    prisma.merchantSettlement.findMany.mockResolvedValue([{ periodStart: novStart, periodEnd: decStart }]);
+    prisma.loyaltyTransaction.aggregate.mockResolvedValue(aggregateResult(2, 50_000n, 2_500n));
+    const merchant = new MerchantService(prisma as any, {} as any, {} as any);
+
+    const summary = await merchant.getSummary(USER_ID, {});
+
+    expect(prisma.merchantSettlement.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { storeId: STORE_ID, kind: SettlementKind.MONTHLY, status: SettlementStatus.SETTLED },
+      }),
+    );
+    expect(prisma.loyaltyTransaction.aggregate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          storeId: STORE_ID,
+          createdAt: { gte: cycleSettledAt },
+          AND: [{ NOT: { createdAt: { gte: novStart, lt: decStart } } }],
+        },
+      }),
+    );
+    expect(summary).toMatchObject({ transactionCount: 2, commissionDueSyp: 2_500, unsettledSince: cycleSettledAt.toISOString() });
   });
 
   // Explicit-period queries (historical browsing) must keep the original

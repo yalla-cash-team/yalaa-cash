@@ -1450,6 +1450,9 @@ class RemoteYallaCashRepository implements YallaCashRepository {
         transactionCount: _int(json['transactionCount']),
         totalSalesSyp: _int(json['totalSalesSyp']),
         commissionDueSyp: _int(json['commissionDueSyp']),
+        unsettledSince: json['unsettledSince'] is String
+            ? DateTime.tryParse(json['unsettledSince']! as String)
+            : null,
       );
 
   MerchantSettlementSummary _settlementFromApi(Map<String, Object?> json) =>
