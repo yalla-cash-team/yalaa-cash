@@ -8,7 +8,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
-import { PointsEntryType, Prisma, SettlementStatus } from "@prisma/client";
+import { MerchantRole, PointsEntryType, Prisma, SettlementStatus } from "@prisma/client";
 import { createHmac } from "crypto";
 import { PaginationQueryDto } from "../common/pagination.dto";
 import {
@@ -30,6 +30,16 @@ import {
 interface QrPayload {
   sub: string;
   aud?: string;
+}
+
+/**
+ * What one merchant account may see: an OWNER sees the whole store; a
+ * CASHIER or EMPLOYEE only the sales recorded with their own account.
+ */
+export function merchantScope(account: { id: string; storeId: string; role: MerchantRole }) {
+  return account.role === MerchantRole.OWNER
+    ? { storeId: account.storeId }
+    : { storeId: account.storeId, merchantAccountId: account.id };
 }
 
 @Injectable()
@@ -260,7 +270,7 @@ export class MerchantService {
         : undefined;
 
     const aggregate = await this.prisma.loyaltyTransaction.aggregate({
-      where: { storeId: account.storeId, createdAt },
+      where: { ...merchantScope(account), createdAt },
       _count: { id: true },
       _sum: {
         amountSyp: true,
@@ -270,6 +280,8 @@ export class MerchantService {
 
     return {
       storeId: account.storeId,
+      // "store": the whole store (owner); "own": only this account's sales.
+      scope: account.role === MerchantRole.OWNER ? "store" : "own",
       from: (cycleStart ?? from).toISOString(),
       to: to.toISOString(),
       transactionCount: aggregate._count.id,
@@ -282,10 +294,11 @@ export class MerchantService {
     const account = await this.getMerchantAccount(userId);
     const take = query.limit + 1;
     const transactions = await this.prisma.loyaltyTransaction.findMany({
-      where: { storeId: account.storeId },
+      where: merchantScope(account),
       include: {
         store: { select: { name: true } },
         customer: { select: { name: true } },
+        merchantAccount: { select: { id: true, displayLabel: true } },
       },
       orderBy: { createdAt: "desc" },
       take,
@@ -294,7 +307,12 @@ export class MerchantService {
     const hasNext = transactions.length > query.limit;
     const items = transactions.slice(0, query.limit);
     return {
-      items: items.map(presentTransaction),
+      items: items.map((t) => ({
+        ...presentTransaction(t),
+        // Who recorded it (from the server session at the time).
+        merchantAccountId: t.merchantAccount.id,
+        merchantAccountLabel: t.merchantAccount.displayLabel,
+      })),
       nextCursor: hasNext ? (items[items.length - 1]?.id ?? null) : null,
     };
   }

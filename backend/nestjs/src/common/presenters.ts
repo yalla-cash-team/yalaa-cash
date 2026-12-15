@@ -245,6 +245,9 @@ export function presentMerchantAccount(account: MerchantAccountWithStore) {
     email: account.user?.email,
     displayLabel: account.displayLabel,
     isActive: account.isActive,
+    // Additive: older merchant apps ignore it. Accounts from before roles
+    // are owners.
+    role: (account.role ?? "OWNER").toLowerCase(),
     deviceCount: account._count?.devices ?? 0,
     createdAt: account.createdAt.toISOString(),
   };

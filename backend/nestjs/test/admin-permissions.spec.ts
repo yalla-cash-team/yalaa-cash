@@ -17,6 +17,7 @@ import { AdminController } from "../src/admin/admin.controller";
 import { CustomerHistoryController } from "../src/admin/customer-history.controller";
 import { AdminAssistantController } from "../src/assistant/admin-assistant.controller";
 import { CampaignsController } from "../src/campaigns/campaigns.controller";
+import { AdminMerchantTeamController } from "../src/merchant/merchant-team.controller";
 import {
   ADMIN_PERMISSIONS,
   ADMIN_PERMISSION_KEY,
@@ -61,6 +62,7 @@ const ADMIN_CONTROLLERS = [
   FinanceController,
   StaffController,
   CampaignsController,
+  AdminMerchantTeamController,
 ];
 
 /** Routes intentionally left to Super Admins (team management). */

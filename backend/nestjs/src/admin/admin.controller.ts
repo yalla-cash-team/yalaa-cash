@@ -14,6 +14,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { NotificationBroadcastService } from "../notifications/notification-broadcast.service";
+import { MerchantTeamService } from "../merchant/merchant-team.service";
 import { AdminService } from "./admin.service";
 import {
   AdjustCustomerPointsDto,
@@ -51,6 +52,7 @@ export class AdminController {
   constructor(
     private readonly admin: AdminService,
     private readonly broadcasts: NotificationBroadcastService,
+    private readonly merchantTeams: MerchantTeamService,
   ) {}
 
   @RequirePermission("dashboard.view")
@@ -380,10 +382,19 @@ export class AdminController {
   @RequirePermission("finance.settle")
   @Audited({ action: "settlement.settle", entityType: "store", idParam: "storeId", snapshot: AuditSnapshots.storeSettlementState })
   @Post("settlements/settle")
-  settleStore(
+  async settleStore(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: SettleStoreDto,
   ) {
-    return this.admin.settleStore(user.id, dto);
+    const before = await this.merchantTeams.latestCycleSettlement(dto.storeId);
+    const result = await this.admin.settleStore(user.id, dto);
+    // A NEW settlement answers the store's open request and tells its
+    // owners. Informational only: the settlement itself is already saved.
+    if (result.id !== before?.id) {
+      await this.merchantTeams
+        .onStoreSettled(user.id, dto.storeId, { id: result.id, commissionDueSyp: result.commissionDueSyp })
+        .catch(() => undefined);
+    }
+    return result;
   }
 }

@@ -318,13 +318,14 @@ model Store {
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
-  homeAds          HomeAd[]
-  merchantAccounts MerchantAccount[]
-  transactions     LoyaltyTransaction[]
-  settlements      MerchantSettlement[]
-  logo             StoreLogo?
-  offers           StoreOffer[]
-  proximityAlert   StoreProximityAlert?
+  homeAds                    HomeAd[]
+  merchantAccounts           MerchantAccount[]
+  transactions               LoyaltyTransaction[]
+  settlements                MerchantSettlement[]
+  logo                       StoreLogo?
+  offers                     StoreOffer[]
+  proximityAlert             StoreProximityAlert?
+  merchantSettlementRequests MerchantSettlementRequest[]
 
   @@index([city, category])
   @@index([isActive])
@@ -512,20 +513,83 @@ model ShareRewardClaim {
 }
 
 model MerchantAccount {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId       String   @unique @db.Uuid
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  storeId      String   @db.Uuid
-  store        Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  displayLabel String   @default("Primary account")
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String       @unique @db.Uuid
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeId         String       @db.Uuid
+  store           Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  displayLabel    String       @default("Primary account")
+  isActive        Boolean      @default(true)
+  /// OWNER sees and manages the whole store; CASHIER and EMPLOYEE see only
+  /// their own sales. Every account that existed before roles is OWNER, so
+  /// it keeps the store-wide view it has today.
+  role            MerchantRole @default(OWNER)
+  /// Who created the account (an admin or the store owner); null for older
+  /// accounts.
+  createdByUserId String?      @db.Uuid
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
-  devices      MerchantDevice[]
-  transactions LoyaltyTransaction[]
+  devices            MerchantDevice[]
+  transactions       LoyaltyTransaction[]
+  settlementRequests MerchantSettlementRequest[]
+  notifications      MerchantNotification[]
 
   @@index([storeId])
+}
+
+enum MerchantRole {
+  OWNER
+  CASHIER
+  EMPLOYEE
+}
+
+enum MerchantSettlementRequestStatus {
+  PENDING
+  RESOLVED
+  DECLINED
+}
+
+/// A store owner asking the platform to settle. A request never marks
+/// anything as paid: only an admin settlement does. The outstanding figures
+/// are a snapshot at request time for reference.
+model MerchantSettlementRequest {
+  id                                String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId                           String                          @db.Uuid
+  store                             Store                           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  requestedByAccountId              String?                         @db.Uuid
+  requestedBy                       MerchantAccount?                @relation(fields: [requestedByAccountId], references: [id], onDelete: SetNull)
+  note                              String?
+  status                            MerchantSettlementRequestStatus @default(PENDING)
+  outstandingCountAtRequest         Int                             @default(0)
+  outstandingSalesSypAtRequest      BigInt                          @default(0)
+  outstandingCommissionSypAtRequest BigInt                          @default(0)
+  adminNote                         String?
+  handledByUserId                   String?                         @db.Uuid
+  handledAt                         DateTime?
+  /// The admin settlement that answered this request, when there was one.
+  settlementId                      String?                         @db.Uuid
+  createdAt                         DateTime                        @default(now())
+
+  @@index([storeId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// In-app messages for merchant accounts (settlement requests answered,
+/// store settled). One row per recipient account, so each has its own read
+/// state.
+model MerchantNotification {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantAccountId String          @db.Uuid
+  merchantAccount   MerchantAccount @relation(fields: [merchantAccountId], references: [id], onDelete: Cascade)
+  kind              String
+  title             String
+  body              String
+  data              Json?
+  readAt            DateTime?
+  createdAt         DateTime        @default(now())
+
+  @@index([merchantAccountId, readAt, createdAt])
 }
 
 model MerchantDevice {
