@@ -62,14 +62,14 @@ class _StoreRatingCardState extends State<StoreRatingCard> {
       if (!mounted) return;
       setState(() => _info = info);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('شكراً! انحفظ تقييمك.')),
+        const SnackBar(content: Text('شكراً! تم حفظ تقييمك.')),
       );
     } on Object catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
         content: Text(isForbidden(e)
-            ? 'فيك تقيّم المحل بس بعد ما تشتري منه.'
-            : 'ما قدرنا نحفظ التقييم. جرّب كمان مرة.'),
+            ? 'يمكنك تقييم المحل فقط بعد الشراء منه.'
+            : 'تعذر حفظ التقييم. حاول مرة أخرى.'),
       ));
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -100,7 +100,7 @@ class _StoreRatingCardState extends State<StoreRatingCard> {
             Expanded(
               child: Text(
                 info.count == 0 || average == null
-                    ? 'لسا ما في تقييمات لهالمحل'
+                    ? 'لا توجد تقييمات لهذا المحل بعد'
                     : '${average.toStringAsFixed(1)} من 5 · ${formatNumber(info.count)} تقييم',
                 key: const Key('store-rating-summary'),
                 style: YcType.item(context),
@@ -110,7 +110,7 @@ class _StoreRatingCardState extends State<StoreRatingCard> {
           const SizedBox(height: 10),
           if (info.canRate) ...[
             Text(
-              info.myRating == null ? 'شو رأيك بالمحل؟' : 'تقييمك (فيك تغيّره)',
+              info.myRating == null ? 'ما رأيك في هذا المحل؟' : 'تقييمك (يمكنك تغييره)',
               style: YcType.body(context),
             ),
             const SizedBox(height: 4),
@@ -135,7 +135,7 @@ class _StoreRatingCardState extends State<StoreRatingCard> {
             ),
           ] else
             Text(
-              'فيك تقيّم المحل بعد ما تشتري منه.',
+              'يمكنك تقييم المحل بعد الشراء منه.',
               key: const Key('store-rating-locked'),
               style: YcType.meta(context),
             ),
@@ -190,8 +190,8 @@ class _ForYouOffersSectionState extends State<ForYouOffersSection> {
 
   static String _reason(String reason) => switch (reason) {
         'purchased_store' => 'من محل اشتريت منه',
-        'your_city' => 'بمدينتك',
-        'your_governorate' => 'بمحافظتك',
+        'your_city' => 'في مدينتك',
+        'your_governorate' => 'في محافظتك',
         _ => 'عرض مميز',
       };
 
@@ -216,7 +216,7 @@ class _ForYouOffersSectionState extends State<ForYouOffersSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const YcSectionHeader('عروض إلك'),
+          const YcSectionHeader('عروض لك'),
           const SizedBox(height: YcSpace.sm),
           SizedBox(
             height: 150,

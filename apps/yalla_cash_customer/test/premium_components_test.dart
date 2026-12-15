@@ -99,7 +99,7 @@ Widget _gallery() => Column(
         const YcInlineBanner(
           message: 'تعذر تحديث العروض. نعرض آخر نسخة محفوظة لديك الآن.',
           tone: YcTone.danger,
-          actionLabel: 'جرّب كمان مرة',
+          actionLabel: 'إعادة المحاولة',
           onAction: _noop,
         ),
         YcSegmentedTabs(
@@ -107,7 +107,7 @@ Widget _gallery() => Column(
           selectedIndex: 1,
           onChanged: (_) {},
         ),
-        const YcErrorState(title: 'ما قدرنا نحمّل السجل', onRetry: _noop),
+        const YcErrorState(title: 'تعذر تحميل السجل', onRetry: _noop),
         const YcSkeleton.offer(),
         const YcSkeleton.card(rows: 2),
         const Center(child: YcPageDots(count: 4, index: 2)),
@@ -269,7 +269,7 @@ void main() {
         ),
       );
       expect(find.byType(LinearProgressIndicator), findsNothing);
-      await tester.tap(find.text('جرّب كمان مرة'));
+      await tester.tap(find.text('إعادة المحاولة'));
       expect(retried, 1);
     });
 
@@ -429,7 +429,7 @@ void main() {
         YcErrorState(title: 'تعذر التحميل', onRetry: () => retried++),
       );
       expect(find.byType(YcEmptyState), findsOneWidget);
-      await tester.tap(find.text('جرّب كمان مرة'));
+      await tester.tap(find.text('إعادة المحاولة'));
       expect(retried, 1);
     });
   });

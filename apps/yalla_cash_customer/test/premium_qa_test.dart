@@ -270,7 +270,10 @@ void main() {
     final signed = YcAmount.format(123456, unit: 'نقطة', signed: true);
     expect(find.text(signed), findsOneWidget);
     expect(signed, contains('\u2066+123,456\u2069'));
-    // Unsigned currency keeps its plain, correctly ordered text.
+    // Unsigned currency keeps its plain, correctly ordered text (cash tab).
+    await tester.tap(find.descendant(
+        of: find.byType(YcSegmentedTabs), matching: find.text('سحب الكاش')));
+    await _settle(tester);
     expect(find.text('987,654,321 ل.س'), findsOneWidget);
     await tester.tap(find.byTooltip('القائمة'));
     await _settle(tester);

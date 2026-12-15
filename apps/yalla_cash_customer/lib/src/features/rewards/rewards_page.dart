@@ -52,12 +52,12 @@ double _progressTowards(int availablePoints, int costInPoints) {
 /// [progress] value the bar renders (0–1). Carries no point numbers or
 /// percentages. Thresholds are inclusive at the lower bound.
 String _motivationFor(double progress) {
-  if (progress >= 1) return 'مبروك! مكافأتك جاهزة للاستبدال';
-  if (progress >= .75) return 'باقيلك شوي، مكافأتك صارت قريبة!';
-  if (progress >= .5) return 'قطعت شوط حلو نحو مكافأتك!';
-  if (progress >= .25) return 'بداية حلوة، كمّل تجميع!';
-  if (progress > 0) return 'كل نقطة بتقرّبك من مكافأتك!';
-  return 'رحلتك للمكافأة بتبدأ من هون!';
+  if (progress >= 1) return 'تهانينا! مكافأتك جاهزة للاستبدال';
+  if (progress >= .75) return 'بقي القليل، مكافأتك أصبحت قريبة!';
+  if (progress >= .5) return 'قطعت شوطاً جيداً نحو مكافأتك!';
+  if (progress >= .25) return 'بداية جيدة، واصل جمع النقاط!';
+  if (progress > 0) return 'كل نقطة تقرّبك من مكافأتك!';
+  return 'رحلتك نحو المكافأة تبدأ من هنا!';
 }
 
 class CustomerRewardsPage extends StatefulWidget {
@@ -133,7 +133,7 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
                     canSubmitCash
                 ? null
                 : requested <= 0
-                    ? 'دخّل عدد صحيح أكبر من صفر'
+                    ? 'أدخل عدداً صحيحاً أكبر من صفر'
                     : 'العدد أكبر من رصيدك المتاح';
             return YcCard(
               child: Column(
@@ -153,7 +153,7 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
                       suffixText: 'نقطة',
                       errorText: cashError,
                       helperText: available == null
-                          ? 'فيك تبعت الطلب بعد ما يتحمّل رصيدك المتاح'
+                          ? 'يتاح الإرسال بعد تحميل رصيدك المتاح'
                           : cashError == null
                               ? 'الحد الأقصى ${formatNumber(available)} نقطة'
                               : null,
@@ -171,7 +171,7 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
                             dimension: 20,
                             child: CircularProgressIndicator(strokeWidth: 2.4),
                           )
-                        : const Text('ابعت طلب الاستبدال'),
+                        : const Text('إرسال طلب الاستبدال'),
                   ),
                 ],
               ),
@@ -184,8 +184,8 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
         if (failed)
           YcEmptyState(
             icon: Icons.cloud_off_rounded,
-            title: 'ما قدرنا نحمّل المنتجات',
-            actionLabel: 'جرّب كمان مرة',
+            title: 'تعذر تحميل المنتجات',
+            actionLabel: 'إعادة المحاولة',
             onAction: widget.cubit.refresh,
           )
         else if (loading)
@@ -193,7 +193,7 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
         else if (widget.state.products.isEmpty)
           const YcEmptyState(
             icon: Icons.redeem_outlined,
-            title: 'ما في منتجات متاحة هلأ',
+            title: 'لا توجد منتجات متاحة حالياً',
           )
         else
           ...widget.state.products.map((product) {
@@ -265,7 +265,7 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
     cashPointsController.clear();
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('انبعت طلبك، وناطر الإدارة تحاسبه.')),
+      const SnackBar(content: Text('تم إرسال الطلب، وبانتظار محاسبة الإدارة.')),
     );
   }
 
@@ -291,7 +291,7 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('طلبت «${product.name}» بنجاح.')));
+        SnackBar(content: Text('تم طلب «${product.name}» بنجاح.')));
   }
 
   double _pointValueSyp(List<CashRedemptionRequest> requests) {
@@ -588,7 +588,7 @@ class _PhoneNumberDialogState extends State<_PhoneNumberDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('رقم الموبايل'),
+        title: const Text('رقم الهاتف'),
         content: TextField(
             controller: controller,
             keyboardType: TextInputType.phone,

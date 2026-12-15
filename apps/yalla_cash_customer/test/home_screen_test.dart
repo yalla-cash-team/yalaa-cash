@@ -380,7 +380,7 @@ void main() {
     testWidgets('stores keep the premium-minimal card and section title',
         (tester) async {
       await _pump(tester, points: _points(10), stores: _stores(3));
-      expect(find.text('المحلات الحصرية بمدينتك'), findsOneWidget);
+      expect(find.text('المحلات الحصرية في مدينتك'), findsOneWidget);
       expect(_storeCard, findsNWidgets(3));
       // Premium-minimal card: no badge or pill added to it.
       expect(find.text('حصري'), findsNothing);
@@ -390,7 +390,7 @@ void main() {
         (tester) async {
       await _pump(tester, points: _points(10), stores: const []);
       expect(find.byType(YcEmptyState), findsOneWidget);
-      expect(find.text('ما في محلات متاحة هلأ'), findsOneWidget);
+      expect(find.text('لا توجد محلات متاحة حالياً'), findsOneWidget);
     });
   });
 

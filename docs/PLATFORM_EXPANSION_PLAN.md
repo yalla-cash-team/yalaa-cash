@@ -185,6 +185,16 @@ DB: `FinancialAlert`, thresholds in `CrmSettings` (shared single row).
 * Flags: `analytics`, `storeRatings`, `personalizedOffers` (off).
 * Privacy policy and Data Safety drafts updated (not published).
 
+* Customer corrections (2026-12-15, owner request): the interface is back to
+  clear Modern Standard Arabic (the colloquial wording was replaced string by
+  string, including ratings, offers for you, rewards progress and the default
+  location-alert texts in the backend, shared package and Android code; the
+  formal QR instruction is restored). The wallet tabs now show only the
+  selected list (transactions / cash requests / product requests), each with
+  its own scroll position and a compact empty card; the active tab is a
+  filled brand pill. The stores map never pairs a governorate with another
+  governorate's city.
+
 ### Notification system fixes (added 2026-12-15; part of Phase 3)
 
 Causes found:

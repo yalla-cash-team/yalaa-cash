@@ -191,7 +191,7 @@ class AdminProximityCombined extends Equatable {
   /// The built-in text, used until an admin saves another one.
   static const defaults = AdminProximityCombined(
     title: '$proximityCountPlaceholder بالقرب منك',
-    body: '$proximityStoresPlaceholder. اضغط لتشوف المتاجر والعروض القريبة.',
+    body: '$proximityStoresPlaceholder. اضغط لعرض المتاجر والعروض القريبة.',
     isDefault: true,
   );
 

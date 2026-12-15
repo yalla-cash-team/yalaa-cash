@@ -42,7 +42,7 @@ class CustomerSessionRestoreScreen extends StatelessWidget {
     return Scaffold(
       body: Center(
         child: Semantics(
-          label: 'عم نحمّل حسابك',
+          label: 'جارٍ تحميل حسابك',
           child: ExcludeSemantics(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -244,7 +244,7 @@ class _HeaderButton extends StatelessWidget {
   }
 }
 
-/// "أهلين" and the first name on one compact, right-aligned line.
+/// "مرحباً" and the first name on one compact, right-aligned line.
 class _GreetingRow extends StatelessWidget {
   const _GreetingRow({required this.name});
 
@@ -261,7 +261,7 @@ class _GreetingRow extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('أهلين', style: YcType.meta(context)),
+              Text('مرحباً', style: YcType.meta(context)),
               if (name.isNotEmpty) ...[
                 const SizedBox(width: 6),
                 Flexible(
@@ -567,7 +567,7 @@ class CustomerDrawer extends StatelessWidget {
             _Group(children: [
               YcListRow(
                 icon: Icons.location_on_outlined,
-                title: 'غيّر المحافظة',
+                title: 'تغيير المحافظة',
                 subtitle: governorateName,
                 trailing: chevron(),
                 onTap: onChangeGovernorate,
@@ -605,7 +605,7 @@ class CustomerDrawer extends StatelessWidget {
             _Group(children: [
               YcListRow(
                 icon: Icons.message_outlined,
-                title: 'احكي معنا',
+                title: 'تواصل معنا',
                 trailing: chevron(),
                 onTap: onContact,
               ),
@@ -625,7 +625,7 @@ class CustomerDrawer extends StatelessWidget {
               ),
               YcListRow(
                 icon: Icons.card_giftcard_rounded,
-                title: 'ادعي رفقاتك واربح نقاط',
+                title: 'ادعُ أصدقاءك واربح نقاط',
                 titleMaxLines: 2,
                 trailing: chevron(),
                 onTap: onInvite,

@@ -122,8 +122,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                         const SizedBox(height: 6),
                         Text(
                           method == null
-                              ? 'اعمل حسابك وابدأ جمّع نقاطك'
-                              : 'كمّل معلوماتك',
+                              ? 'أنشئ حسابك وابدأ تجمع نقاطك'
+                              : 'أكمل بياناتك',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
@@ -136,7 +136,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                       animation: _buttonEntrance(.32, .59),
                       child: _AuthChoice(
                         icon: Icons.mail_outline_rounded,
-                        label: 'كمّل بحساب جيميل',
+                        label: 'المتابعة عبر جيميل',
                         onTap: () => unawaited(_signInWithGoogle()),
                       ),
                     ),
@@ -145,7 +145,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                       animation: _buttonEntrance(.46, .73),
                       child: _AuthChoice(
                         icon: Icons.phone_android_rounded,
-                        label: 'كمّل برقم موبايلك',
+                        label: 'المتابعة برقم الهاتف',
                         onTap: () => setState(() {
                           method = AuthMethod.phone;
                           stage = _AuthStage.phone;
@@ -168,7 +168,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                     ],
                   ] else if (stage == _AuthStage.phone) ...[
                     const Text(
-                      'دخّل رقم موبايلك لنبعتلك رمز التحقق',
+                      'أدخل رقم هاتفك لإرسال رمز التحقق',
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
@@ -178,7 +178,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                       textInputAction: TextInputAction.done,
                       onChanged: (_) => setState(() => errorMessage = null),
                       decoration: const InputDecoration(
-                        labelText: 'رقم الموبايل',
+                        labelText: 'رقم الهاتف',
                         hintText: '09xxxxxxxx',
                         prefixIcon: Icon(Icons.phone_android_rounded),
                         prefixText: '+963  ',
@@ -192,7 +192,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                           ? const SizedBox.square(
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('ابعتلي رمز التحقق'),
+                          : const Text('إرسال رمز التحقق'),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton(
@@ -224,18 +224,18 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                           ? const SizedBox.square(
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('تأكيد ودخول'),
+                          : const Text('تحقق ودخول'),
                     ),
                     TextButton(
                       onPressed:
                           resendSeconds == 0 && !isLoading ? _resendOtp : null,
                       child: Text(resendSeconds == 0
-                          ? 'ابعتلي الرمز من جديد'
-                          : 'فيك تطلبه من جديد بعد $resendSeconds ث'),
+                          ? 'إعادة إرسال الرمز'
+                          : 'إعادة الإرسال بعد $resendSeconds ث'),
                     ),
                     OutlinedButton(
                         onPressed: _backToPhone,
-                        child: const Text('غيّر رقم الموبايل')),
+                        child: const Text('تغيير رقم الهاتف')),
                   ] else ...[
                     TextField(
                       controller: nameController,
@@ -254,7 +254,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                           ? const SizedBox.square(
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('اعمل الحساب'),
+                          : const Text('إنشاء الحساب'),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton(
@@ -286,7 +286,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
 
   bool get _canContinuePhone => phoneController.text.trim().length >= 8;
 
-  String get _otpHelpMessage => 'دخّل رمز التحقق يلي وصلك عالموبايل.';
+  String get _otpHelpMessage => 'أدخل رمز التحقق المرسل إلى هاتفك.';
 
   Future<void> _signInWithGoogle() async {
     setState(() {
@@ -335,14 +335,14 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
       debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       setState(() => isLoading = false);
-      _showUnavailable('ما زبط الدخول بحساب جوجل. جرّب كمان مرة.');
+      _showUnavailable('تعذر تسجيل الدخول عبر جوجل. حاول مرة أخرى.');
     }
   }
 
   Future<void> _continueToOtp() async {
     if (!_canContinuePhone) {
       setState(() =>
-          errorMessage = 'دخّل رقم موبايل صحيح من 8 أرقام عالأقل.');
+          errorMessage = 'أدخل رقم هاتف صحيحاً مكوناً من 8 أرقام على الأقل.');
       return;
     }
     setState(() {
@@ -376,7 +376,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
     if (otpChallenge == null || otpController.text.trim().isEmpty) {
       setState(() {
         isLoading = false;
-        errorMessage = 'دخّل رمز التحقق الصحيح.';
+        errorMessage = 'أدخل رمز التحقق الصحيح.';
       });
       return;
     }
@@ -445,7 +445,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
     if (method == AuthMethod.phone) {
       final challenge = otpChallenge;
       if (challenge == null) {
-        setState(() => errorMessage = 'ابدأ التحقق من رقم الموبايل من جديد.');
+        setState(() => errorMessage = 'ابدأ التحقق من رقم الهاتف مرة أخرى.');
         return;
       }
       setState(() {
@@ -461,7 +461,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
     } else {
       final idToken = _pendingOAuthIdToken;
       if (idToken == null) {
-        setState(() => errorMessage = 'ابدأ تسجيل الدخول من جديد.');
+        setState(() => errorMessage = 'ابدأ تسجيل الدخول مرة أخرى.');
         return;
       }
       setState(() {

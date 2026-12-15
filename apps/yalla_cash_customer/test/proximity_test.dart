@@ -15,9 +15,9 @@ import 'package:yalla_cash_customer/src/ui/customer_theme.dart';
 
 const _banner = AdminProximityBanner(
   isActive: true,
-  title: 'خلّي عروض المحلات توصلك وين ما كنت',
+  title: 'اجعل عروض المحلات تصلك أينما كنت',
   description:
-      'فعّل الموقع والتنبيهات لتعرف شو في عروض قريبة منك، حتى لو التطبيق مسكّر.',
+      'فعّل الموقع والتنبيهات لتعرف العروض القريبة منك، حتى عندما يكون التطبيق مغلقاً.',
   buttonLabel: 'فعّل الآن',
 );
 
@@ -249,8 +249,8 @@ void main() {
         // Enabled without Android's permissions does not work, and says so.
         expect(
             find.text(decision == ProximityDecision.enabled
-                ? 'ما عم تشتغل: ناقصها إذن من الموبايل'
-                : 'موقّفة'),
+                ? 'لا تعمل: ينقصها إذن من الهاتف'
+                : 'متوقفة'),
             findsOneWidget);
         await tap(tester, 'تنبيهات المتاجر القريبة');
         expect(find.byType(ProximitySettingsPage), findsOneWidget);
@@ -324,7 +324,7 @@ void main() {
       await pumpPage(tester);
       phone.calls.clear();
       await tap(tester, toggle);
-      await tap(tester, 'مو هلأ');
+      await tap(tester, 'ليس الآن');
       expect(phone.calls, ['decline']);
       expect(controller.invitation, isNull);
       expect(tester.widget<Switch>(toggle).value, isFalse);
@@ -372,7 +372,7 @@ void main() {
         ..granted.addAll(
             [ProximityPermission.notifications, ProximityPermission.location]);
       await pumpPage(tester);
-      expect(find.text('ما عم تشتغل: ناقصها إذن من الموبايل'), findsOneWidget);
+      expect(find.text('لا تعمل: ينقصها إذن من الهاتف'), findsOneWidget);
       // Refusing the repair does not change the customer's choice.
       phone.answers[ProximityPermission.background] = ProximityAnswer.denied;
       await tap(tester, const Key('proximity-repair'));
@@ -398,7 +398,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await settle(tester);
-      expect(find.text('ما عم تشتغل: ناقصها إذن من الموبايل'), findsOneWidget);
+      expect(find.text('لا تعمل: ينقصها إذن من الهاتف'), findsOneWidget);
     });
 
     testWidgets('the phone\'s location switch', (tester) async {
@@ -429,7 +429,7 @@ void main() {
       await repo.updateDiscoverySettings(const DiscoverySettings());
       phone.decision = ProximityDecision.enabled;
       await pumpPage(tester);
-      expect(find.text('الميزة موقّفة هلأ من يلا كاش'), findsOneWidget);
+      expect(find.text('الميزة متوقفة حالياً من يلا كاش'), findsOneWidget);
       await tap(tester, toggle);
       expect(phone.decision, ProximityDecision.disabled);
       expect(tester.widget<Switch>(toggle).onChanged, isNull);

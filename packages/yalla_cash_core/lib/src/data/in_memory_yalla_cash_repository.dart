@@ -1203,9 +1203,9 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
   // ---- Notifications near stores. Switched off at first, like the server. ----
 
   var _proximityBanner = const AdminProximityBanner(
-    title: 'خلّي عروض المحلات توصلك وين ما كنت',
-    description: 'فعّل الموقع والتنبيهات لتعرف شو في عروض قريبة منك، '
-        'حتى لو التطبيق مسكّر.',
+    title: 'اجعل عروض المحلات تصلك أينما كنت',
+    description: 'فعّل الموقع والتنبيهات لتعرف العروض القريبة منك، '
+        'حتى عندما يكون التطبيق مغلقاً.',
     buttonLabel: 'فعّل الآن',
   );
   var _proximityImageVersion = 0;

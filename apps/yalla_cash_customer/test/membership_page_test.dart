@@ -141,7 +141,7 @@ void main() {
   testWidgets('program not active: a neutral message, no invented level',
       (tester) async {
     await pump(tester);
-    expect(find.text('برنامج مستويات العضوية مو متاح هلأ'), findsOneWidget);
+    expect(find.text('برنامج مستويات العضوية غير متاح حالياً'), findsOneWidget);
     expect(find.text('فضي'), findsNothing);
     expect(find.byKey(const ValueKey('membership-hero')), findsNothing);
   });
@@ -176,7 +176,7 @@ void main() {
       (tester) async {
     repo.status = MembershipStatus.fromJson(_status(level: false, ignored: 0));
     await pump(tester);
-    expect(find.text('لسا ما وصلت لمستوى'), findsOneWidget);
+    expect(find.text('لم تصل إلى مستوى بعد'), findsOneWidget);
     expect(find.byKey(const ValueKey('membership-ignored')), findsNothing);
     expect(find.byKey(const ValueKey('membership-benefits')), findsNothing);
   });
@@ -223,18 +223,18 @@ void main() {
   testWidgets('top level shows no next-level targets', (tester) async {
     repo.status = MembershipStatus.fromJson(_status(top: true));
     await pump(tester);
-    expect(find.text('وصلت لأعلى مستوى'), findsOneWidget);
+    expect(find.text('وصلت إلى أعلى مستوى'), findsOneWidget);
     expect(find.byKey(const ValueKey('membership-next')), findsNothing);
   });
 
   testWidgets('error with retry', (tester) async {
     repo.error = const YallaCashFailure(code: 'network_error', message: 'x');
     await pump(tester);
-    expect(find.text('ما قدرنا نحمّل مستواك'), findsOneWidget);
+    expect(find.text('تعذر تحميل مستواك'), findsOneWidget);
     repo
       ..error = null
       ..status = MembershipStatus.fromJson(_status());
-    await tester.tap(find.text('جرّب كمان مرة'));
+    await tester.tap(find.text('إعادة المحاولة'));
     await tester.pumpAndSettle();
     expect(find.text('مستواك الحالي'), findsOneWidget);
     expect(repo.statusCalls, 2);

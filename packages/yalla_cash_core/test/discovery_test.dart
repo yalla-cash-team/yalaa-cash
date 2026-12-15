@@ -377,6 +377,20 @@ void main() {
       await cubit.browse('g1', city);
       expect(cubit.state.stores.single.id, 'c');
     });
+
+    test('a city of another governorate is never shown with it', () async {
+      final governorate = (await repo.listActiveGovernorates()).first;
+      final asked = <(String?, String?)>[];
+      repo.mapStores = (g, c) async {
+        asked.add((g, c));
+        return [_mapStore('a')];
+      };
+      const foreign = City(id: 'far', governorateId: 'other', nameAr: 'دمشق');
+      await cubit.browse(governorate.id, foreign);
+      expect(cubit.state.governorateId, governorate.id);
+      expect(cubit.state.city, isNull); // whole governorate instead
+      expect(asked.single, (governorate.id, null));
+    });
   });
 
   group('admin, on a server without coordinates', () {

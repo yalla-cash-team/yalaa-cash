@@ -65,7 +65,7 @@ void main() {
       expect(
           notificationDayLabel(DateTime(2026, 11, 21, 9), now: now), 'اليوم');
       expect(notificationDayLabel(DateTime(2026, 11, 20, 23, 59), now: now),
-          'مبارح');
+          'أمس');
       expect(notificationDayLabel(DateTime(2026, 11, 12, 8), now: now),
           '12 تشرين الثاني 2026');
       expect(notificationDayLabel(DateTime(2025, 1, 3), now: now),
@@ -75,16 +75,16 @@ void main() {
     test('failure copy is friendly Arabic, never the raw server text', () {
       const raw = YallaCashFailure(message: 'Internal Server Error (pg)');
       expect(inboxFailureMessage(raw), isNot(contains('Internal')));
-      expect(inboxFailureMessage(null), 'تأكد من اتصالك وجرّب كمان مرة.');
+      expect(inboxFailureMessage(null), 'تحقق من اتصالك ثم حاول مجدداً.');
       expect(
         inboxFailureMessage(
             const YallaCashFailure(message: 'x', code: 'network_error')),
-        'ما قدرنا نتصل بالخادم. تأكد من النت وجرّب كمان مرة.',
+        'تعذر الاتصال بالخادم. تحقق من الشبكة وحاول مجدداً.',
       );
       expect(
         inboxFailureMessage(
             const YallaCashFailure(message: 'x', statusCode: 401)),
-        'انتهت الجلسة. سجّل دخولك من جديد.',
+        'انتهت الجلسة. سجّل الدخول مرة أخرى.',
       );
     });
   });
@@ -124,10 +124,10 @@ void main() {
       addTearDown(cubit.close);
       await tester.pumpWidget(_app(CustomerNotificationsPage(cubit: cubit)));
       await _settle(tester);
-      expect(find.text('ما قدرنا نحمّل الإشعارات'), findsOneWidget);
+      expect(find.text('تعذر تحميل الإشعارات'), findsOneWidget);
       expect(find.byType(YcErrorState), findsOneWidget);
       expect(find.textContaining('Internal'), findsNothing);
-      expect(find.text('جرّب كمان مرة'), findsOneWidget);
+      expect(find.text('إعادة المحاولة'), findsOneWidget);
     });
   });
 
@@ -184,16 +184,16 @@ void main() {
         body: Padding(
           padding: const EdgeInsets.all(YcSpace.gutter),
           child: YcInlineBanner(
-            message: 'ما قدرنا نحدّث العروض.',
+            message: 'تعذر تحديث العروض.',
             tone: YcTone.danger,
-            actionLabel: 'جرّب كمان مرة',
+            actionLabel: 'إعادة المحاولة',
             onAction: () {},
           ),
         ),
       )));
       expect(tester.takeException(), isNull);
-      expect(tester.getRect(find.text('جرّب كمان مرة')).top,
-          greaterThan(tester.getRect(find.text('ما قدرنا نحدّث العروض.')).top));
+      expect(tester.getRect(find.text('إعادة المحاولة')).top,
+          greaterThan(tester.getRect(find.text('تعذر تحديث العروض.')).top));
     });
   });
 }

@@ -19,8 +19,8 @@ class CustomerAssistantPage extends StatefulWidget {
   });
 
   static const fallbackText =
-      'ما قدرت أوصل لإجابة دقيقة. فيك تتواصل مع فريق الدعم مباشرة.';
-  static const supportLabel = 'احكي مع الدعم على واتساب';
+      'لم أتمكن من الوصول إلى إجابة دقيقة. يمكنك التواصل مع فريق الدعم مباشرة.';
+  static const supportLabel = 'تواصل مع الدعم عبر واتساب';
 
   final AssistantCubit cubit;
 
@@ -60,7 +60,7 @@ class _CustomerAssistantPageState extends State<CustomerAssistantPage> {
     try {
       await widget.onContactSupport();
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('ما قدرنا نفتح واتساب.')));
+      messenger.showSnackBar(const SnackBar(content: Text('تعذر فتح واتساب.')));
     }
   }
 
@@ -147,7 +147,7 @@ class _CustomerAssistantPageState extends State<CustomerAssistantPage> {
           key: const ValueKey('assistant-error'),
           message: _failureMessage(failure),
           tone: YcTone.danger,
-          actionLabel: 'جرّب كمان مرة',
+          actionLabel: 'إعادة المحاولة',
           onAction: () => unawaited(cubit.retry()),
         ),
     ];
@@ -156,15 +156,15 @@ class _CustomerAssistantPageState extends State<CustomerAssistantPage> {
 
 String _failureMessage(YallaCashFailure failure) {
   if (failure.isUnauthorized || failure.code == 'unauthorized') {
-    return 'انتهت الجلسة. سجّل دخولك من جديد.';
+    return 'انتهت الجلسة. سجّل الدخول مرة أخرى.';
   }
   if (failure.statusCode == 429) {
-    return 'سألت كتير بوقت قصير. جرّب بعد دقيقة.';
+    return 'أسئلة كثيرة خلال وقت قصير. حاول بعد دقيقة.';
   }
   if (failure.code == 'network_error') {
-    return 'ما قدرنا نتصل بالخادم. تأكد من النت وجرّب كمان مرة.';
+    return 'تعذر الاتصال بالخادم. تحقق من الشبكة وحاول مجدداً.';
   }
-  return 'ما قدرنا نبعت سؤالك. جرّب كمان مرة.';
+  return 'تعذر إرسال سؤالك. حاول مجدداً.';
 }
 
 // ---------------------------------------------------------------------------
@@ -214,8 +214,8 @@ class _IntroState extends State<_Intro> {
           const SizedBox(height: YcSpace.xs),
           Text(
             state.topics.isEmpty
-                ? 'اكتب سؤالك تحت.'
-                : 'اكتب سؤالك تحت، أو اختار موضوع.',
+                ? 'اكتب سؤالك بالأسفل.'
+                : 'اكتب سؤالك بالأسفل، أو اختر موضوعاً.',
             style: YcType.body(context),
           ),
           if (state.topicsLoad == AssistantTopicsLoad.loading)
@@ -223,16 +223,16 @@ class _IntroState extends State<_Intro> {
               padding: EdgeInsets.only(top: YcSpace.sm),
               child: LinearProgressIndicator(
                 key: ValueKey('assistant-topics-loading'),
-                semanticsLabel: 'عم نحمّل المواضيع',
+                semanticsLabel: 'جارٍ تحميل المواضيع',
               ),
             ),
           if (state.topicsLoad == AssistantTopicsLoad.failure)
             Padding(
               padding: const EdgeInsets.only(top: YcSpace.sm),
               child: YcInlineBanner(
-                message: 'ما قدرنا نحمّل المواضيع.',
+                message: 'تعذر تحميل المواضيع.',
                 tone: YcTone.warning,
-                actionLabel: 'جرّب كمان مرة',
+                actionLabel: 'إعادة المحاولة',
                 onAction: widget.onRetry,
               ),
             ),
@@ -361,7 +361,7 @@ class _Typing extends StatelessWidget {
         key: const ValueKey('assistant-typing'),
         alignment: AlignmentDirectional.centerStart,
         child: Semantics(
-          label: 'عم ندوّر على جواب',
+          label: 'جارٍ البحث عن إجابة',
           liveRegion: true,
           child: const Padding(
             padding: EdgeInsets.all(YcSpace.xs),
@@ -399,7 +399,7 @@ class _AnswerView extends StatelessWidget {
     final reply = message.reply;
     final text = switch (reply.outcome) {
       AssistantOutcome.answer => reply.answer ?? '',
-      AssistantOutcome.suggestions => 'شو قصدك بالضبط؟ اختار السؤال الأقرب:',
+      AssistantOutcome.suggestions => 'ماذا تقصد تحديداً؟ اختر السؤال الأقرب:',
       AssistantOutcome.fallback => CustomerAssistantPage.fallbackText,
     };
     // Suggestions ARE the reply when the question was unclear.
@@ -433,7 +433,7 @@ class _AnswerView extends StatelessWidget {
           if (reply.outcome == AssistantOutcome.answer)
             Padding(
               padding: const EdgeInsets.only(top: YcSpace.xxs),
-              child: Text('أسئلة ممكن تهمك', style: YcType.meta(context)),
+              child: Text('أسئلة قد تهمك', style: YcType.meta(context)),
             ),
           _TopicList(topics: suggestions, onTopic: onTopic),
         ],
@@ -472,7 +472,7 @@ class _AnswerView extends StatelessWidget {
           AssistantMembershipCard() => YcListRow(
               icon: Icons.workspace_premium_rounded,
               title: card.levelName == null
-                  ? 'لسا ما وصلت لمستوى'
+                  ? 'لم تصل إلى مستوى بعد'
                   : 'مستواك: ${card.levelName}',
               titleMaxLines: 2,
               subtitle: switch ((card.nextLevelName, card.percent)) {
@@ -496,20 +496,20 @@ class _Rating extends StatelessWidget {
     if (helpful != null) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: YcSpace.xs),
-        child: Text('شكراً على رأيك.', style: YcType.meta(context)),
+        child: Text('شكراً على ملاحظتك.', style: YcType.meta(context)),
       );
     }
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text('فادك الجواب؟', style: YcType.meta(context)),
+        Text('هل أفادك الجواب؟', style: YcType.meta(context)),
         IconButton(
-          tooltip: 'إي، فادني',
+          tooltip: 'أفادني',
           onPressed: () => onRate(true),
           icon: const Icon(Icons.thumb_up_outlined, size: 20),
         ),
         IconButton(
-          tooltip: 'لا، ما فادني',
+          tooltip: 'لم يفدني',
           onPressed: () => onRate(false),
           icon: const Icon(Icons.thumb_down_outlined, size: 20),
         ),

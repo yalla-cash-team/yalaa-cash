@@ -207,11 +207,16 @@ class YcEmptyState extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.tone = YcTone.neutral,
+    this.compact = false,
   });
 
   final String title;
   final IconData? icon;
   final String? description;
+
+  /// A small card with the icon beside the text, for an empty list inside
+  /// a tab (no tall centred block).
+  final bool compact;
 
   /// Shown only when [onAction] is also set.
   final String? actionLabel;
@@ -227,6 +232,42 @@ class YcEmptyState extends StatelessWidget {
     final desc = description;
     final label = actionLabel;
     final action = onAction;
+    if (compact) {
+      return YcCard(
+        child: Row(
+          children: [
+            if (iconData != null) ...[
+              YcIconBadge(iconData, tone: tone, size: 44, circle: true),
+              const SizedBox(width: YcSpace.md),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (desc != null && desc.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(desc,
+                        style: YcType.meta(context)?.copyWith(height: 1.4)),
+                  ],
+                  if (label != null && action != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(onPressed: action, child: Text(label)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: YcSpace.xl,
@@ -684,18 +725,18 @@ class YcSkeleton extends StatelessWidget {
   const YcSkeleton({
     super.key,
     this.rows = 3,
-    this.label = 'عم نحمّل',
+    this.label = 'جارٍ التحميل',
   }) : kind = YcSkeletonKind.list;
 
   /// Message-card placeholders (e.g. the notification inbox).
   const YcSkeleton.card({
     super.key,
     this.rows = 3,
-    this.label = 'عم نحمّل',
+    this.label = 'جارٍ التحميل',
   }) : kind = YcSkeletonKind.card;
 
   /// One media-card placeholder (e.g. an offer with its image).
-  const YcSkeleton.offer({super.key, this.label = 'عم نحمّل'})
+  const YcSkeleton.offer({super.key, this.label = 'جارٍ التحميل'})
       : rows = 1,
         kind = YcSkeletonKind.offer;
 

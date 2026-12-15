@@ -41,13 +41,13 @@ Future<YallaCashStore> _openSignupDetails(WidgetTester tester,
   await tester.pumpWidget(YallaCashCustomerApp(store: store));
   await tester.pumpAndSettle();
 
-  await tester.tap(find.text('كمّل برقم موبايلك'));
+  await tester.tap(find.text('المتابعة برقم الهاتف'));
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), '0933123456');
-  await tester.tap(find.text('ابعتلي رمز التحقق'));
+  await tester.tap(find.text('إرسال رمز التحقق'));
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), '000000');
-  await tester.tap(find.text('تأكيد ودخول'));
+  await tester.tap(find.text('تحقق ودخول'));
   await tester.pumpAndSettle();
   return store;
 }
@@ -79,7 +79,7 @@ void main() {
       ));
     });
 
-    final submit = find.widgetWithText(FilledButton, 'اعمل الحساب');
+    final submit = find.widgetWithText(FilledButton, 'إنشاء الحساب');
     expect(tester.widget<FilledButton>(submit).onPressed, isNull,
         reason: 'a name is still required');
     await tester.enterText(find.byType(TextField), 'زبون جديد');
@@ -128,7 +128,7 @@ void main() {
     });
     await tester.enterText(find.byType(TextField), 'زبون');
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'اعمل الحساب'));
+    await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('إدلب'));
     await tester.pumpAndSettle();

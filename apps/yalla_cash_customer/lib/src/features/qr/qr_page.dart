@@ -111,7 +111,7 @@ class _CustomerQrPageState extends State<CustomerQrPage> {
                 ),
                 if (token != null) ...[
                   const SizedBox(height: YcSpace.sm),
-                  _QrExpiry(text: 'بينتهي الساعة ${_formatTime(token.expiresAt)}'),
+                  _QrExpiry(text: 'ينتهي في ${_formatTime(token.expiresAt)}'),
                 ],
               ],
             ),
@@ -140,7 +140,7 @@ class _CustomerQrPageState extends State<CustomerQrPage> {
                   OutlinedButton.icon(
                     onPressed: _ensureQrToken,
                     icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('جرّب كمان مرة'),
+                    label: const Text('إعادة المحاولة'),
                   ),
                 ],
               ),
@@ -215,14 +215,14 @@ class _QrInstructionCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'كيف بتجمّع نقاطك؟',
+                  'كيف تجمع نقاطك؟',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'فرجي الكود للكاشير وقت الدفع، ونقاطك بتنضاف تلقائياً بعد '
+                  'أبرز الكود للكاشير عند الدفع. ستُضاف نقاطك تلقائياً بعد '
                   'تسجيل الفاتورة.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,

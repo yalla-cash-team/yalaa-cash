@@ -65,7 +65,7 @@ data class CombinedText(val title: String, val body: String) {
         const val STORES = "{stores}"
         const val COUNT = "{count}"
         private const val MAX_NAMES = 4
-        val DEFAULT = CombinedText("$COUNT بالقرب منك", "$STORES. اضغط لتشوف المتاجر والعروض القريبة.")
+        val DEFAULT = CombinedText("$COUNT بالقرب منك", "$STORES. اضغط لعرض المتاجر والعروض القريبة.")
 
         /**
          * Null when the text breaks the server's rules: another placeholder, a

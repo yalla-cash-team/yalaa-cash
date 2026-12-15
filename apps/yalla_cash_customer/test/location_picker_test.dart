@@ -107,7 +107,7 @@ void main() {
       'another city\'s stores', (tester) async {
     await _pumpGate(tester, cityId: 'city-ariha');
     _ignoreImageFailures(tester);
-    expect(find.text('لسا ما في محلات بمدينتك'), findsOneWidget);
+    expect(find.text('لا توجد محلات في مدينتك حالياً'), findsOneWidget);
     expect(find.text('صالون لمسة'), findsNothing);
     expect(find.text('صيدلية الشفاء'), findsNothing);
   });
@@ -192,7 +192,7 @@ void main() {
             size: size,
             scale: scale);
         expect(tester.takeException(), isNull);
-        expect(find.text('اختار مدينتك'), findsOneWidget);
+        expect(find.text('اختر مدينتك'), findsOneWidget);
         // The chevron sits at the leading-left of the city name in RTL.
         final card = find.byKey(const Key('city-city-idlib'));
         final chevron = find.descendant(

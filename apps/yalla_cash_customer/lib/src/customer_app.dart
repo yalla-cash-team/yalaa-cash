@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/material.dart' hide Banner;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -274,14 +273,14 @@ String _formatTime(DateTime value) {
 }
 
 String _customerFailureMessage(YallaCashFailure? failure) {
-  if (failure == null) return 'ما قدرنا نكمّل العملية. جرّب كمان مرة.';
+  if (failure == null) return 'تعذر إكمال العملية. حاول مرة أخرى.';
   if (failure.statusCode == 401 || failure.code == 'unauthorized') {
-    return 'انتهت الجلسة. سجّل دخولك من جديد.';
+    return 'انتهت الجلسة. سجّل الدخول مرة أخرى.';
   }
   if (failure.code == 'network_error') {
-    return 'ما قدرنا نتصل بالخادم. تأكد من النت وجرّب كمان مرة.';
+    return 'تعذر الاتصال بالخادم. تحقق من الشبكة وحاول مجدداً.';
   }
   final message = failure.message.trim();
-  if (message.isEmpty) return 'ما قدرنا نكمّل العملية. جرّب كمان مرة.';
+  if (message.isEmpty) return 'تعذر إكمال العملية. حاول مرة أخرى.';
   return message;
 }

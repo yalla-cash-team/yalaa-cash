@@ -256,7 +256,7 @@ describePg("proximity alerts against real PostgreSQL", () => {
   it("the text for several stores: default, saved, published, reset", async () => {
     const defaults = {
       title: "{count} بالقرب منك",
-      body: "{stores}. اضغط لتشوف المتاجر والعروض القريبة.",
+      body: "{stores}. اضغط لعرض المتاجر والعروض القريبة.",
     };
     expect(await proximity.adminCombined()).toEqual({
       ...defaults,

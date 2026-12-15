@@ -313,7 +313,7 @@ void main() {
             },
       });
       await pump(tester, repo, const StoreRatingCard(storeId: 's1'));
-      expect(find.text('لسا ما في تقييمات لهالمحل'), findsOneWidget);
+      expect(find.text('لا توجد تقييمات لهذا المحل بعد'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('rate-star-4')));
       await tester.pumpAndSettle();
@@ -321,7 +321,7 @@ void main() {
       final put = repo.calls.where((c) => c.$1 == 'PUT /customer/stores/s1/rating');
       expect(put.single.$2, {'rating': 4});
       expect(find.text('4.0 من 5 · 1 تقييم'), findsOneWidget);
-      expect(find.text('تقييمك (فيك تغيّره)'), findsOneWidget);
+      expect(find.text('تقييمك (يمكنك تغييره)'), findsOneWidget);
     });
 
     testWidgets('offers for you are hidden while the flag is off',
@@ -355,7 +355,7 @@ void main() {
       final e = await pump(
           tester, repo, ForYouOffersSection(onOpenStore: opened.add));
 
-      expect(find.text('عروض إلك'), findsOneWidget);
+      expect(find.text('عروض لك'), findsOneWidget);
       expect(find.text('من محل اشتريت منه'), findsOneWidget);
       await tester.tap(find.byKey(const Key('for-you-o1')));
       await tester.pump();

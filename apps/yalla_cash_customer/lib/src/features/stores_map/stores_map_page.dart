@@ -91,7 +91,7 @@ class _StoresMapPageState extends State<StoresMapPage> {
         launch: widget.launch);
     if (opened || !mounted) return;
     messenger.showSnackBar(const SnackBar(
-        content: Text('ما قدرنا نفتح تطبيق الخرائط على هالموبايل.')));
+        content: Text('تعذر فتح تطبيق الخرائط على هذا الجهاز.')));
   }
 
   @override
@@ -118,8 +118,8 @@ class _StoresMapPageState extends State<StoresMapPage> {
           YcEmptyState(
             key: Key('map-unavailable'),
             icon: Icons.map_outlined,
-            title: 'خريطة المحلات مو متاحة هلأ',
-            description: 'فيك تتصفّح محلات مدينتك من الصفحة الرئيسية.',
+            title: 'خريطة المحلات غير متاحة حالياً',
+            description: 'يمكنك تصفح محلات مدينتك من الصفحة الرئيسية.',
           ),
         ]);
       }
@@ -158,7 +158,7 @@ class _StoresMapPageState extends State<StoresMapPage> {
             padding: const EdgeInsets.fromLTRB(
                 YcSpace.gutter, YcSpace.xs, YcSpace.gutter, 0),
             child: Text(
-              'في محلات ما إلها موقع محدد، وبتطلع بالقائمة بس.',
+              'بعض المحلات بلا موقع محدد، وتظهر في القائمة فقط.',
               style: YcType.meta(context),
             ),
           ),
@@ -178,8 +178,8 @@ class _StoresMapPageState extends State<StoresMapPage> {
       );
 
   Widget _error(StoresMapState state) => YcErrorState(
-        title: 'ما قدرنا نحمّل المحلات',
-        description: state.failure?.message ?? 'تأكد من اتصالك وجرّب كمان مرة.',
+        title: 'تعذر تحميل المحلات',
+        description: state.failure?.message ?? 'تحقق من اتصالك ثم حاول مرة أخرى.',
         onRetry: _load,
       );
 
@@ -262,28 +262,28 @@ class _StoresMapPageState extends State<StoresMapPage> {
       return _scroll([
         YcEmptyState(
           icon: Icons.storefront_outlined,
-          title: 'ما في محلات هون هلأ',
-          actionLabel: 'اختار مدينة تانية',
+          title: 'لا توجد محلات هنا حالياً',
+          actionLabel: 'اختيار مدينة أخرى',
           onAction: () => _choosePlace(state),
         ),
       ]);
     }
     final note = failed
         ? YcInlineBanner(
-            message: 'ما قدرنا نحدّث القائمة.',
+            message: 'تعذر تحديث القائمة.',
             tone: YcTone.danger,
-            actionLabel: 'جرّب كمان مرة',
+            actionLabel: 'إعادة المحاولة',
             onAction: _load,
           )
         : state.settings.tiles == null
             ? const YcInlineBanner(
                 key: Key('map-list-only'),
-                message: 'الخريطة مو متاحة هلأ. هي قائمة المحلات.',
+                message: 'عرض الخريطة غير متاح حالياً. هذه قائمة المحلات.',
               )
             : state.pinnedStores.isEmpty
                 ? const YcInlineBanner(
                     key: Key('map-no-positions'),
-                    message: 'لسا ما تحددت مواقع هالمحلات عالخريطة.',
+                    message: 'لم تُحدد مواقع هذه المحلات على الخريطة بعد.',
                   )
                 : null;
     return RefreshIndicator(
@@ -338,7 +338,7 @@ class _PlaceButton extends StatelessWidget {
             ),
             const SizedBox(width: YcSpace.xs),
             Icon(Icons.keyboard_arrow_down_rounded,
-                semanticLabel: 'غيّر المدينة المعروضة',
+                semanticLabel: 'تغيير المدينة المعروضة',
                 color: Theme.of(context).colorScheme.onSurfaceVariant),
           ],
         ),
@@ -347,7 +347,7 @@ class _PlaceButton extends StatelessWidget {
 
 /// Offer count in correct Arabic number agreement.
 String offerCountLabel(int count) => switch (count) {
-      <= 0 => 'ما في عروض هلأ',
+      <= 0 => 'لا توجد عروض حالياً',
       1 => 'عرض واحد متاح',
       2 => 'عرضان متاحان',
       _ when count % 100 >= 3 && count % 100 <= 10 => '$count عروض متاحة',

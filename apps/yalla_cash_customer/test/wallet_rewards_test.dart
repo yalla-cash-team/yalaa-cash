@@ -179,7 +179,7 @@ Future<({YallaCashStore store, _RecordingRepo repo})> _pumpRewards(
   return (store: store, repo: repo);
 }
 
-final _submit = find.widgetWithText(FilledButton, 'ابعت طلب الاستبدال');
+final _submit = find.widgetWithText(FilledButton, 'إرسال طلب الاستبدال');
 bool _enabled(WidgetTester tester, Finder button) =>
     tester.widget<ButtonStyleButton>(button).onPressed != null;
 
@@ -242,6 +242,12 @@ void main() {
       ));
     }
 
+    Future<void> openTab(WidgetTester tester, String label) async {
+      await tester.tap(find.descendant(
+          of: find.byType(YcSegmentedTabs), matching: find.text(label)));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('every transaction keeps its data and order', (tester) async {
       await pumpWallet(tester, transactions: [
         _tx('1', 'مطعم البيت', 25000, 120),
@@ -282,6 +288,7 @@ void main() {
         _red('b', RedemptionStatus.fulfilled, name: 'باقة إنترنت'),
         _red('c', RedemptionStatus.rejected, name: null),
       ]);
+      await openTab(tester, 'المنتجات');
       YcStatusChip chip(String label) => tester.widget<YcStatusChip>(find
           .ancestor(of: find.text(label), matching: find.byType(YcStatusChip)));
       expect(chip('طلبك قيد المراجعة').tone, YcTone.warning);
@@ -320,7 +327,7 @@ void main() {
         req('2', 2000, 10000, CashRequestStatus.settled),
         req('3', 40, 200, CashRequestStatus.rejected),
       ]);
-      expect(find.text('طلبات سحب الكاش'), findsOneWidget);
+      await openTab(tester, 'سحب الكاش');
       expect(find.text('500 ل.س'), findsOneWidget);
       expect(find.text('10,000 ل.س'), findsOneWidget);
       expect(find.text('200 ل.س'), findsOneWidget);
@@ -340,43 +347,105 @@ void main() {
       expect(ys[1], lessThan(ys[2]));
     });
 
-    testWidgets('sections in order: transactions, cash, products',
+    testWidgets('each tab shows only its own list; switching replaces it',
         (tester) async {
-      await pumpWallet(tester);
-      final y = [
-        for (final s in [
-          'سجل العمليات',
-          'طلبات سحب الكاش',
-          'طلبات استبدال المنتجات'
-        ])
-          tester.getCenter(find.text(s)).dy,
-      ];
-      expect(y[0], lessThan(y[1]));
-      expect(y[1], lessThan(y[2]));
+      await pumpWallet(
+        tester,
+        transactions: [_tx('1', 'مطعم البيت', 25000, 120)],
+        cashRequests: [
+          CashRedemptionRequest(
+            id: 'x',
+            customerId: 'c',
+            pointsRequested: 100,
+            cashValueSyp: 500,
+            status: CashRequestStatus.pending,
+            createdAt: _t0,
+          ),
+        ],
+        redemptions: [_red('a', RedemptionStatus.pending, name: 'باقة إنترنت')],
+      );
+      int selected() =>
+          tester.widget<YcSegmentedTabs>(find.byType(YcSegmentedTabs))
+              .selectedIndex;
+
+      // Transactions (default).
+      expect(selected(), 0);
+      expect(find.text('مطعم البيت'), findsOneWidget);
+      expect(find.text('500 ل.س'), findsNothing);
+      expect(find.text('باقة إنترنت'), findsNothing);
+
+      await openTab(tester, 'سحب الكاش');
+      expect(selected(), 1);
+      expect(find.text('500 ل.س'), findsOneWidget);
+      expect(find.text('مطعم البيت'), findsNothing);
+      expect(find.text('باقة إنترنت'), findsNothing);
+
+      await openTab(tester, 'المنتجات');
+      expect(selected(), 2);
+      expect(find.text('باقة إنترنت'), findsOneWidget);
+      expect(find.text('مطعم البيت'), findsNothing);
+      expect(find.text('500 ل.س'), findsNothing);
+
+      await openTab(tester, 'العمليات');
+      expect(find.text('مطعم البيت'), findsOneWidget);
+      expect(find.text('باقة إنترنت'), findsNothing);
+      // The section headings that repeated the tab names are gone.
+      expect(find.text('سجل العمليات'), findsNothing);
+      expect(find.text('طلبات سحب الكاش'), findsNothing);
+      expect(find.text('طلبات استبدال المنتجات'), findsNothing);
     });
 
-    testWidgets('empty lists show the existing empty messages', (tester) async {
+    testWidgets('the active tab is a filled brand pill', (tester) async {
       await pumpWallet(tester);
-      // Three sections: transactions, cash requests, product requests.
-      expect(find.byType(YcEmptyState), findsNWidgets(3));
-      expect(find.text('لسا ما في عمليات'), findsOneWidget);
-      expect(find.text('لسا ما في طلبات سحب'), findsOneWidget);
-      expect(find.text('لسا ما في طلبات استبدال'), findsOneWidget);
+      final ctx = tester.element(find.byType(YcSegmentedTabs));
+      final primary = Theme.of(ctx).colorScheme.primary;
+      Color? fillOf(String label) => (tester
+              .widget<AnimatedContainer>(find.ancestor(
+                  of: find.text(label),
+                  matching: find.byType(AnimatedContainer)))
+              .decoration as BoxDecoration?)
+          ?.color;
+      expect(fillOf('العمليات'), primary);
+      expect(fillOf('سحب الكاش'), isNot(primary));
+      await openTab(tester, 'سحب الكاش');
+      expect(fillOf('سحب الكاش'), primary);
+      expect(fillOf('العمليات'), isNot(primary));
+    });
+
+    testWidgets('empty tabs: one compact empty card each', (tester) async {
+      await pumpWallet(tester);
+      final expected = {
+        'العمليات': 'لا توجد عمليات حتى الآن',
+        'سحب الكاش': 'لا توجد طلبات سحب بعد',
+        'المنتجات': 'لا توجد طلبات استبدال بعد',
+      };
+      for (final MapEntry(key: tab, value: title) in expected.entries) {
+        await openTab(tester, tab);
+        expect(find.byType(YcEmptyState), findsOneWidget);
+        expect(find.text(title), findsOneWidget);
+        expect(tester.widget<YcEmptyState>(find.byType(YcEmptyState)).compact,
+            isTrue);
+        // Compact: the card stays short instead of a tall centred block.
+        expect(tester.getSize(find.byType(YcEmptyState)).height,
+            lessThan(140));
+      }
     });
 
     testWidgets('loading shows placeholders, never a false empty message',
         (tester) async {
       await pumpWallet(tester, loading: true);
-      expect(find.byType(YcSkeleton), findsNWidgets(3));
-      expect(find.text('لسا ما في عمليات'), findsNothing);
-      expect(find.text('لسا ما في طلبات سحب'), findsNothing);
+      for (final tab in ['العمليات', 'سحب الكاش', 'المنتجات']) {
+        await openTab(tester, tab);
+        expect(find.byType(YcSkeleton), findsOneWidget);
+        expect(find.byType(YcEmptyState), findsNothing);
+      }
     });
 
     testWidgets('failure shows a retry state that calls back', (tester) async {
       var retries = 0;
       await pumpWallet(tester, failed: true, onRetry: () => retries++);
-      expect(find.text('ما قدرنا نحمّل السجل'), findsOneWidget);
-      await tester.tap(find.text('جرّب كمان مرة'));
+      expect(find.text('تعذر تحميل السجل'), findsOneWidget);
+      await tester.tap(find.text('إعادة المحاولة'));
       expect(retries, 1);
     });
 
@@ -413,6 +482,10 @@ void main() {
               ],
             );
             expect(tester.takeException(), isNull);
+            for (final tab in ['سحب الكاش', 'المنتجات']) {
+              await openTab(tester, tab);
+              expect(tester.takeException(), isNull);
+            }
           });
         }
       }
@@ -437,9 +510,9 @@ void main() {
 
     testWidgets('load failure: retry in summary and products', (tester) async {
       await _pumpRewards(tester, points: null, status: LoadStatus.failure);
-      expect(find.text('ما قدرنا نحمّل الرصيد'), findsOneWidget);
-      expect(find.text('ما قدرنا نحمّل المنتجات'), findsOneWidget);
-      expect(find.text('جرّب كمان مرة'), findsNWidgets(2));
+      expect(find.text('تعذر تحميل الرصيد'), findsOneWidget);
+      expect(find.text('تعذر تحميل المنتجات'), findsOneWidget);
+      expect(find.text('إعادة المحاولة'), findsNWidgets(2));
     });
 
     testWidgets('conversion uses the existing rate and rounding',
@@ -474,9 +547,9 @@ void main() {
       // (input, enabled, error)
       const cases = [
         ('', false, null),
-        ('abc', false, 'دخّل عدد صحيح أكبر من صفر'),
-        ('0', false, 'دخّل عدد صحيح أكبر من صفر'),
-        ('-5', false, 'دخّل عدد صحيح أكبر من صفر'),
+        ('abc', false, 'أدخل عدداً صحيحاً أكبر من صفر'),
+        ('0', false, 'أدخل عدداً صحيحاً أكبر من صفر'),
+        ('-5', false, 'أدخل عدداً صحيحاً أكبر من صفر'),
         ('601', false, 'العدد أكبر من رصيدك المتاح'),
         ('600', true, null),
         ('1', true, null),
@@ -518,7 +591,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(r.repo.cash, [amount]);
-      expect(find.text('ابعت طلب الاستبدال'), findsOneWidget);
+      expect(find.text('إرسال طلب الاستبدال'), findsOneWidget);
       await tester.pump(const Duration(seconds: 5)); // snackbar timers
     });
 
@@ -533,7 +606,7 @@ void main() {
       await tester.pump();
       expect(_enabled(tester, _submit), isFalse);
       expect(_errorText(tester), isNull, reason: 'no error while unknown');
-      expect(find.text('فيك تبعت الطلب بعد ما يتحمّل رصيدك المتاح'), findsOneWidget);
+      expect(find.text('يتاح الإرسال بعد تحميل رصيدك المتاح'), findsOneWidget);
       await tester.tap(_submit, warnIfMissed: false);
       await tester.pump();
       expect(r.repo.cash, isEmpty);
@@ -685,17 +758,17 @@ void main() {
           (tester) async {
         // (available points against a 100-point product, expected message)
         const cases = [
-          (0, 'رحلتك للمكافأة بتبدأ من هون!'), // 0%
-          (1, 'كل نقطة بتقرّبك من مكافأتك!'), // just above 0%
-          (24, 'كل نقطة بتقرّبك من مكافأتك!'), // just below 25%
-          (25, 'بداية حلوة، كمّل تجميع!'), // 25%
-          (49, 'بداية حلوة، كمّل تجميع!'), // just below 50%
-          (50, 'قطعت شوط حلو نحو مكافأتك!'), // 50%
-          (74, 'قطعت شوط حلو نحو مكافأتك!'), // just below 75%
-          (75, 'باقيلك شوي، مكافأتك صارت قريبة!'), // 75%
-          (99, 'باقيلك شوي، مكافأتك صارت قريبة!'), // just below 100%
-          (100, 'مبروك! مكافأتك جاهزة للاستبدال'), // 100%
-          (150, 'مبروك! مكافأتك جاهزة للاستبدال'), // clamped above 100%
+          (0, 'رحلتك نحو المكافأة تبدأ من هنا!'), // 0%
+          (1, 'كل نقطة تقرّبك من مكافأتك!'), // just above 0%
+          (24, 'كل نقطة تقرّبك من مكافأتك!'), // just below 25%
+          (25, 'بداية جيدة، واصل جمع النقاط!'), // 25%
+          (49, 'بداية جيدة، واصل جمع النقاط!'), // just below 50%
+          (50, 'قطعت شوطاً جيداً نحو مكافأتك!'), // 50%
+          (74, 'قطعت شوطاً جيداً نحو مكافأتك!'), // just below 75%
+          (75, 'بقي القليل، مكافأتك أصبحت قريبة!'), // 75%
+          (99, 'بقي القليل، مكافأتك أصبحت قريبة!'), // just below 100%
+          (100, 'تهانينا! مكافأتك جاهزة للاستبدال'), // 100%
+          (150, 'تهانينا! مكافأتك جاهزة للاستبدال'), // clamped above 100%
         ];
         for (final (available, message) in cases) {
           await _pumpRewards(tester,
@@ -738,9 +811,9 @@ void main() {
             points: null, products: [_product('a', 100, name: 'منتج')]);
         expect(_barIn('منتج'), findsNothing);
         for (final m in [
-          'رحلتك للمكافأة بتبدأ من هون!',
-          'كل نقطة بتقرّبك من مكافأتك!',
-          'مبروك! مكافأتك جاهزة للاستبدال',
+          'رحلتك نحو المكافأة تبدأ من هنا!',
+          'كل نقطة تقرّبك من مكافأتك!',
+          'تهانينا! مكافأتك جاهزة للاستبدال',
         ]) {
           expect(find.text(m), findsNothing);
         }
@@ -755,7 +828,7 @@ void main() {
           redemptions: [_red('r', RedemptionStatus.pending, productId: 'a')],
         );
         expect(_barIn('منتج'), findsNothing);
-        expect(find.text('مبروك! مكافأتك جاهزة للاستبدال'), findsNothing);
+        expect(find.text('تهانينا! مكافأتك جاهزة للاستبدال'), findsNothing);
         expect(find.byType(YcStatusChip), findsOneWidget);
       });
 
@@ -764,7 +837,7 @@ void main() {
             points: _points(100),
             products: [_product('a', 100, name: 'منتج', active: false)]);
         expect(_barIn('منتج'), findsNothing);
-        expect(find.text('مبروك! مكافأتك جاهزة للاستبدال'), findsNothing);
+        expect(find.text('تهانينا! مكافأتك جاهزة للاستبدال'), findsNothing);
       });
 
       testWidgets(
@@ -775,7 +848,7 @@ void main() {
         final switcher = tester.widget<AnimatedSwitcher>(find.descendant(
             of: cardFor('منتج'), matching: find.byType(AnimatedSwitcher)));
         expect(switcher.duration, const Duration(milliseconds: 250));
-        expect(find.text('كل نقطة بتقرّبك من مكافأتك!'), findsOneWidget);
+        expect(find.text('كل نقطة تقرّبك من مكافأتك!'), findsOneWidget);
 
         final host = tester.state<_RewardsHostState>(find.byType(_RewardsHost));
         host.update(CustomerAppState(
@@ -785,8 +858,8 @@ void main() {
         ));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 260));
-        expect(find.text('مبروك! مكافأتك جاهزة للاستبدال'), findsOneWidget);
-        expect(find.text('كل نقطة بتقرّبك من مكافأتك!'), findsNothing);
+        expect(find.text('تهانينا! مكافأتك جاهزة للاستبدال'), findsOneWidget);
+        expect(find.text('كل نقطة تقرّبك من مكافأتك!'), findsNothing);
       });
 
       testWidgets(
@@ -806,7 +879,7 @@ void main() {
           products: host.state.products,
         ));
         await tester.pump();
-        expect(find.text('مبروك! مكافأتك جاهزة للاستبدال'), findsOneWidget);
+        expect(find.text('تهانينا! مكافأتك جاهزة للاستبدال'), findsOneWidget);
       });
 
       testWidgets('RTL: the message sits at the bar\'s start (right) edge',
@@ -852,7 +925,7 @@ void main() {
               brightness: b,
               products: [_product('a', 100, name: 'منتج')]);
           expect(tester.takeException(), isNull);
-          expect(find.text('كل نقطة بتقرّبك من مكافأتك!'), findsOneWidget);
+          expect(find.text('كل نقطة تقرّبك من مكافأتك!'), findsOneWidget);
         });
       }
     });
@@ -954,7 +1027,7 @@ void main() {
           products: [_product('a', 100, name: 'رصيد', phone: true)]);
       await tester.tap(find.text('استبدال'));
       await tester.pumpAndSettle();
-      expect(find.text('رقم الموبايل'), findsOneWidget);
+      expect(find.text('رقم الهاتف'), findsOneWidget);
       await tester.tap(find.text('إلغاء'));
       await tester.pumpAndSettle();
       expect(r.repo.redeemed, isEmpty);
@@ -1031,8 +1104,9 @@ void main() {
       await pumpShell(tester, const CustomerAppState());
       await tester.tap(find.text('المحفظة'));
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.byType(YcSkeleton), findsNWidgets(3));
-      expect(find.text('لسا ما في عمليات'), findsNothing);
+      // Only the selected tab (transactions) is built.
+      expect(find.byType(YcSkeleton), findsOneWidget);
+      expect(find.text('لا توجد عمليات حتى الآن'), findsNothing);
     });
 
     testWidgets('shell passes the cash requests to the wallet', (tester) async {
@@ -1067,6 +1141,8 @@ void main() {
       ));
       await tester.tap(find.text('المحفظة'));
       await tester.pump(const Duration(milliseconds: 600));
+      await tester.tap(find.text('سحب الكاش'));
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('350 ل.س'), findsOneWidget);
       expect(find.text('قيد المعالجة'), findsOneWidget);
     });
@@ -1077,7 +1153,7 @@ void main() {
           tester, const CustomerAppState(status: LoadStatus.failure));
       await tester.tap(find.text('المحفظة'));
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.text('ما قدرنا نحمّل السجل'), findsOneWidget);
+      expect(find.text('تعذر تحميل السجل'), findsOneWidget);
     });
 
     testWidgets('wallet reveals on first visit only, never on return',

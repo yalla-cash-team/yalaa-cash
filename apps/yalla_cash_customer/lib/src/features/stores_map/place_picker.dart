@@ -79,8 +79,8 @@ class _PlacePickerState extends State<_PlacePicker> {
               YcSpace.gutter, 0, YcSpace.gutter, YcSpace.xl),
           children: [
             const YcSectionHeader(
-              'تصفّح مدينة تانية',
-              subtitle: 'للتصفّح بس، ومدينتك المحفوظة ما بتتغيّر.',
+              'تصفح مدينة أخرى',
+              subtitle: 'للتصفح فقط، ولا تتغير مدينتك المحفوظة.',
             ),
             const SizedBox(height: YcSpace.sm),
             Wrap(
@@ -111,9 +111,9 @@ class _PlacePickerState extends State<_PlacePicker> {
                       )
                     else if (snapshot.hasError)
                       YcInlineBanner(
-                        message: 'ما قدرنا نحمّل المدن.',
+                        message: 'تعذر تحميل المدن.',
                         tone: YcTone.danger,
-                        actionLabel: 'جرّب كمان مرة',
+                        actionLabel: 'إعادة المحاولة',
                         onAction: () =>
                             setState(() => _cities = _loadCities()),
                       )

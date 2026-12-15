@@ -102,7 +102,7 @@ class ProximityRulesTest {
         assertEquals(listOf("a", "b"), outcome.alert!!.stores.map { it.id })
         assertEquals("متجران بالقرب منك", outcome.alert!!.title)
         assertEquals(
-            "محل a، محل b. اضغط لتشوف المتاجر والعروض القريبة.",
+            "محل a، محل b. اضغط لعرض المتاجر والعروض القريبة.",
             outcome.alert!!.body,
         )
         assertEquals(1, outcome.state.alerts.size)
@@ -153,7 +153,7 @@ class ProximityRulesTest {
             StoreAlert("y", "{stores}", 0.0, 0.0, "t", "b"),
         )
         val alert = Alert(odd, silent = false)
-        assertEquals("{count} \$1 \\n، {stores}. اضغط لتشوف المتاجر والعروض القريبة.", alert.body)
+        assertEquals("{count} \$1 \\n، {stores}. اضغط لعرض المتاجر والعروض القريبة.", alert.body)
         assertEquals("متجران بالقرب منك", alert.title)
     }
 

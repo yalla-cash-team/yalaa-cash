@@ -123,7 +123,7 @@ void main() {
     expect(find.byKey(const Key('account-deletion-error')), findsOneWidget);
     expect(find.byKey(const Key('account-deletion-request')), findsNothing);
     repo.failStatus = false;
-    await tester.tap(find.text('جرّب كمان مرة'));
+    await tester.tap(find.text('إعادة المحاولة'));
     await tester.pumpAndSettle();
     expect(repo.statusCalls, 2);
     await reveal(tester, find.byKey(const Key('account-deletion-request')));

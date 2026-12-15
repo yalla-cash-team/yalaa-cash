@@ -24,9 +24,9 @@ const STORE_NOT_FOUND = "Store was not found.";
 /// What the Admin form starts with before anything was saved.
 export const DEFAULT_PROXIMITY_BANNER = {
   isActive: false,
-  title: "خلّي عروض المحلات توصلك وين ما كنت",
+  title: "اجعل عروض المحلات تصلك أينما كنت",
   description:
-    "فعّل الموقع والتنبيهات لتعرف شو في عروض قريبة منك، حتى لو التطبيق مسكّر.",
+    "فعّل الموقع والتنبيهات لتعرف العروض القريبة منك، حتى عندما يكون التطبيق مغلقاً.",
   buttonLabel: "فعّل الآن",
   imageVersion: 0,
 };

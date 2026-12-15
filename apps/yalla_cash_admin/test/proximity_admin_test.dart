@@ -101,7 +101,7 @@ void main() {
       await open(tester);
       expect(
           inPreview(
-              'proximity-banner-preview', 'خلّي عروض المحلات توصلك وين ما كنت'),
+              'proximity-banner-preview', 'اجعل عروض المحلات تصلك أينما كنت'),
           findsOneWidget);
       expect(textOf(tester, 'proximity-banner-status'), 'متوقف');
     });
@@ -261,7 +261,7 @@ void main() {
           findsOneWidget);
       expect(
           inPreview('proximity-combined-preview-2',
-              'المحل الأول، المحل الثاني. اضغط لتشوف المتاجر والعروض القريبة.'),
+              'المحل الأول، المحل الثاني. اضغط لعرض المتاجر والعروض القريبة.'),
           findsOneWidget);
       expect(inPreview('proximity-combined-preview-5', '5 متاجر بالقرب منك'),
           findsOneWidget);

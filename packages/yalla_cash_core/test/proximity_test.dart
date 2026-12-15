@@ -147,7 +147,7 @@ void main() {
     test('renders exactly like the phone (ProximityRules.kt)', () {
       expect(renderProximityCombined(defaults, names(2)), (
         title: 'متجران بالقرب منك',
-        body: 'محل 1، محل 2. اضغط لتشوف المتاجر والعروض القريبة.',
+        body: 'محل 1، محل 2. اضغط لعرض المتاجر والعروض القريبة.',
       ));
       const text = AdminProximityCombined(
           title: 'عروض في {count}', body: '{stores} — مرّ علينا ({count})');
@@ -161,7 +161,7 @@ void main() {
       expect(
           renderProximityCombined(defaults, [r'{count} $1 \n', '{stores}'])
               .body,
-          r'{count} $1 \n، {stores}. اضغط لتشوف المتاجر والعروض القريبة.');
+          r'{count} $1 \n، {stores}. اضغط لعرض المتاجر والعروض القريبة.');
     });
 
     test('the same rules as the server', () {

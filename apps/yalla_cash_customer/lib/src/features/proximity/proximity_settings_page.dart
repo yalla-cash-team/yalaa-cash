@@ -49,7 +49,7 @@ class _ProximitySettingsPageState extends State<ProximitySettingsPage>
       await action();
     } on Object catch (error) {
       debugPrint('PROXIMITY: $error');
-      _say('ما قدرنا نكمّل العملية. جرّب كمان مرة.');
+      _say('تعذر إكمال العملية. حاول مرة أخرى.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -87,7 +87,7 @@ class _ProximitySettingsPageState extends State<ProximitySettingsPage>
       if (!mounted) return;
     }
     await _controller.enable();
-    _say('تفعّلت تنبيهات المتاجر القريبة.');
+    _say('تم تفعيل تنبيهات المتاجر القريبة.');
   }
 
   /// Already enabled, but a permission was taken away later: that stays the
@@ -128,7 +128,7 @@ class _ProximitySettingsPageState extends State<ProximitySettingsPage>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('مو هلأ'),
+              child: const Text('ليس الآن'),
             ),
             TextButton(
               key: const Key('proximity-disclosure-accept'),
@@ -144,7 +144,7 @@ class _ProximitySettingsPageState extends State<ProximitySettingsPage>
         builder: (context) => AlertDialog(
           key: const Key('proximity-background'),
           scrollable: true,
-          title: const Text('باقي خطوة وحدة'),
+          title: const Text('بقيت خطوة واحدة'),
           content: const Text(
             'حتى يصلك التنبيه والتطبيق مغلق، اختر «السماح طوال الوقت» في '
             'الشاشة التالية، ثم ارجع إلى يلا كاش.',
@@ -152,7 +152,7 @@ class _ProximitySettingsPageState extends State<ProximitySettingsPage>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('مو هلأ'),
+              child: const Text('ليس الآن'),
             ),
             TextButton(
               key: const Key('proximity-background-accept'),
@@ -184,7 +184,7 @@ class _ProximitySettingsPageState extends State<ProximitySettingsPage>
           TextButton(
             key: const Key('proximity-open-settings'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('افتح الإعدادات'),
+            child: const Text('فتح الإعدادات'),
           ),
         ],
       ),
@@ -222,7 +222,7 @@ class _ProximitySettingsPageState extends State<ProximitySettingsPage>
           child: YcEmptyState(
             key: Key('proximity-unsupported'),
             icon: Icons.location_off_outlined,
-            title: 'مو متاحة على هالموبايل',
+            title: 'غير متاحة على هذا الهاتف',
             description: 'تحتاج هذه الميزة إلى خدمات Google Play محدّثة. باقي '
                 'التطبيق يعمل كالمعتاد، ويمكنك تصفح المتاجر حسب مدينتك.',
           ),
@@ -238,7 +238,7 @@ class _ProximitySettingsPageState extends State<ProximitySettingsPage>
         padding: EdgeInsets.zero,
         child: YcListRow(
           icon: Icons.notifications_active_outlined,
-          title: 'نبّهني لما أقرّب من متجر مشارك',
+          title: 'نبّهني عند الاقتراب من متجر مشارك',
           titleMaxLines: 2,
           subtitle: _controller.summary,
           trailing: Switch(
@@ -265,7 +265,7 @@ class _ProximitySettingsPageState extends State<ProximitySettingsPage>
           FilledButton(
             key: const Key('proximity-repair'),
             onPressed: _busy ? null : () => _run(_activate),
-            child: const Text('كمّل الأذونات'),
+            child: const Text('إكمال الأذونات'),
           ),
         ] else if (!status.locationServices) ...[
           const SizedBox(height: YcSpace.sm),
@@ -274,7 +274,7 @@ class _ProximitySettingsPageState extends State<ProximitySettingsPage>
             onPressed: _busy
                 ? null
                 : () => _run(() => _controller.platform.openSettings(null)),
-            child: const Text('شغّل خدمة الموقع'),
+            child: const Text('تشغيل خدمة الموقع'),
           ),
         ],
       ],
@@ -283,7 +283,7 @@ class _ProximitySettingsPageState extends State<ProximitySettingsPage>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('شو بتتوقع؟', style: YcType.item(context)),
+            Text('ماذا تتوقع؟', style: YcType.item(context)),
             const SizedBox(height: YcSpace.xs),
             for (final line in const [
               'إشعار عند اقترابك نحو 150 متراً من متجر مشارك، حتى لو كان '

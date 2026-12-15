@@ -379,7 +379,7 @@ void main() {
       final gap = tester.getTopLeft(_pager).dy - tester.getBottomLeft(main).dy;
       expect(gap, inInclusiveRange(1, 32));
       expect(tester.getBottomLeft(_pager).dy,
-          lessThan(tester.getTopLeft(find.text('المحلات الحصرية بمدينتك')).dy));
+          lessThan(tester.getTopLeft(find.text('المحلات الحصرية في مدينتك')).dy));
       final controller = tester.widget<PageView>(main).controller!;
       final page = controller.page!.round();
       await tester.pump(const Duration(seconds: 3));
@@ -453,7 +453,7 @@ void main() {
           failure: const YallaCashFailure(
               code: 'not_found', message: 'x', statusCode: 404));
       expect(tester.getSize(find.byType(SecondaryAdCarousel)).height, 0);
-      expect(find.text('المحلات الحصرية بمدينتك'), findsOneWidget);
+      expect(find.text('المحلات الحصرية في مدينتك'), findsOneWidget);
       expect(find.text('x'), findsNothing);
       expect(tester.takeException(), isNull);
     });

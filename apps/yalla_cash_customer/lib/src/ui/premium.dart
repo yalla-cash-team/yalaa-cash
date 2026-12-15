@@ -241,7 +241,7 @@ class YcBalanceHero extends StatelessWidget {
         children: [
           Flexible(
             child: Text(
-              'ما قدرنا نحمّل الرصيد',
+              'تعذر تحميل الرصيد',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onHero,
                 fontWeight: FontWeight.w700,
@@ -252,7 +252,7 @@ class YcBalanceHero extends StatelessWidget {
             TextButton(
               onPressed: onRetry,
               style: TextButton.styleFrom(foregroundColor: colors.onHero),
-              child: const Text('جرّب كمان مرة'),
+              child: const Text('إعادة المحاولة'),
             ),
         ],
       );
@@ -585,10 +585,10 @@ class YcErrorState extends StatelessWidget {
   const YcErrorState({
     required this.title,
     super.key,
-    this.description = 'تأكد من اتصالك وجرّب كمان مرة.',
+    this.description = 'تحقق من اتصالك ثم حاول مرة أخرى.',
     this.icon = Icons.cloud_off_rounded,
     this.onRetry,
-    this.retryLabel = 'جرّب كمان مرة',
+    this.retryLabel = 'إعادة المحاولة',
   });
 
   final String title;
@@ -886,7 +886,6 @@ class YcSegmentedTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final surface = YcSurface.of(context);
     final colors = YcColors.of(context);
     final duration = YcMotion.resolve(context, YcMotion.fast);
     final media = MediaQuery.of(context);
@@ -918,20 +917,12 @@ class YcSegmentedTabs extends StatelessWidget {
                       curve: YcMotion.standard,
                       constraints: const BoxConstraints(minHeight: 48),
                       decoration: BoxDecoration(
+                        // The active tab is a filled brand pill so it reads
+                        // at a glance in light and dark mode.
                         color: i == selectedIndex
-                            ? surface.card
+                            ? theme.colorScheme.primary
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(YcRadius.sm),
-                        boxShadow: i == selectedIndex && !dark
-                            ? [
-                                BoxShadow(
-                                  color:
-                                      YallaColors.navy.withValues(alpha: .08),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ]
-                            : null,
                       ),
                       child: Material(
                         type: MaterialType.transparency,
@@ -951,7 +942,7 @@ class YcSegmentedTabs extends StatelessWidget {
                                   maxLines: 1,
                                   style: theme.textTheme.labelLarge?.copyWith(
                                     color: i == selectedIndex
-                                        ? colors.ink
+                                        ? theme.colorScheme.onPrimary
                                         : colors.inkMuted,
                                     fontWeight: i == selectedIndex
                                         ? FontWeight.w700

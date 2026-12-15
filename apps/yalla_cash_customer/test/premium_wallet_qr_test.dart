@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:yalla_cash_core/yalla_cash_core.dart';
 import 'package:yalla_cash_customer/src/customer_app.dart';
+import 'package:yalla_cash_customer/src/ui/components.dart';
 import 'package:yalla_cash_customer/src/ui/customer_theme.dart';
 import 'package:yalla_cash_customer/src/ui/premium.dart';
 import 'package:yalla_cash_customer/src/ui/tokens.dart';
@@ -101,37 +102,45 @@ void main() {
       expect(_segment(tester), 0);
     });
 
-    testWidgets('a segment jumps to its section, even past lazy entries',
+    testWidgets('a segment replaces the list with its own entries',
         (tester) async {
       await _pumpWallet(tester, cash: 15);
-      // The cash section is far below 30 transactions: not built yet.
-      expect(find.text('طلبات سحب الكاش'), findsNothing);
+      expect(find.text('متجر 0'), findsOneWidget);
       await tester.tap(find.text('سحب الكاش'));
       await tester.pumpAndSettle();
       expect(_segment(tester), 1);
-      final list = tester.getRect(find.byType(CustomScrollView));
-      final heading = tester.getRect(find.text('طلبات سحب الكاش'));
-      // The heading is now at the top of the list.
-      expect(heading.top - list.top, inInclusiveRange(0, YcSpace.xl + 2));
-      // Every entry is still in one list: the products section follows.
+      // Only cash requests now: no transaction is built, and the first cash
+      // entry sits at the top of the list (no long scroll past other data).
+      expect(find.text('متجر 0'), findsNothing);
+      final list = tester.getRect(find.byKey(const PageStorageKey<String>(
+          'wallet-section-1')));
+      final first = tester.getRect(find.byType(YcListRow).first);
+      expect(first.top - list.top, lessThan(YcSpace.md));
       await tester.tap(find.text('المنتجات'));
       await tester.pumpAndSettle();
       expect(_segment(tester), 2);
-      expect(find.text('طلبات استبدال المنتجات'), findsOneWidget);
+      expect(find.byType(YcEmptyState), findsOneWidget);
       await tester.tap(find.text('العمليات'));
       await tester.pumpAndSettle();
       expect(_segment(tester), 0);
       expect(find.text('متجر 0'), findsOneWidget);
     });
 
-    testWidgets('the selected segment follows manual scrolling',
+    testWidgets('scrolling never changes the tab; each tab keeps its place',
         (tester) async {
       await _pumpWallet(tester);
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -6000));
+      final txList =
+          find.byKey(const PageStorageKey<String>('wallet-section-0'));
+      await tester.drag(txList, const Offset(0, -6000));
       await tester.pumpAndSettle();
-      expect(_segment(tester), 2);
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, 6000));
+      expect(_segment(tester), 0);
+      expect(find.text('متجر 0'), findsNothing); // scrolled away
+      await tester.tap(find.text('سحب الكاش'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('العمليات'));
+      await tester.pumpAndSettle();
+      // Back on transactions at the same scroll position.
+      expect(find.text('متجر 0'), findsNothing);
       expect(_segment(tester), 0);
     });
 

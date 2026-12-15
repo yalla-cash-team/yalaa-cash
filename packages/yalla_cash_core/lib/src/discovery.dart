@@ -580,10 +580,15 @@ class StoresMapCubit extends Cubit<StoresMapState> {
       final chosen = governorates.any((g) => g.id == place)
           ? place
           : governorates.firstOrNull?.id;
+      // A city is only ever shown with its own governorate: a kept or saved
+      // city of another governorate is dropped (whole governorate instead).
       var city = state.city;
+      if (city != null && city.governorateId != chosen) city = null;
       if (city == null && cityId != null && chosen == governorateId) {
         final cities = await listCities(chosen!);
-        city = cities.where((c) => c.id == cityId).firstOrNull;
+        city = cities
+            .where((c) => c.id == cityId && c.governorateId == chosen)
+            .firstOrNull;
       }
       final stores = await _repository.listMapStores(
           governorateId: chosen, cityId: city?.id);
@@ -605,6 +610,8 @@ class StoresMapCubit extends Cubit<StoresMapState> {
   /// Shows another place on the map only; [city] null = whole governorate.
   Future<void> browse(String governorateId, City? city) async {
     final request = ++_request;
+    // Never pair a governorate with another governorate's city.
+    if (city != null && city.governorateId != governorateId) city = null;
     StoresMapState next(LoadStatus status, List<MapStore> stores) =>
         StoresMapState(
           status: status,

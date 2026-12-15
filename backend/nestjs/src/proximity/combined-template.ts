@@ -12,7 +12,7 @@ export const COUNT_PLACEHOLDER = "{count}";
 
 export const DEFAULT_PROXIMITY_COMBINED = {
   title: `${COUNT_PLACEHOLDER} بالقرب منك`,
-  body: `${STORES_PLACEHOLDER}. اضغط لتشوف المتاجر والعروض القريبة.`,
+  body: `${STORES_PLACEHOLDER}. اضغط لعرض المتاجر والعروض القريبة.`,
 };
 
 /**
