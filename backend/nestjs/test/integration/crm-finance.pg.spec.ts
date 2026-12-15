@@ -267,4 +267,34 @@ describePg("CRM and finance against real PostgreSQL", () => {
     // Detection changed no financial data.
     expect(await financialSnapshot()).toEqual(before);
   });
+
+  it("reconciliation follows the settlement rules when monthly and cycle settlements are mixed", async () => {
+    // The store exists before its (backdated) purchases, as in real data.
+    await prisma.store.update({ where: { id: storeIds[0] }, data: { createdAt: new Date(Date.now() - 200 * DAY) } });
+    const c = await customer("أحمد", "+963991000001");
+    // A purchase in the middle of a month that is already over.
+    const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 2, 1));
+    const inOldMonth = await buy(0, c, 100_000);
+    await prisma.loyaltyTransaction.update({ where: { id: inOldMonth }, data: { createdAt: new Date(monthStart.getTime() + 10 * DAY) } });
+    await buy(0, c, 40_000, 2);
+    await buy(0, c, 25_000);
+
+    const monthKey = monthStart.toISOString().slice(0, 7);
+    const monthly = await admin.runMonthlySettlement(adminId, { month: monthKey });
+    expect(monthly.merchants.find((m) => m.storeId === storeIds[0])?.status).toBe("settled");
+    // The cycle settlement leaves out the month that was settled monthly.
+    const cycle = await admin.settleStore(adminId, { storeId: storeIds[0] } as never);
+    expect(cycle).toMatchObject({ transactionCount: 2, totalSalesSyp: 65_000, commissionDueSyp: 6_500 });
+
+    const recon = await finance.reconciliation();
+    expect(recon).toMatchObject({ totalIssues: 0, settlementMismatches: 0, doubleSettledStores: 0 });
+    const summary = await finance.summary({});
+    expect(summary).toMatchObject({ settledCommissionSyp: 16_500, outstandingCommissionSyp: 0 });
+
+    // A tampered settlement total is still detected.
+    await prisma.merchantSettlement.update({ where: { id: cycle.id }, data: { transactionCount: 3 } });
+    const tampered = await finance.reconciliation();
+    expect(tampered.settlementMismatches).toBe(1);
+    expect(tampered.issues[0]).toMatchObject({ kind: "SETTLEMENT_MISMATCH", settlementId: cycle.id });
+  });
 });

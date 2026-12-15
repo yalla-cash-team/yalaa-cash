@@ -9,10 +9,13 @@ VALUES (1, 3.5000, 50000, 25, now());
 INSERT INTO "Governorate" (id, "nameAr", "isActive", "updatedAt")
 SELECT gen_random_uuid(), 'محافظة ' || g, true, now() FROM generate_series(1, 3) g;
 
--- 12 stores, commission 3%–8.5%.
-INSERT INTO "Store" (id, name, category, city, "commissionRate", "governorateId", "updatedAt")
-SELECT gen_random_uuid(), 'متجر ' || s, 'فئة ' || s, 'مدينة', 3 + (s % 12) * 0.5,
-       (SELECT id FROM "Governorate" ORDER BY "nameAr" LIMIT 1 OFFSET (s % 3)), now()
+-- 12 stores, commission 3%–7.95% (two decimals).
+-- Stores exist before their first invoice (created 200 days ago). Rates
+-- have two decimals (3.00, 3.45, 3.90, ...) so exact half-up rounding of the
+-- commission is exercised (e.g. 3,000 x 4.35% = 130.5 -> 131).
+INSERT INTO "Store" (id, name, category, city, "commissionRate", "governorateId", "createdAt", "updatedAt")
+SELECT gen_random_uuid(), 'متجر ' || s, 'فئة ' || s, 'مدينة', 3 + (s % 12) * 0.45,
+       (SELECT id FROM "Governorate" ORDER BY "nameAr" LIMIT 1 OFFSET (s % 3)), now() - interval '200 days', now()
 FROM generate_series(1, 12) s;
 
 -- One merchant owner per store, one admin.

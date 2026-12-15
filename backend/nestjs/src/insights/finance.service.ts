@@ -303,16 +303,44 @@ export class FinanceService {
       }
     }
 
-    // (c) Each settlement against the purchases of its period, and purchases
-    // covered by more than one settled settlement.
+    // (c) Each settlement against the purchases it covers, and purchases
+    // covered by more than one settled settlement. Coverage replays the
+    // settlement rules in the order settlements were made, per store:
+    //  - a CYCLE settlement covers purchases since the previous cycle
+    //    settlement, except months already settled monthly before it;
+    //  - a MONTHLY settlement covers its calendar month from the later of
+    //    the month start and the previous cycle settlement.
+    const COVERAGE = Prisma.sql`
+      WITH s AS (
+        SELECT m."id", m."storeId", m."kind", m."periodStart", m."periodEnd", m."settledAt",
+               m."transactionCount", m."totalSalesSyp", m."commissionDueSyp",
+               (SELECT MAX(c."settledAt") FROM "MerchantSettlement" c
+                 WHERE c."storeId" = m."storeId" AND c."kind" = 'CYCLE' AND c."status" = 'SETTLED'
+                   AND c."settledAt" < m."settledAt") AS "previousCycle"
+        FROM "MerchantSettlement" m WHERE m."status" = 'SETTLED'
+      ),
+      cover AS (
+        SELECT s."id" AS "settlementId", t."id" AS "transactionId", t."storeId", t."amountSyp", t."commissionAmountSyp"
+        FROM s JOIN "LoyaltyTransaction" t ON t."storeId" = s."storeId"
+        WHERE (s."kind" = 'MONTHLY'
+                AND t."createdAt" >= GREATEST(s."periodStart", COALESCE(s."previousCycle", s."periodStart"))
+                AND t."createdAt" < s."periodEnd")
+           OR (s."kind" = 'CYCLE'
+                AND t."createdAt" < s."periodEnd"
+                AND (s."previousCycle" IS NULL OR t."createdAt" >= s."previousCycle")
+                AND NOT EXISTS (
+                  SELECT 1 FROM "MerchantSettlement" mm
+                  WHERE mm."storeId" = s."storeId" AND mm."kind" = 'MONTHLY' AND mm."status" = 'SETTLED'
+                    AND mm."settledAt" < s."settledAt"
+                    AND t."createdAt" >= mm."periodStart" AND t."createdAt" < mm."periodEnd"))
+      )`;
     const settlementRows = await this.prisma.$queryRaw<{ id: string; storeId: string; kind: string; count: number; sales: bigint; commission: bigint; realCount: bigint; realSales: bigint | null; realCommission: bigint | null }[]>(Prisma.sql`
+      ${COVERAGE}
       SELECT s."id", s."storeId", s."kind"::text AS "kind", s."transactionCount" AS "count", s."totalSalesSyp" AS "sales",
              s."commissionDueSyp" AS "commission",
-             COUNT(t."id") AS "realCount", SUM(t."amountSyp") AS "realSales", SUM(t."commissionAmountSyp") AS "realCommission"
-      FROM "MerchantSettlement" s
-      LEFT JOIN "LoyaltyTransaction" t ON t."storeId" = s."storeId" AND t."createdAt" >= s."periodStart" AND t."createdAt" < s."periodEnd"
-      WHERE s."status" = 'SETTLED'
-      GROUP BY s."id"`);
+             COUNT(c."transactionId") AS "realCount", SUM(c."amountSyp") AS "realSales", SUM(c."commissionAmountSyp") AS "realCommission"
+      FROM s LEFT JOIN cover c ON c."settlementId" = s."id"
+      GROUP BY s."id", s."storeId", s."kind", s."transactionCount", s."totalSalesSyp", s."commissionDueSyp"`);
     for (const s of settlementRows) {
       if (n(s.count) !== n(s.realCount) || n(s.sales) !== n(s.realSales) || n(s.commission) !== n(s.realCommission)) {
         issues.push({
@@ -327,12 +355,10 @@ export class FinanceService {
         });
       }
     }
-    const doubled = await this.prisma.$queryRaw<{ id: string; storeId: string; customerId: string; covers: bigint }[]>(Prisma.sql`
-      SELECT t."id", t."storeId", t."customerId", COUNT(s."id") AS "covers"
-      FROM "LoyaltyTransaction" t JOIN "MerchantSettlement" s
-        ON s."storeId" = t."storeId" AND s."status" = 'SETTLED'
-       AND t."createdAt" >= s."periodStart" AND t."createdAt" < s."periodEnd"
-      GROUP BY t."id" HAVING COUNT(s."id") > 1`);
+    const doubled = await this.prisma.$queryRaw<{ id: string; storeId: string; covers: bigint }[]>(Prisma.sql`
+      ${COVERAGE}
+      SELECT c."transactionId" AS "id", c."storeId", COUNT(*) AS "covers"
+      FROM cover c GROUP BY c."transactionId", c."storeId" HAVING COUNT(*) > 1`);
     if (doubled.length) {
       const byStore = new Map<string, string[]>();
       for (const d of doubled) byStore.set(d.storeId, [...(byStore.get(d.storeId) ?? []), d.id]);
