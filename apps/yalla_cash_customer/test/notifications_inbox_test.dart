@@ -148,7 +148,7 @@ void main() {
       await tester.pageBack();
       await settle(tester);
     }
-    expect(find.text('لا توجد إشعارات جديدة'), findsOneWidget);
+    expect(find.text('ما في إشعارات جديدة'), findsOneWidget);
     await tester.pageBack();
     await settle(tester);
     expect(dot(), findsNothing);
@@ -197,15 +197,15 @@ void main() {
     ));
     await tester.pump();
     expect(find.byKey(const ValueKey('inbox-loading')), findsOneWidget);
-    expect(find.bySemanticsLabel('جارٍ تحميل الإشعارات'), findsOneWidget);
+    expect(find.bySemanticsLabel('عم نحمّل الإشعارات'), findsOneWidget);
 
     final hold = repository.holdList!;
     repository.holdList = null;
     hold.complete();
     await settle(tester);
-    expect(find.text('تعذر تحميل الإشعارات'), findsOneWidget);
+    expect(find.text('ما قدرنا نحمّل الإشعارات'), findsOneWidget);
 
-    await tester.tap(find.text('إعادة المحاولة'));
+    await tester.tap(find.text('جرّب كمان مرة'));
     await settle(tester);
     expect(find.text('خبر جديد'), findsOneWidget);
     semantics.dispose();

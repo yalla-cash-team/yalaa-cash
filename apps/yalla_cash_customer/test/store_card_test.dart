@@ -430,7 +430,7 @@ void main() {
         (tester) async {
       await _pumpHome(tester, stores: const []);
       expect(_storeCard, findsNothing);
-      expect(find.text('لا توجد محلات متاحة حالياً'), findsOneWidget);
+      expect(find.text('ما في محلات متاحة هلأ'), findsOneWidget);
     });
 
     testWidgets(

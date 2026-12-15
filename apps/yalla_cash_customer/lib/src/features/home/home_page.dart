@@ -82,13 +82,13 @@ class CustomerHomePage extends StatelessWidget {
         customer.cityId != null
             ? const YcEmptyState(
                 icon: Icons.storefront_outlined,
-                title: 'لا توجد محلات في مدينتك حالياً',
+                title: 'لسا ما في محلات بمدينتك',
                 description:
-                    'نعمل على إضافة شركاء جدد قريباً. يمكنك تغيير المدينة من القائمة الجانبية.',
+                    'عم نضيف شركاء جداد قريباً. فيك تغيّر المدينة من القائمة الجانبية.',
               )
             : const YcEmptyState(
                 icon: Icons.storefront_outlined,
-                title: 'لا توجد محلات متاحة حالياً',
+                title: 'ما في محلات متاحة هلأ',
               ),
     ];
     // One gentle entrance for the page, played when Home is first built. It

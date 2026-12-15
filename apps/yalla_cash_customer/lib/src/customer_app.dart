@@ -274,14 +274,14 @@ String _formatTime(DateTime value) {
 }
 
 String _customerFailureMessage(YallaCashFailure? failure) {
-  if (failure == null) return 'تعذر إكمال العملية. حاول مرة أخرى.';
+  if (failure == null) return 'ما قدرنا نكمّل العملية. جرّب كمان مرة.';
   if (failure.statusCode == 401 || failure.code == 'unauthorized') {
-    return 'انتهت الجلسة. سجّل الدخول مرة أخرى.';
+    return 'انتهت الجلسة. سجّل دخولك من جديد.';
   }
   if (failure.code == 'network_error') {
-    return 'تعذر الاتصال بالخادم. تحقق من الشبكة وحاول مجدداً.';
+    return 'ما قدرنا نتصل بالخادم. تأكد من النت وجرّب كمان مرة.';
   }
   final message = failure.message.trim();
-  if (message.isEmpty) return 'تعذر إكمال العملية. حاول مرة أخرى.';
+  if (message.isEmpty) return 'ما قدرنا نكمّل العملية. جرّب كمان مرة.';
   return message;
 }

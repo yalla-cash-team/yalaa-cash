@@ -241,7 +241,7 @@ class YcBalanceHero extends StatelessWidget {
         children: [
           Flexible(
             child: Text(
-              'تعذر تحميل الرصيد',
+              'ما قدرنا نحمّل الرصيد',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onHero,
                 fontWeight: FontWeight.w700,
@@ -252,7 +252,7 @@ class YcBalanceHero extends StatelessWidget {
             TextButton(
               onPressed: onRetry,
               style: TextButton.styleFrom(foregroundColor: colors.onHero),
-              child: const Text('إعادة المحاولة'),
+              child: const Text('جرّب كمان مرة'),
             ),
         ],
       );
@@ -585,10 +585,10 @@ class YcErrorState extends StatelessWidget {
   const YcErrorState({
     required this.title,
     super.key,
-    this.description = 'تحقق من اتصالك ثم حاول مرة أخرى.',
+    this.description = 'تأكد من اتصالك وجرّب كمان مرة.',
     this.icon = Icons.cloud_off_rounded,
     this.onRetry,
-    this.retryLabel = 'إعادة المحاولة',
+    this.retryLabel = 'جرّب كمان مرة',
   });
 
   final String title;

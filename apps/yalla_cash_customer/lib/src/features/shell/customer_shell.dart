@@ -440,7 +440,7 @@ class _CustomerShellState extends State<CustomerShell> {
                       } catch (_) {
                         if (cityContext.mounted) {
                           cityMessenger.showSnackBar(const SnackBar(
-                              content: Text('تعذر حفظ المدينة المختارة.')));
+                              content: Text('ما قدرنا نحفظ المدينة.')));
                         }
                       }
                     },
@@ -453,7 +453,7 @@ class _CustomerShellState extends State<CustomerShell> {
             } catch (_) {
               if (context.mounted) {
                 messenger.showSnackBar(const SnackBar(
-                    content: Text('تعذر حفظ المحافظة المختارة.')));
+                    content: Text('ما قدرنا نحفظ المحافظة.')));
               }
             }
           },
@@ -529,7 +529,7 @@ class _ShareAppSheetState extends State<_ShareAppSheet> {
       // The server still grants the reward only once per account.
       if (shared.status == ShareResultStatus.dismissed) {
         messenger.showSnackBar(
-            const SnackBar(content: Text('لم تكتمل عملية المشاركة.')));
+            const SnackBar(content: Text('ما كملت المشاركة.')));
         return;
       }
       final reward = await widget.cubit.claimShareReward();
@@ -542,10 +542,10 @@ class _ShareAppSheetState extends State<_ShareAppSheet> {
 
   String _rewardMessage(ShareRewardResult? reward) => switch (reward?.status) {
         'granted' =>
-          'شكراً لمشاركتك! أضفنا ${reward!.pointsAwarded} نقطة إلى رصيدك.',
-        'already_claimed' => 'حصلت على مكافأة المشاركة من قبل.',
-        'disabled' => 'مكافأة المشاركة غير متاحة حالياً.',
-        _ => 'تعذر تسجيل المكافأة الآن. حاول لاحقاً.',
+          'شكراً عالمشاركة! ضفنالك ${reward!.pointsAwarded} نقطة على رصيدك.',
+        'already_claimed' => 'أخدت مكافأة المشاركة من قبل.',
+        'disabled' => 'مكافأة المشاركة مو متاحة هلأ.',
+        _ => 'ما قدرنا نسجّل المكافأة هلأ. جرّب بعدين.',
       };
 
   @override
@@ -572,14 +572,14 @@ class _ShareAppSheetState extends State<_ShareAppSheet> {
             ),
             const SizedBox(height: 16),
             Text(
-              'ادعُ أصدقاءك واربح نقاط',
+              'ادعي رفقاتك واربح نقاط',
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             Text(
-              'شارك تطبيق يلا كاش مع أصدقائك. تحصل على نقاط مكافأة عند مشاركتك الأولى، وتُمنح المكافأة مرة واحدة لكل حساب.',
+              'شارك تطبيق يلا كاش مع رفقاتك. بتاخد نقاط مكافأة أول مرة بتشارك فيها، والمكافأة مرة وحدة لكل حساب.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
             ),
@@ -592,7 +592,7 @@ class _ShareAppSheetState extends State<_ShareAppSheet> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.share_rounded),
-              label: Text(_sharing ? 'جارٍ المشاركة...' : 'شارك الآن'),
+              label: Text(_sharing ? 'عم نشارك...' : 'شارك هلأ'),
               style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(52)),
             ),

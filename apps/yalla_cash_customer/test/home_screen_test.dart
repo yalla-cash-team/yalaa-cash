@@ -390,7 +390,7 @@ void main() {
         (tester) async {
       await _pump(tester, points: _points(10), stores: const []);
       expect(find.byType(YcEmptyState), findsOneWidget);
-      expect(find.text('لا توجد محلات متاحة حالياً'), findsOneWidget);
+      expect(find.text('ما في محلات متاحة هلأ'), findsOneWidget);
     });
   });
 

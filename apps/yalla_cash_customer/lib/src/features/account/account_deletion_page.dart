@@ -130,7 +130,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               key: const Key('account-deletion-error'),
               message: _error!,
               tone: YcTone.danger,
-              actionLabel: 'إعادة المحاولة',
+              actionLabel: 'جرّب كمان مرة',
               onAction: () => unawaited(status == null ? _load() : _request()),
             ),
             gap,

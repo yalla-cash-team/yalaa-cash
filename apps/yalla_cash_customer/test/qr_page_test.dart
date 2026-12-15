@@ -240,11 +240,11 @@ void main() {
       final token = _token();
       await _pump(tester, token: token);
       expect(find.text('أحمد الحسن'), findsOneWidget);
-      expect(find.text('ينتهي في ${_hhmm(token.expiresAt)}'), findsOneWidget);
-      expect(find.text('كيف تجمع نقاطك؟'), findsOneWidget);
+      expect(find.text('بينتهي الساعة ${_hhmm(token.expiresAt)}'), findsOneWidget);
+      expect(find.text('كيف بتجمّع نقاطك؟'), findsOneWidget);
       expect(
         find.text(
-            'أبرز الكود للكاشير عند الدفع. ستُضاف نقاطك تلقائياً بعد تسجيل الفاتورة.'),
+            'فرجي الكود للكاشير وقت الدفع، ونقاطك بتنضاف تلقائياً بعد تسجيل الفاتورة.'),
         findsOneWidget,
       );
       await _dispose(tester);
@@ -268,7 +268,7 @@ void main() {
       await _pump(tester);
       expect(find.byType(QrImageView), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.textContaining('ينتهي في'), findsNothing);
+      expect(find.textContaining('بينتهي الساعة'), findsNothing);
       await _dispose(tester);
     });
 
@@ -279,11 +279,11 @@ void main() {
         failure:
             const YallaCashFailure(code: 'network_error', message: 'offline'),
       );
-      expect(find.text('تعذر الاتصال بالخادم. تحقق من الشبكة وحاول مجدداً.'),
+      expect(find.text('ما قدرنا نتصل بالخادم. تأكد من النت وجرّب كمان مرة.'),
           findsOneWidget);
       final before = repo.issued;
       await tester.pump(); // let the initial request settle
-      await tester.tap(find.text('إعادة المحاولة'));
+      await tester.tap(find.text('جرّب كمان مرة'));
       await tester.pump();
       expect(repo.issued, greaterThanOrEqualTo(before));
       await _dispose(tester);
@@ -340,7 +340,7 @@ void main() {
   group('instruction card', () {
     final icon = find.byIcon(Icons.qr_code_scanner_rounded);
     final card = find.ancestor(
-      of: find.text('كيف تجمع نقاطك؟'),
+      of: find.text('كيف بتجمّع نقاطك؟'),
       matching: find.byWidgetPredicate(
           (w) => w.runtimeType.toString() == '_QrInstructionCard'),
     );
@@ -348,10 +348,10 @@ void main() {
     testWidgets('shows the exact approved title and description',
         (tester) async {
       await _pump(tester, token: _token());
-      expect(find.text('كيف تجمع نقاطك؟'), findsOneWidget);
+      expect(find.text('كيف بتجمّع نقاطك؟'), findsOneWidget);
       expect(
         find.text(
-            'أبرز الكود للكاشير عند الدفع. ستُضاف نقاطك تلقائياً بعد تسجيل الفاتورة.'),
+            'فرجي الكود للكاشير وقت الدفع، ونقاطك بتنضاف تلقائياً بعد تسجيل الفاتورة.'),
         findsOneWidget,
       );
       expect(icon, findsOneWidget);
@@ -365,7 +365,7 @@ void main() {
       // The badge container, not the glyph itself (which sits centred
       // inside the badge), is what visually top-aligns with the title.
       final badgeTop = tester.getTopLeft(find.byType(YcIconBadge)).dy;
-      final titleTop = tester.getTopLeft(find.text('كيف تجمع نقاطك؟')).dy;
+      final titleTop = tester.getTopLeft(find.text('كيف بتجمّع نقاطك؟')).dy;
       expect(badgeTop, closeTo(titleTop, 6));
       await _dispose(tester);
     });
@@ -375,7 +375,7 @@ void main() {
         'too', (tester) async {
       await _pump(tester, token: _token());
       final iconCenter = tester.getCenter(icon).dx;
-      final titleLeft = tester.getTopLeft(find.text('كيف تجمع نقاطك؟')).dx;
+      final titleLeft = tester.getTopLeft(find.text('كيف بتجمّع نقاطك؟')).dx;
       // The icon is to the right of the text block's own start edge.
       expect(iconCenter, greaterThan(titleLeft));
       final cardRight = tester.getRect(card).right;
@@ -388,10 +388,10 @@ void main() {
         'title is smaller/lighter than the balance card\'s hero '
         'figure and heavier than the description', (tester) async {
       await _pump(tester, token: _token());
-      final title = tester.widget<Text>(find.text('كيف تجمع نقاطك؟')).style!;
+      final title = tester.widget<Text>(find.text('كيف بتجمّع نقاطك؟')).style!;
       final description = tester
           .widget<Text>(find.text(
-              'أبرز الكود للكاشير عند الدفع. ستُضاف نقاطك تلقائياً بعد تسجيل الفاتورة.'))
+              'فرجي الكود للكاشير وقت الدفع، ونقاطك بتنضاف تلقائياً بعد تسجيل الفاتورة.'))
           .style!;
       expect(title.fontSize, lessThanOrEqualTo(16));
       expect((title.fontWeight?.value ?? 0),
@@ -406,7 +406,7 @@ void main() {
       await _pump(tester, token: token);
       final qr = tester.widget<QrImageView>(find.byType(QrImageView));
       expect(qr.size, 210);
-      expect(find.text('ينتهي في ${_hhmm(token.expiresAt)}'), findsOneWidget);
+      expect(find.text('بينتهي الساعة ${_hhmm(token.expiresAt)}'), findsOneWidget);
       await _dispose(tester);
     });
 
@@ -414,7 +414,7 @@ void main() {
       testWidgets('$b: renders cleanly', (tester) async {
         await _pump(tester, token: _token(), brightness: b);
         expect(tester.takeException(), isNull);
-        expect(find.text('كيف تجمع نقاطك؟'), findsOneWidget);
+        expect(find.text('كيف بتجمّع نقاطك؟'), findsOneWidget);
         await _dispose(tester);
       });
     }
@@ -424,7 +424,7 @@ void main() {
         testWidgets('${w}dp x$scale: no overflow', (tester) async {
           await _pump(tester, token: _token(), width: w, scale: scale);
           expect(tester.takeException(), isNull);
-          expect(find.text('كيف تجمع نقاطك؟'), findsOneWidget);
+          expect(find.text('كيف بتجمّع نقاطك؟'), findsOneWidget);
           await _dispose(tester);
         });
       }

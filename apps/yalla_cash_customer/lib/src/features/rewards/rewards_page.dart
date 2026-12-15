@@ -133,7 +133,7 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
                     canSubmitCash
                 ? null
                 : requested <= 0
-                    ? 'أدخل عدداً صحيحاً أكبر من صفر'
+                    ? 'دخّل عدد صحيح أكبر من صفر'
                     : 'العدد أكبر من رصيدك المتاح';
             return YcCard(
               child: Column(
@@ -153,7 +153,7 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
                       suffixText: 'نقطة',
                       errorText: cashError,
                       helperText: available == null
-                          ? 'يتاح الإرسال بعد تحميل رصيدك المتاح'
+                          ? 'فيك تبعت الطلب بعد ما يتحمّل رصيدك المتاح'
                           : cashError == null
                               ? 'الحد الأقصى ${formatNumber(available)} نقطة'
                               : null,
@@ -171,7 +171,7 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
                             dimension: 20,
                             child: CircularProgressIndicator(strokeWidth: 2.4),
                           )
-                        : const Text('إرسال طلب الاستبدال'),
+                        : const Text('ابعت طلب الاستبدال'),
                   ),
                 ],
               ),
@@ -184,8 +184,8 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
         if (failed)
           YcEmptyState(
             icon: Icons.cloud_off_rounded,
-            title: 'تعذر تحميل المنتجات',
-            actionLabel: 'إعادة المحاولة',
+            title: 'ما قدرنا نحمّل المنتجات',
+            actionLabel: 'جرّب كمان مرة',
             onAction: widget.cubit.refresh,
           )
         else if (loading)
@@ -193,7 +193,7 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
         else if (widget.state.products.isEmpty)
           const YcEmptyState(
             icon: Icons.redeem_outlined,
-            title: 'لا توجد منتجات متاحة حالياً',
+            title: 'ما في منتجات متاحة هلأ',
           )
         else
           ...widget.state.products.map((product) {
@@ -265,7 +265,7 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
     cashPointsController.clear();
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('تم إرسال الطلب، وبانتظار محاسبة الإدارة.')),
+      const SnackBar(content: Text('انبعت طلبك، وناطر الإدارة تحاسبه.')),
     );
   }
 
@@ -291,7 +291,7 @@ class _CustomerRewardsPageState extends State<CustomerRewardsPage> {
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تم طلب «${product.name}» بنجاح.')));
+        SnackBar(content: Text('طلبت «${product.name}» بنجاح.')));
   }
 
   double _pointValueSyp(List<CashRedemptionRequest> requests) {
@@ -588,7 +588,7 @@ class _PhoneNumberDialogState extends State<_PhoneNumberDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('رقم الهاتف'),
+        title: const Text('رقم الموبايل'),
         content: TextField(
             controller: controller,
             keyboardType: TextInputType.phone,

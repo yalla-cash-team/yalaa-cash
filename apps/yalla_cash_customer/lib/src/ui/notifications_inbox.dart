@@ -7,11 +7,11 @@ import 'package:yalla_cash_customer/src/ui/components.dart';
 import 'package:yalla_cash_customer/src/ui/premium.dart';
 import 'package:yalla_cash_customer/src/ui/tokens.dart';
 
-/// "الآن", "قبل 5 دقيقة", "قبل 3 ساعة", else the local date.
+/// "هلأ", "قبل 5 دقيقة", "قبل 3 ساعة", else the local date.
 String formatNotificationTime(DateTime at, {DateTime? now}) {
   final local = at.toLocal();
   final diff = (now ?? DateTime.now()).difference(local);
-  if (diff.inMinutes < 1) return 'الآن';
+  if (diff.inMinutes < 1) return 'هلأ';
   if (diff.inMinutes < 60) return 'قبل ${diff.inMinutes} دقيقة';
   if (diff.inHours < 24) return 'قبل ${diff.inHours} ساعة';
   return '${local.day}/${local.month}/${local.year}';
@@ -47,7 +47,7 @@ class _CustomerNotificationsPageState extends State<CustomerNotificationsPage> {
     )));
     if (!await marking && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('تعذر تحديث حالة الإشعار. سيبقى غير مقروء.'),
+        content: Text('ما قدرنا نحدّث حالة الإشعار. رح يضل غير مقروء.'),
       ));
     }
   }
@@ -94,13 +94,13 @@ class _CustomerNotificationsPageState extends State<CustomerNotificationsPage> {
               LoadStatus.initial || LoadStatus.loading => const YcSkeleton.card(
                   key: ValueKey('inbox-loading'),
                   rows: 2,
-                  label: 'جارٍ تحميل الإشعارات',
+                  label: 'عم نحمّل الإشعارات',
                 ),
               LoadStatus.failure => YcCard(
                   key: const ValueKey('inbox-error'),
                   child: YcErrorState(
                     icon: Icons.wifi_off_rounded,
-                    title: 'تعذر تحميل الإشعارات',
+                    title: 'ما قدرنا نحمّل الإشعارات',
                     description:
                         inboxFailureMessage(state.notificationsFailure),
                     onRetry: retry,
@@ -110,8 +110,8 @@ class _CustomerNotificationsPageState extends State<CustomerNotificationsPage> {
                   key: ValueKey('inbox-empty'),
                   child: YcEmptyState(
                     icon: Icons.notifications_none_rounded,
-                    title: 'لا توجد إشعارات جديدة',
-                    description: 'ستظهر هنا إشعارات يلا كاش الجديدة.',
+                    title: 'ما في إشعارات جديدة',
+                    description: 'إشعارات يلا كاش الجديدة رح تطلع هون.',
                   ),
                 ),
             },
@@ -128,9 +128,9 @@ class _CustomerNotificationsPageState extends State<CustomerNotificationsPage> {
         (_) => Padding(
               padding: const EdgeInsets.only(bottom: YcSpace.sm),
               child: YcInlineBanner(
-                message: 'تعذر تحديث الإشعارات.',
+                message: 'ما قدرنا نحدّث الإشعارات.',
                 tone: YcTone.danger,
-                actionLabel: 'إعادة المحاولة',
+                actionLabel: 'جرّب كمان مرة',
                 onAction: retry,
               ),
             ),
@@ -171,7 +171,7 @@ const _inboxMonths = [
   'كانون الأول',
 ];
 
-/// Day heading for a notification: "اليوم", "أمس", or the local date
+/// Day heading for a notification: "اليوم", "مبارح", or the local date
 /// ("12 تشرين الثاني 2026").
 String notificationDayLabel(DateTime at, {DateTime? now}) {
   final local = at.toLocal();
@@ -180,7 +180,7 @@ String notificationDayLabel(DateTime at, {DateTime? now}) {
   final current = DateTime(today.year, today.month, today.day);
   final days = current.difference(day).inDays;
   if (days <= 0) return 'اليوم';
-  if (days == 1) return 'أمس';
+  if (days == 1) return 'مبارح';
   return '${local.day} ${_inboxMonths[local.month - 1]} ${local.year}';
 }
 
@@ -189,12 +189,12 @@ String notificationDayLabel(DateTime at, {DateTime? now}) {
 String inboxFailureMessage(YallaCashFailure? failure) {
   if (failure != null &&
       (failure.statusCode == 401 || failure.code == 'unauthorized')) {
-    return 'انتهت الجلسة. سجّل الدخول مرة أخرى.';
+    return 'انتهت الجلسة. سجّل دخولك من جديد.';
   }
   if (failure?.code == 'network_error') {
-    return 'تعذر الاتصال بالخادم. تحقق من الشبكة وحاول مجدداً.';
+    return 'ما قدرنا نتصل بالخادم. تأكد من النت وجرّب كمان مرة.';
   }
-  return 'تحقق من اتصالك ثم حاول مجدداً.';
+  return 'تأكد من اتصالك وجرّب كمان مرة.';
 }
 
 /// Quiet day heading between groups of notifications.

@@ -210,7 +210,7 @@ void main() {
     await _frames(tester);
     expect(find.text('سؤالي السري'), findsOneWidget);
 
-    await tester.tap(find.text('تواصل مع الدعم عبر واتساب'));
+    await tester.tap(find.text('احكي مع الدعم على واتساب'));
     await _frames(tester);
     expect(launched, [_whatsApp]);
 

@@ -164,7 +164,7 @@ void main() {
           expect(menu.dx - w / 2, closeTo(w / 2 - bell.dx, .5));
           expect(menu.dy, closeTo(bell.dy, .5));
           // The greeting row is below the 64dp toolbar, right-aligned.
-          final greeting = tester.getRect(find.text('مرحباً'));
+          final greeting = tester.getRect(find.text('أهلين'));
           expect(greeting.top, greaterThanOrEqualTo(64));
           expect(greeting.right, closeTo(w - YcSpace.gutter, 1));
           expect(tester.getSize(find.byType(AppBar)).height, 64 + 34);
@@ -233,14 +233,14 @@ void main() {
       await tester.pumpWidget(_app(const Scaffold(
         appBar: CustomerAppBar(firstName: 'أحمد', showGreeting: false),
       )));
-      expect(find.text('مرحباً'), findsNothing);
+      expect(find.text('أهلين'), findsNothing);
       expect(tester.getSize(find.byType(AppBar)).height, 64);
       expect(find.byTooltip('الإشعارات'), findsOneWidget);
     });
 
     testWidgets('empty name shows only the greeting', (tester) async {
       await tester.pumpWidget(_app(const _Harness(name: '  ')));
-      expect(find.text('مرحباً'), findsOneWidget);
+      expect(find.text('أهلين'), findsOneWidget);
     });
 
     testWidgets('header text scale is capped at 1.4x', (tester) async {
@@ -322,7 +322,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(CustomerNotificationsPage), findsOneWidget);
         expect(find.text('الإشعارات'), findsOneWidget);
-        expect(find.text('لا توجد إشعارات جديدة'), findsOneWidget);
+        expect(find.text('ما في إشعارات جديدة'), findsOneWidget);
         expect(find.byType(ListTile), findsNothing);
         expect(tester.takeException(), isNull);
         await tester.pageBack();
@@ -338,7 +338,7 @@ void main() {
       await tester.tap(find.byTooltip('الإشعارات'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('لا توجد إشعارات جديدة'), findsOneWidget);
+      expect(find.text('ما في إشعارات جديدة'), findsOneWidget);
     });
   });
 
@@ -423,16 +423,16 @@ void main() {
       await open(tester);
       for (final t in [
         'التفضيلات',
-        'تغيير المحافظة',
+        'غيّر المحافظة',
         'نينوى',
         'الوضع الداكن',
         'اللغة',
         'العربية',
         'الدعم والمشاركة',
-        'تواصل معنا',
+        'احكي معنا',
         'سياسة الخصوصية',
         'قيّم التطبيق',
-        'ادعُ أصدقاءك واربح نقاط',
+        'ادعي رفقاتك واربح نقاط',
         'الحساب',
         'حذف الحساب',
         'تسجيل الخروج',
@@ -455,7 +455,7 @@ void main() {
               of: row, matching: find.byIcon(Icons.privacy_tip_outlined)),
           findsOneWidget);
       expect(tester.getTopLeft(row).dy,
-          greaterThan(tester.getTopLeft(find.text('تواصل معنا')).dy));
+          greaterThan(tester.getTopLeft(find.text('احكي معنا')).dy));
       expect(privacyPolicyUrl,
           'https://yalla-cash-team.github.io/yalaa-cash/privacy-policy/');
     });
@@ -473,11 +473,11 @@ void main() {
       await tester.pumpWidget(_app(_Harness(calls: calls)));
       await open(tester);
       for (final t in [
-        'تغيير المحافظة',
-        'تواصل معنا',
+        'غيّر المحافظة',
+        'احكي معنا',
         'سياسة الخصوصية',
         'قيّم التطبيق',
-        'ادعُ أصدقاءك واربح نقاط',
+        'ادعي رفقاتك واربح نقاط',
         'حذف الحساب',
         'تسجيل الخروج',
       ]) {
@@ -615,21 +615,21 @@ void main() {
     testWidgets('greeting row shows on Home only and returns with it',
         (tester) async {
       await pumpShell(tester);
-      expect(find.text('مرحباً'), findsOneWidget);
+      expect(find.text('أهلين'), findsOneWidget);
       await tester.tap(find.text('المحفظة'));
       await _settle(tester);
-      expect(find.text('مرحباً'), findsNothing);
+      expect(find.text('أهلين'), findsNothing);
       expect(tester.getSize(find.byType(AppBar)).height, 64);
       await tester.tap(find.text('الرئيسية'));
       await _settle(tester);
-      expect(find.text('مرحباً'), findsOneWidget);
+      expect(find.text('أهلين'), findsOneWidget);
     });
 
     testWidgets('greets the real customer by first name', (tester) async {
       await pumpShell(tester);
       final first = store.currentCustomer!.name.split(' ').first;
       expect(find.text(first), findsOneWidget);
-      expect(find.text('مرحباً'), findsOneWidget);
+      expect(find.text('أهلين'), findsOneWidget);
     });
 
     testWidgets('tab switching preserves Home scroll position and tab state',
@@ -681,7 +681,7 @@ void main() {
       await pumpShell(tester);
       await tester.tap(find.byTooltip('القائمة'));
       await _settle(tester);
-      await tester.tap(find.text('تغيير المحافظة'));
+      await tester.tap(find.text('غيّر المحافظة'));
       await _settle(tester);
       expect(find.byType(GovernorateSelectionScreen), findsOneWidget);
     });
@@ -691,7 +691,7 @@ void main() {
       await pumpShell(tester);
       await tester.tap(find.byTooltip('القائمة'));
       await _settle(tester);
-      await tester.tap(find.text('ادعُ أصدقاءك واربح نقاط'));
+      await tester.tap(find.text('ادعي رفقاتك واربح نقاط'));
       await _settle(tester);
       expect(find.byType(BottomSheet), findsOneWidget);
       expect(find.text('إعدادات الحساب').hitTestable(), findsNothing);

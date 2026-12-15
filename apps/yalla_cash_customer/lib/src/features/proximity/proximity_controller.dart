@@ -197,11 +197,11 @@ class ProximityController extends ChangeNotifier {
   /// One line for the settings page and the side menu: "on" only when it
   /// really works.
   String get summary {
-    if (!_config.enabled) return 'الميزة متوقفة حالياً من يلا كاش';
-    if (!_status.enabled) return 'متوقفة';
-    if (!_status.permitted) return 'لا تعمل: ينقصها إذن من الهاتف';
-    if (!_status.locationServices) return 'لا تعمل: خدمة الموقع متوقفة';
-    if (!_status.hasSettings) return 'ستبدأ عند توفر الإنترنت';
+    if (!_config.enabled) return 'الميزة موقّفة هلأ من يلا كاش';
+    if (!_status.enabled) return 'موقّفة';
+    if (!_status.permitted) return 'ما عم تشتغل: ناقصها إذن من الموبايل';
+    if (!_status.locationServices) return 'ما عم تشتغل: خدمة الموقع مسكّرة';
+    if (!_status.hasSettings) return 'رح تشتغل لما يرجع النت';
     return 'مفعّلة';
   }
 

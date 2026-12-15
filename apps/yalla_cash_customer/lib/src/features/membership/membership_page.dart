@@ -69,14 +69,14 @@ class _CustomerMembershipPageState extends State<CustomerMembershipPage> {
           YcCard(
             key: const ValueKey('membership-error'),
             child: YcErrorState(
-              title: 'تعذر تحميل مستواك',
+              title: 'ما قدرنا نحمّل مستواك',
               description: _failureMessage(state.failure),
               onRetry: retry,
             ),
           )
         else
           const YcSkeleton(
-              key: ValueKey('membership-loading'), label: 'جارٍ تحميل مستواك'),
+              key: ValueKey('membership-loading'), label: 'عم نحمّل مستواك'),
       ];
     }
     if (!status.enabled) {
@@ -85,8 +85,8 @@ class _CustomerMembershipPageState extends State<CustomerMembershipPage> {
           key: ValueKey('membership-disabled'),
           child: YcEmptyState(
             icon: Icons.workspace_premium_outlined,
-            title: 'برنامج مستويات العضوية غير متاح حالياً',
-            description: 'ستظهر هنا تفاصيل مستواك عند تفعيل البرنامج.',
+            title: 'برنامج مستويات العضوية مو متاح هلأ',
+            description: 'تفاصيل مستواك رح تطلع هون لما يتفعّل البرنامج.',
           ),
         ),
       ];
@@ -96,9 +96,9 @@ class _CustomerMembershipPageState extends State<CustomerMembershipPage> {
       if (state.load == MembershipLoad.loading) const LinearProgressIndicator(),
       if (state.load == MembershipLoad.failure)
         YcInlineBanner(
-          message: 'تعذر تحديث مستواك.',
+          message: 'ما قدرنا نحدّث مستواك.',
           tone: YcTone.danger,
-          actionLabel: 'إعادة المحاولة',
+          actionLabel: 'جرّب كمان مرة',
           onAction: retry,
         ),
       _LevelHero(status: status),
@@ -125,15 +125,15 @@ class _CustomerMembershipPageState extends State<CustomerMembershipPage> {
 String _failureMessage(YallaCashFailure? failure) {
   if (failure != null &&
       (failure.statusCode == 401 || failure.code == 'unauthorized')) {
-    return 'انتهت الجلسة. سجّل الدخول مرة أخرى.';
+    return 'انتهت الجلسة. سجّل دخولك من جديد.';
   }
   if (failure?.statusCode == 429) {
-    return 'طلبات كثيرة خلال وقت قصير. حاول بعد دقيقة.';
+    return 'طلبات كتير بوقت قصير. جرّب بعد دقيقة.';
   }
   if (failure?.code == 'network_error') {
-    return 'تعذر الاتصال بالخادم. تحقق من الشبكة وحاول مجدداً.';
+    return 'ما قدرنا نتصل بالخادم. تأكد من النت وجرّب كمان مرة.';
   }
-  return 'تحقق من اتصالك ثم حاول مجدداً.';
+  return 'تأكد من اتصالك وجرّب كمان مرة.';
 }
 
 String _syp(int value) => '${formatNumber(value)} ل.س';
@@ -200,7 +200,7 @@ class _LevelHero extends StatelessWidget {
                 Text('مستواك الحالي', style: YcType.meta(context)),
                 const SizedBox(height: YcSpace.xxs),
                 Text(
-                  level?.nameAr ?? 'لم تصل إلى مستوى بعد',
+                  level?.nameAr ?? 'لسا ما وصلت لمستوى',
                   style: YcType.title(context),
                 ),
                 if (level != null && since != null)
@@ -240,9 +240,9 @@ class _NextLevelCard extends StatelessWidget {
         child: YcEmptyState(
           icon: Icons.emoji_events_rounded,
           tone: YcTone.success,
-          title: 'وصلت إلى أعلى مستوى',
+          title: 'وصلت لأعلى مستوى',
           description:
-              'حافظ على نشاطك خلال فترة التقييم للبقاء في هذا المستوى.',
+              'ضلّك نشيط خلال فترة التقييم لتبقى بهالمستوى.',
         ),
       );
     }

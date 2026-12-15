@@ -179,7 +179,7 @@ Future<({YallaCashStore store, _RecordingRepo repo})> _pumpRewards(
   return (store: store, repo: repo);
 }
 
-final _submit = find.widgetWithText(FilledButton, 'إرسال طلب الاستبدال');
+final _submit = find.widgetWithText(FilledButton, 'ابعت طلب الاستبدال');
 bool _enabled(WidgetTester tester, Finder button) =>
     tester.widget<ButtonStyleButton>(button).onPressed != null;
 
@@ -359,24 +359,24 @@ void main() {
       await pumpWallet(tester);
       // Three sections: transactions, cash requests, product requests.
       expect(find.byType(YcEmptyState), findsNWidgets(3));
-      expect(find.text('لا توجد عمليات حتى الآن'), findsOneWidget);
-      expect(find.text('لا توجد طلبات سحب بعد'), findsOneWidget);
-      expect(find.text('لا توجد طلبات استبدال بعد'), findsOneWidget);
+      expect(find.text('لسا ما في عمليات'), findsOneWidget);
+      expect(find.text('لسا ما في طلبات سحب'), findsOneWidget);
+      expect(find.text('لسا ما في طلبات استبدال'), findsOneWidget);
     });
 
     testWidgets('loading shows placeholders, never a false empty message',
         (tester) async {
       await pumpWallet(tester, loading: true);
       expect(find.byType(YcSkeleton), findsNWidgets(3));
-      expect(find.text('لا توجد عمليات حتى الآن'), findsNothing);
-      expect(find.text('لا توجد طلبات سحب بعد'), findsNothing);
+      expect(find.text('لسا ما في عمليات'), findsNothing);
+      expect(find.text('لسا ما في طلبات سحب'), findsNothing);
     });
 
     testWidgets('failure shows a retry state that calls back', (tester) async {
       var retries = 0;
       await pumpWallet(tester, failed: true, onRetry: () => retries++);
-      expect(find.text('تعذر تحميل السجل'), findsOneWidget);
-      await tester.tap(find.text('إعادة المحاولة'));
+      expect(find.text('ما قدرنا نحمّل السجل'), findsOneWidget);
+      await tester.tap(find.text('جرّب كمان مرة'));
       expect(retries, 1);
     });
 
@@ -437,9 +437,9 @@ void main() {
 
     testWidgets('load failure: retry in summary and products', (tester) async {
       await _pumpRewards(tester, points: null, status: LoadStatus.failure);
-      expect(find.text('تعذر تحميل الرصيد'), findsOneWidget);
-      expect(find.text('تعذر تحميل المنتجات'), findsOneWidget);
-      expect(find.text('إعادة المحاولة'), findsNWidgets(2));
+      expect(find.text('ما قدرنا نحمّل الرصيد'), findsOneWidget);
+      expect(find.text('ما قدرنا نحمّل المنتجات'), findsOneWidget);
+      expect(find.text('جرّب كمان مرة'), findsNWidgets(2));
     });
 
     testWidgets('conversion uses the existing rate and rounding',
@@ -474,9 +474,9 @@ void main() {
       // (input, enabled, error)
       const cases = [
         ('', false, null),
-        ('abc', false, 'أدخل عدداً صحيحاً أكبر من صفر'),
-        ('0', false, 'أدخل عدداً صحيحاً أكبر من صفر'),
-        ('-5', false, 'أدخل عدداً صحيحاً أكبر من صفر'),
+        ('abc', false, 'دخّل عدد صحيح أكبر من صفر'),
+        ('0', false, 'دخّل عدد صحيح أكبر من صفر'),
+        ('-5', false, 'دخّل عدد صحيح أكبر من صفر'),
         ('601', false, 'العدد أكبر من رصيدك المتاح'),
         ('600', true, null),
         ('1', true, null),
@@ -518,7 +518,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(r.repo.cash, [amount]);
-      expect(find.text('إرسال طلب الاستبدال'), findsOneWidget);
+      expect(find.text('ابعت طلب الاستبدال'), findsOneWidget);
       await tester.pump(const Duration(seconds: 5)); // snackbar timers
     });
 
@@ -533,7 +533,7 @@ void main() {
       await tester.pump();
       expect(_enabled(tester, _submit), isFalse);
       expect(_errorText(tester), isNull, reason: 'no error while unknown');
-      expect(find.text('يتاح الإرسال بعد تحميل رصيدك المتاح'), findsOneWidget);
+      expect(find.text('فيك تبعت الطلب بعد ما يتحمّل رصيدك المتاح'), findsOneWidget);
       await tester.tap(_submit, warnIfMissed: false);
       await tester.pump();
       expect(r.repo.cash, isEmpty);
@@ -954,7 +954,7 @@ void main() {
           products: [_product('a', 100, name: 'رصيد', phone: true)]);
       await tester.tap(find.text('استبدال'));
       await tester.pumpAndSettle();
-      expect(find.text('رقم الهاتف'), findsOneWidget);
+      expect(find.text('رقم الموبايل'), findsOneWidget);
       await tester.tap(find.text('إلغاء'));
       await tester.pumpAndSettle();
       expect(r.repo.redeemed, isEmpty);
@@ -1032,7 +1032,7 @@ void main() {
       await tester.tap(find.text('المحفظة'));
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(YcSkeleton), findsNWidgets(3));
-      expect(find.text('لا توجد عمليات حتى الآن'), findsNothing);
+      expect(find.text('لسا ما في عمليات'), findsNothing);
     });
 
     testWidgets('shell passes the cash requests to the wallet', (tester) async {
@@ -1077,7 +1077,7 @@ void main() {
           tester, const CustomerAppState(status: LoadStatus.failure));
       await tester.tap(find.text('المحفظة'));
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.text('تعذر تحميل السجل'), findsOneWidget);
+      expect(find.text('ما قدرنا نحمّل السجل'), findsOneWidget);
     });
 
     testWidgets('wallet reveals on first visit only, never on return',

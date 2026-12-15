@@ -184,7 +184,7 @@ void main() {
       for (final id in ['a', 'b']) {
         expect(map.contains(tester.getCenter(_pin(id))), isTrue);
       }
-      expect(find.textContaining('وتظهر في القائمة فقط'), findsOneWidget);
+      expect(find.textContaining('وبتطلع بالقائمة بس'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -231,7 +231,7 @@ void main() {
       expect(find.byKey(const Key('map-tiles-failed')), findsOneWidget);
       expect(_pin('a'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('عرض المحلات كقائمة'));
+      await tester.tap(find.text('اعرض المحلات كقائمة'));
       await _frames(tester);
       expect(find.byKey(const Key('map-store-list')), findsOneWidget);
     });
@@ -295,7 +295,7 @@ void main() {
         expect(find.text('محل $id'), findsOneWidget);
       }
       expect(find.text('12 عرضاً متاحاً'), findsOneWidget);
-      expect(find.text('لا توجد عروض حالياً'), findsOneWidget);
+      expect(find.text('ما في عروض هلأ'), findsOneWidget);
       expect(find.text('التفاصيل'), findsNWidgets(3));
       expect(find.text('الاتجاهات'), findsNWidgets(2));
     });
@@ -320,7 +320,7 @@ void main() {
 
     test('offer counts in correct Arabic', () {
       expect([0, 1, 2, 3, 10, 11, 100, 103].map(offerCountLabel), [
-        'لا توجد عروض حالياً',
+        'ما في عروض هلأ',
         'عرض واحد متاح',
         'عرضان متاحان',
         '3 عروض متاحة',
@@ -356,8 +356,8 @@ void main() {
     testWidgets('a city without stores says so and offers another',
         (tester) async {
       await pump(tester, governorateId: 'gov-idlib', cityId: 'city-ariha');
-      expect(find.text('لا توجد محلات هنا حالياً'), findsOneWidget);
-      expect(find.text('اختيار مدينة أخرى'), findsOneWidget);
+      expect(find.text('ما في محلات هون هلأ'), findsOneWidget);
+      expect(find.text('اختار مدينة تانية'), findsOneWidget);
     });
 
     testWidgets('a category filters the pins and the list', (tester) async {
@@ -392,9 +392,9 @@ void main() {
       repo.storesFailure =
           const YallaCashFailure(code: 'network', message: 'لا يوجد اتصال');
       await pump(tester);
-      expect(find.text('تعذر تحميل المحلات'), findsOneWidget);
+      expect(find.text('ما قدرنا نحمّل المحلات'), findsOneWidget);
       repo.storesFailure = null;
-      await tester.tap(find.text('إعادة المحاولة'));
+      await tester.tap(find.text('جرّب كمان مرة'));
       await _frames(tester);
       expect(find.byType(FlutterMap), findsOneWidget);
     });
@@ -437,7 +437,7 @@ void main() {
       await _frames(tester);
       await tester.tap(find.text('الاتجاهات'));
       await _frames(tester);
-      expect(find.text('تعذر فتح تطبيق الخرائط على هذا الجهاز.'),
+      expect(find.text('ما قدرنا نفتح تطبيق الخرائط على هالموبايل.'),
           findsOneWidget);
     });
   });

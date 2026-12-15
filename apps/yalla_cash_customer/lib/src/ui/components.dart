@@ -684,18 +684,18 @@ class YcSkeleton extends StatelessWidget {
   const YcSkeleton({
     super.key,
     this.rows = 3,
-    this.label = 'جارٍ التحميل',
+    this.label = 'عم نحمّل',
   }) : kind = YcSkeletonKind.list;
 
   /// Message-card placeholders (e.g. the notification inbox).
   const YcSkeleton.card({
     super.key,
     this.rows = 3,
-    this.label = 'جارٍ التحميل',
+    this.label = 'عم نحمّل',
   }) : kind = YcSkeletonKind.card;
 
   /// One media-card placeholder (e.g. an offer with its image).
-  const YcSkeleton.offer({super.key, this.label = 'جارٍ التحميل'})
+  const YcSkeleton.offer({super.key, this.label = 'عم نحمّل'})
       : rows = 1,
         kind = YcSkeletonKind.offer;
 

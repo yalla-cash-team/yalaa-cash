@@ -365,7 +365,7 @@ class _StoreOffersSectionState extends State<_StoreOffersSection> {
               LoadStatus.loading =>
                 const YcSkeleton.offer(
                   key: ValueKey('store-offers-loading'),
-                  label: 'جارٍ تحميل العروض',
+                  label: 'عم نحمّل العروض',
                 ),
               // 404: the store is missing or inactive, so it has no offers.
               LoadStatus.failure when offers.failure?.statusCode != 404 =>
@@ -502,7 +502,7 @@ class _StoreOfferCard extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'أبرز تطبيق يلا كاش عند المحاسبة للاستفادة من العرض',
+                      'فرجي تطبيق يلا كاش وقت المحاسبة لتستفيد من العرض',
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         height: 1.5,
@@ -569,7 +569,7 @@ class _StoreOffersError extends StatelessWidget {
           width: double.infinity,
           child: YcErrorState(
             icon: Icons.wifi_off_rounded,
-            title: 'تعذر تحميل العروض',
+            title: 'ما قدرنا نحمّل العروض',
             description: message,
             onRetry: onRetry,
           ),
@@ -587,9 +587,9 @@ class _StoreOffersInlineRetry extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: YcInlineBanner(
-          message: 'تعذر تحديث العروض.',
+          message: 'ما قدرنا نحدّث العروض.',
           tone: YcTone.danger,
-          actionLabel: 'إعادة المحاولة',
+          actionLabel: 'جرّب كمان مرة',
           onAction: onRetry,
         ),
       );
@@ -641,13 +641,13 @@ class _StoreOffersEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            'لا توجد عروض متاحة حالياً',
+            'ما في عروض متاحة هلأ',
             textAlign: TextAlign.center,
             style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 6),
           Text(
-            'ستظهر العروض الحصرية لهذا المحل هنا فور إضافتها.',
+            'العروض الحصرية لهالمحل رح تطلع هون أول ما تنضاف.',
             textAlign: TextAlign.center,
             style: YcType.meta(context)?.copyWith(height: 1.6),
           ),

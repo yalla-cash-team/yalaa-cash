@@ -194,15 +194,15 @@ class _StoresMapViewState extends State<StoresMapView> {
               children: [
                 YcInlineBanner(
                   key: const Key('map-tiles-failed'),
-                  message: 'تعذر تحميل صورة الخريطة. تحقق من اتصالك.',
+                  message: 'ما قدرنا نحمّل الخريطة. تأكد من اتصالك.',
                   tone: YcTone.danger,
-                  actionLabel: 'إعادة المحاولة',
+                  actionLabel: 'جرّب كمان مرة',
                   onAction: _retry,
                 ),
                 const SizedBox(height: YcSpace.xs),
                 FilledButton.tonal(
                   onPressed: widget.onShowList,
-                  child: const Text('عرض المحلات كقائمة'),
+                  child: const Text('اعرض المحلات كقائمة'),
                 ),
               ],
             ),

@@ -9,7 +9,7 @@ import 'package:yalla_cash_customer/src/ui/customer_theme.dart';
 
 import 'support/fake_image_http.dart';
 
-const _instruction = 'أبرز تطبيق يلا كاش عند المحاسبة للاستفادة من العرض';
+const _instruction = 'فرجي تطبيق يلا كاش وقت المحاسبة لتستفيد من العرض';
 
 /// Customer offers answered from per-store queues: a list, a failure or a
 /// pending completer. Falls back to the in-memory behaviour.
@@ -136,7 +136,7 @@ void main() {
     expect(find.text('على جميع المعاطف'), findsOneWidget);
     expect(find.text('ساري حتى 30 تشرين الثاني 2099'), findsOneWidget);
     expect(find.text(_instruction), findsOneWidget);
-    expect(find.text('لا توجد عروض متاحة حالياً'), findsNothing);
+    expect(find.text('ما في عروض متاحة هلأ'), findsNothing);
     // View-only: no buttons at all (no coupon, QR, points or purchase).
     expect(find.byType(FilledButton), findsNothing);
     expect(find.byType(ElevatedButton), findsNothing);
@@ -198,7 +198,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('عرض soon'), findsNothing);
-    expect(find.text('لا توجد عروض متاحة حالياً'), findsOneWidget);
+    expect(find.text('ما في عروض متاحة هلأ'), findsOneWidget);
   });
 
   testWidgets('real in-memory flow: active shown; inactive and expired hidden',
@@ -223,7 +223,7 @@ void main() {
   testWidgets('empty state when the store has no offers', (tester) async {
     await pumpDetails(tester, _OffersRepository(store));
 
-    expect(find.text('لا توجد عروض متاحة حالياً'), findsOneWidget);
+    expect(find.text('ما في عروض متاحة هلأ'), findsOneWidget);
     expect(find.text(_instruction), findsNothing);
   });
 
@@ -232,8 +232,8 @@ void main() {
     store.deleteStore(partner.id);
     await pumpDetails(tester, InMemoryYallaCashRepository(store));
 
-    expect(find.text('لا توجد عروض متاحة حالياً'), findsOneWidget);
-    expect(find.text('تعذر تحميل العروض'), findsNothing);
+    expect(find.text('ما في عروض متاحة هلأ'), findsOneWidget);
+    expect(find.text('ما قدرنا نحمّل العروض'), findsNothing);
   });
 
   testWidgets('loading, then error, then retry', (tester) async {
@@ -247,20 +247,20 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600)); // fade-in done
     expect(find.byKey(const ValueKey('store-offers-loading')), findsOneWidget);
-    expect(find.bySemanticsLabel('جارٍ تحميل العروض'), findsOneWidget);
+    expect(find.bySemanticsLabel('عم نحمّل العروض'), findsOneWidget);
     semantics.dispose();
 
     pending.completeError(const YallaCashFailure(
         code: 'network_unavailable', message: 'تعذر الاتصال بالخادم.'));
     await tester.pumpAndSettle();
-    expect(find.text('تعذر تحميل العروض'), findsOneWidget);
+    expect(find.text('ما قدرنا نحمّل العروض'), findsOneWidget);
 
-    await tester.tap(find.text('إعادة المحاولة'));
+    await tester.tap(find.text('جرّب كمان مرة'));
     await tester.pumpAndSettle();
 
     expect(repository.calls, [partner.id, partner.id]);
     expect(find.text('عرض back'), findsOneWidget);
-    expect(find.text('تعذر تحميل العروض'), findsNothing);
+    expect(find.text('ما قدرنا نحمّل العروض'), findsNothing);
   });
 
   testWidgets("never shows another store's offers", (tester) async {
@@ -296,7 +296,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('عرض late'), findsNothing);
-    expect(find.text('لا توجد عروض متاحة حالياً'), findsOneWidget);
+    expect(find.text('ما في عروض متاحة هلأ'), findsOneWidget);
   });
 
   testWidgets('public image is shown whole (uncropped, aspect preserved)',

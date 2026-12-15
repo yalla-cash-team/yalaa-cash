@@ -66,7 +66,7 @@ class _CustomerGovernorateGateState extends State<CustomerGovernorateGate> {
       if (!mounted) return;
       setState(() {
         loading = false;
-        error = 'تعذر تحميل المحافظات المتاحة. حاول مرة أخرى.';
+        error = 'ما قدرنا نحمّل المحافظات. جرّب كمان مرة.';
       });
     }
   }
@@ -95,7 +95,7 @@ class _CustomerGovernorateGateState extends State<CustomerGovernorateGate> {
       if (!mounted || _citiesFor != governorateId) return;
       setState(() {
         cities = const [];
-        citiesError = 'تعذر تحميل المدن المتاحة. حاول مرة أخرى.';
+        citiesError = 'ما قدرنا نحمّل المدن. جرّب كمان مرة.';
       });
     }
   }
@@ -120,7 +120,7 @@ class _CustomerGovernorateGateState extends State<CustomerGovernorateGate> {
       }
     } catch (_) {
       if (!mounted) return;
-      setState(() => citiesError = 'تعذر حفظ المدينة المختارة. حاول مرة أخرى.');
+      setState(() => citiesError = 'ما قدرنا نحفظ المدينة. جرّب كمان مرة.');
     }
   }
 
@@ -150,7 +150,7 @@ class _CustomerGovernorateGateState extends State<CustomerGovernorateGate> {
       if (!mounted) return;
       setState(() {
         loading = false;
-        error = 'تعذر حفظ المحافظة المختارة. حاول مرة أخرى.';
+        error = 'ما قدرنا نحفظ المحافظة. جرّب كمان مرة.';
       });
     }
   }
@@ -264,14 +264,14 @@ class GovernorateSelectionScreen extends StatelessWidget {
                 children: [
                   if (step != null) _LocationStepLabel(step: step!),
                   const SizedBox(height: 24),
-                  Text('اختر محافظتك',
+                  Text('اختار محافظتك',
                       textAlign: TextAlign.center,
                       style: Theme.of(context)
                           .textTheme
                           .headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  Text('اختر محافظتك وابدأ بجمع نقاطك',
+                  Text('اختار محافظتك وابدأ جمّع نقاطك',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           color:
@@ -285,11 +285,11 @@ class GovernorateSelectionScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     OutlinedButton(
                         onPressed: onRetry,
-                        child: const Text('إعادة المحاولة')),
+                        child: const Text('جرّب كمان مرة')),
                     const SizedBox(height: 12),
                   ],
                   if (governorates.isEmpty && error == null)
-                    const Text('لا توجد محافظات متاحة حالياً.',
+                    const Text('ما في محافظات متاحة هلأ.',
                         textAlign: TextAlign.center)
                   else
                     ...governorates.map(
@@ -391,7 +391,7 @@ class CitySelectionScreen extends StatelessWidget {
               children: [
                 const _LocationStepLabel(step: 2),
                 const SizedBox(height: 24),
-                Text('اختر مدينتك',
+                Text('اختار مدينتك',
                     textAlign: TextAlign.center,
                     style: Theme.of(context)
                         .textTheme
@@ -410,7 +410,7 @@ class CitySelectionScreen extends StatelessWidget {
                   if (onRetry != null)
                     OutlinedButton(
                         onPressed: onRetry,
-                        child: const Text('إعادة المحاولة')),
+                        child: const Text('جرّب كمان مرة')),
                   const SizedBox(height: 12),
                 ],
                 ...cities.map(
@@ -447,7 +447,7 @@ class CitySelectionScreen extends StatelessWidget {
                     key: const Key('change-governorate'),
                     onPressed: onChangeGovernorate,
                     icon: const Icon(Icons.swap_horiz_rounded),
-                    label: const Text('تغيير المحافظة'),
+                    label: const Text('غيّر المحافظة'),
                   ),
               ],
             ),

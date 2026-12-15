@@ -151,15 +151,15 @@ void main() {
     repo.topics = const [];
     await pump(tester);
     expect(find.byType(ChoiceChip), findsNothing);
-    expect(find.text('اكتب سؤالك بالأسفل.'), findsOneWidget);
+    expect(find.text('اكتب سؤالك تحت.'), findsOneWidget);
   });
 
   testWidgets('topics failure can be retried', (tester) async {
     repo.topicsError = const YallaCashFailure(message: 'x');
     await pump(tester);
-    expect(find.text('تعذر تحميل المواضيع.'), findsOneWidget);
+    expect(find.text('ما قدرنا نحمّل المواضيع.'), findsOneWidget);
     repo.topicsError = null;
-    await tester.tap(find.text('إعادة المحاولة'));
+    await tester.tap(find.text('جرّب كمان مرة'));
     await tester.pumpAndSettle();
     expect(find.text('المحفظة'), findsOneWidget);
   });
@@ -174,7 +174,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('شو قصدك'), findsOneWidget);
     expect(find.text('كم رصيدي؟'), findsOneWidget);
-    expect(find.byTooltip('أفادني'), findsNothing);
+    expect(find.byTooltip('إي، فادني'), findsNothing);
   });
 
   testWidgets('fallback: the exact text and the existing support action',
@@ -188,7 +188,7 @@ void main() {
         find.text(
             'ما قدرت أوصل لإجابة دقيقة. فيك تتواصل مع فريق الدعم مباشرة.'),
         findsOneWidget);
-    await tester.tap(find.text('تواصل مع الدعم عبر واتساب'));
+    await tester.tap(find.text('احكي مع الدعم على واتساب'));
     await tester.pumpAndSettle();
     expect(supportCalls, 1);
   });
@@ -201,7 +201,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('assistant-support')));
     await tester.pumpAndSettle();
-    expect(find.text('تعذر فتح واتساب.'), findsOneWidget);
+    expect(find.text('ما قدرنا نفتح واتساب.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -212,7 +212,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('assistant-error')), findsOneWidget);
     repo.error = null;
-    await tester.tap(find.text('إعادة المحاولة'));
+    await tester.tap(find.text('جرّب كمان مرة'));
     await tester.pumpAndSettle();
     expect(find.text('كم رصيدي'), findsOneWidget);
     expect(find.text('رصيدك 1,200 نقطة.'), findsOneWidget);
@@ -224,18 +224,18 @@ void main() {
     await pump(tester);
     await type(tester, 'كم رصيدي');
     await tester.pumpAndSettle();
-    expect(find.textContaining('حاول بعد دقيقة'), findsOneWidget);
+    expect(find.textContaining('جرّب بعد دقيقة'), findsOneWidget);
   });
 
   testWidgets('rating is sent once and thanked', (tester) async {
     await pump(tester);
     await type(tester, 'كم رصيدي');
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('لم يفدني'));
+    await tester.tap(find.byTooltip('لا، ما فادني'));
     await tester.pumpAndSettle();
     expect(repo.ratings, [('q', false)]);
-    expect(find.text('شكراً على ملاحظتك.'), findsOneWidget);
-    expect(find.byTooltip('أفادني'), findsNothing);
+    expect(find.text('شكراً على رأيك.'), findsOneWidget);
+    expect(find.byTooltip('إي، فادني'), findsNothing);
   });
 
   testWidgets('store, offer and level cards open existing pages',

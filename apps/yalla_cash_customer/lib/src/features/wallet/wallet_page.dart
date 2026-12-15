@@ -149,8 +149,8 @@ class _CustomerWalletPageState extends State<CustomerWalletPage> {
         ),
         children: [
           YcErrorState(
-            title: 'تعذر تحميل السجل',
-            description: 'تحقق من اتصالك ثم حاول مرة أخرى.',
+            title: 'ما قدرنا نحمّل السجل',
+            description: 'تأكد من اتصالك وجرّب كمان مرة.',
             onRetry: retry,
           ),
         ],
@@ -250,7 +250,7 @@ class _CustomerWalletPageState extends State<CustomerWalletPage> {
                 skeletonRows: 3,
                 empty: const YcEmptyState(
                   icon: Icons.receipt_long_outlined,
-                  title: 'لا توجد عمليات حتى الآن',
+                  title: 'لسا ما في عمليات',
                 ),
                 tile: (t) => _TransactionTile(transaction: t),
               ),
@@ -261,7 +261,7 @@ class _CustomerWalletPageState extends State<CustomerWalletPage> {
                 skeletonRows: 2,
                 empty: const YcEmptyState(
                   icon: Icons.payments_outlined,
-                  title: 'لا توجد طلبات سحب بعد',
+                  title: 'لسا ما في طلبات سحب',
                 ),
                 tile: (r) => _CashRequestTile(request: r),
               ),
@@ -272,7 +272,7 @@ class _CustomerWalletPageState extends State<CustomerWalletPage> {
                 skeletonRows: 2,
                 empty: const YcEmptyState(
                   icon: Icons.redeem_outlined,
-                  title: 'لا توجد طلبات استبدال بعد',
+                  title: 'لسا ما في طلبات استبدال',
                 ),
                 tile: (r) => _RedemptionTile(redemption: r),
               ),
