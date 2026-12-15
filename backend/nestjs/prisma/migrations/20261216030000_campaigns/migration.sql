@@ -9,9 +9,9 @@
 -- the enum.
 
 
-ALTER TYPE "BroadcastStatus" ADD VALUE 'SCHEDULED';
-ALTER TYPE "BroadcastStatus" ADD VALUE 'SENDING';
-ALTER TYPE "BroadcastStatus" ADD VALUE 'CANCELLED';
+ALTER TYPE "BroadcastStatus" ADD VALUE IF NOT EXISTS 'SCHEDULED';
+ALTER TYPE "BroadcastStatus" ADD VALUE IF NOT EXISTS 'SENDING';
+ALTER TYPE "BroadcastStatus" ADD VALUE IF NOT EXISTS 'CANCELLED';
 
 -- AlterTable
 ALTER TABLE "NotificationBroadcast" ADD COLUMN     "audience" JSONB,

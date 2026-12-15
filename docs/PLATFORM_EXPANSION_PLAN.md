@@ -200,13 +200,45 @@ Customer app build; the server ignores nothing it did before.
 
 ## 4. Migration and rollback
 
-Additive migrations (Phases 1–2 share `20261216000000_crm_finance`; the
-inbox fix is `20261216010000_inbox_expiry`), rehearsed on the disposable PostgreSQL
-(`docker-compose.loyalty-it.yml`) with before/after financial checksums
-(sum of amounts, commissions, shares, revenue, balances, ledger). Rollback:
-the new code ignores the new tables; each migration ships a matching
-`down.sql` that drops only what it added (enum values are left, they are
-harmless).
+Production runs the first 26 migrations (up to
+`20261215000000_account_deletion`). The expansion adds six, all additive.
+None of them contains an UPDATE or DELETE.
+
+| Migration | Adds | Rollback (`down.sql`) |
+|---|---|---|
+| `20261216000000_crm_finance` | `CustomerNote`, `InsightSettings`, `FinancialAlert`, enum `FinancialAlertStatus` | drops them |
+| `20261216010000_inbox_expiry` | `CustomerNotification.expiresAt` (nullable; older rows expire 24 h after `createdAt` at read time, no backfill) | drops the column |
+| `20261216020000_admin_staff_audit` | `AdminProfile.staffRole` (default `SUPER_ADMIN`, so existing admins keep full access), `extraPermissions`, `AdminAuditLog`, enum `AdminStaffRole` | drops them |
+| `20261216030000_campaigns` | `BroadcastStatus` values `SCHEDULED`/`SENDING`/`CANCELLED` (`IF NOT EXISTS`), nullable audience/schedule columns on `NotificationBroadcast` | marks unsent campaigns `FAILED`, drops the columns; the enum values stay (unused) |
+| `20261216040000_merchant_teams` | `MerchantAccount.role` (default `OWNER`, so existing accounts stay owners), `createdByUserId`, `MerchantSettlementRequest`, `MerchantNotification`, two enums | drops them |
+| `20261216050000_customer_engagement` | `StoreOffer.audienceSegments` (default empty), `FeatureFlag` (all off), `AppEvent`, `StoreRating` | drops them |
+
+**Rehearsal:** run `bash scripts/rehearsal/rehearse-platform-expansion.sh` from `backend/nestjs`. It starts its own throwaway `postgres:16-alpine` container on 127.0.0.1:55434 and removes it at the end, so it never connects to an existing database. Steps:
+1. Apply the 26 production migrations.
+2. Load synthetic data: 400 customers, 12 stores, 6,000 invoices, the ledger, cash and product requests, monthly settlements and a broadcast with inbox rows.
+3. Take checksums: counts, sums and an md5 over every financial column of transactions, ledger, balances, cash requests, redemptions, settlements, stores, settings, merchant accounts and the inbox.
+4. Run `prisma migrate deploy`, compare the checksums and check drift against `schema.prisma`.
+5. Run each `down.sql` in reverse order. Compare the checksums, and compare the schema with the production schema dump.
+6. Migrate again.
+
+Result on 2026-12-15:
+- Checksums were identical after migrate, after rollback and after re-migrate.
+- There was no drift.
+- After rollback, the schema matched production except for the three unused `BroadcastStatus` values.
+- Re-migrating after a rollback first failed on those enum values. It was fixed with `ADD VALUE IF NOT EXISTS`; that migration has never been deployed.
+
+**Production order (needs the owner's approval):**
+1. Take a Neon backup or branch.
+2. Run `prisma migrate deploy`.
+3. Deploy the API.
+4. Publish the Admin.
+5. Switch on flags only after the policy update (see `docs/drafts/PRIVACY_AND_DATA_SAFETY_PLATFORM_EXPANSION_DRAFT.md`).
+
+To roll back:
+1. Roll the API back first.
+2. Run the `down.sql` files newest-first.
+
+Production data is still experimental test data, so restoring the backup is also acceptable.
 
 ## 5. Tests
 
