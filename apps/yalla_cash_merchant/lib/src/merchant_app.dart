@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:yalla_cash_core/yalla_cash_core.dart';
+import 'package:yalla_cash_merchant/src/team/merchant_team.dart';
 
 class YallaCashMerchantApp extends StatefulWidget {
   const YallaCashMerchantApp({
@@ -11,8 +12,11 @@ class YallaCashMerchantApp extends StatefulWidget {
     this.runtime,
     this.cubit,
     this.store,
+    this.repository,
   });
 
+  /// Tests only: serve the app from this repository (no session restore).
+  final YallaCashRepository? repository;
   final YallaCashRuntime? runtime;
   final MerchantAppCubit? cubit;
 
@@ -29,21 +33,30 @@ class _YallaCashMerchantAppState extends State<YallaCashMerchantApp> {
   MerchantAppCubit? _ownedCubit;
   var _ownsRuntime = false;
 
+  YallaCashRepository? _repository;
+
   MerchantAppCubit get _cubit => widget.cubit ?? _ownedCubit!;
 
   @override
   void initState() {
     super.initState();
     if (widget.cubit == null) {
-      if (widget.store case final store?) {
-        _ownedCubit = MerchantAppCubit(InMemoryYallaCashRepository(store));
+      if (widget.repository case final repository?) {
+        _repository = repository;
+        _ownedCubit = MerchantAppCubit(repository);
+      } else if (widget.store case final store?) {
+        _repository = InMemoryYallaCashRepository(store);
+        _ownedCubit = MerchantAppCubit(_repository!);
       } else {
         _runtime = widget.runtime ?? _merchantProductionRuntime();
         _ownsRuntime = widget.runtime == null;
+        _repository = _runtime!.repository;
         _ownedCubit = _runtime!.merchantCubit();
       }
     }
-    if (widget.store == null) unawaited(_cubit.restoreSession());
+    if (widget.store == null && widget.repository == null) {
+      unawaited(_cubit.restoreSession());
+    }
   }
 
   @override
@@ -75,7 +88,11 @@ class _YallaCashMerchantAppState extends State<YallaCashMerchantApp> {
 
   Widget _homeForState(MerchantAppState state) {
     if (state.workspace != null) {
-      return MerchantWorkspace(cubit: _cubit, state: state);
+      return MerchantWorkspace(
+        cubit: _cubit,
+        state: state,
+        platform: _repository == null ? null : PlatformApi(_repository!),
+      );
     }
     if (state.status == LoadStatus.loading && state.failure == null) {
       return const MerchantSplashScreen();
@@ -246,11 +263,15 @@ class MerchantWorkspace extends StatefulWidget {
   const MerchantWorkspace({
     required this.cubit,
     required this.state,
+    this.platform,
     super.key,
   });
 
   final MerchantAppCubit cubit;
   final MerchantAppState state;
+
+  /// Team features; null (or the flag off) keeps the classic workspace.
+  final PlatformApi? platform;
 
   @override
   State<MerchantWorkspace> createState() => _MerchantWorkspaceState();
@@ -261,6 +282,41 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
   String? scannedPayload;
   String? invoiceIdempotencyKey;
   final amountController = TextEditingController();
+  FeatureFlags _flags = const FeatureFlags();
+  var _unread = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadTeamFeatures());
+  }
+
+  /// The flag decides whether the team section appears at all; failures
+  /// keep the classic workspace.
+  Future<void> _loadTeamFeatures() async {
+    final api = widget.platform;
+    if (api == null) return;
+    final flags = await api.features();
+    if (!mounted) return;
+    setState(() => _flags = flags);
+    await _loadUnread();
+  }
+
+  Future<void> _loadUnread() async {
+    final api = widget.platform;
+    final account = widget.state.workspace?.account;
+    if (api == null ||
+        !_flags.merchantTeams ||
+        account?.role != MerchantTeamRole.owner) {
+      return;
+    }
+    try {
+      final inbox = await api.merchantInbox();
+      if (mounted) setState(() => _unread = inbox.unreadCount);
+    } on Object {
+      // The badge is optional.
+    }
+  }
 
   @override
   void dispose() {
@@ -286,19 +342,26 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
           children: [
             const YallaCashLogo(height: 34, markOnly: true),
             const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'يلا كاش للمحلات',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w900,
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'يلا كاش للمحلات',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
-                ),
-                Text(snapshot.store.name,
-                    style: Theme.of(context).textTheme.labelSmall),
-              ],
+                  Text(
+                      snapshot.account.role == MerchantTeamRole.owner
+                          ? snapshot.store.name
+                          : '${snapshot.store.name} · ${snapshot.account.displayLabel ?? MerchantTeamRole.label(snapshot.account.role)}',
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall),
+                ],
+              ),
             ),
           ],
         ),
@@ -322,7 +385,19 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
                     ? null
                     : merchantFailureMessage(widget.state.failure!),
                 onScan: () => setState(() => view = MerchantView.scan),
-                onRefresh: () => unawaited(widget.cubit.refresh()),
+                onRefresh: () {
+                  unawaited(widget.cubit.refresh());
+                  unawaited(_loadUnread());
+                },
+                ownOnly: snapshot.account.role != MerchantTeamRole.owner,
+                teamSection: widget.platform != null && _flags.merchantTeams
+                    ? MerchantTeamSection(
+                        api: widget.platform!,
+                        account: snapshot.account,
+                        unreadCount: _unread,
+                        onInboxClosed: () => unawaited(_loadUnread()),
+                      )
+                    : null,
               ),
             MerchantView.scan => MerchantScanner(
                 isResolving: isLoading,
@@ -418,9 +493,14 @@ class MerchantDashboard extends StatelessWidget {
     required this.onRefresh,
     required this.isRefreshing,
     this.errorMessage,
+    this.ownOnly = false,
+    this.teamSection,
     super.key,
   });
 
+  /// Cashier or employee: the server sends this account's own figures.
+  final bool ownOnly;
+  final Widget? teamSection;
   final MerchantWorkspaceSnapshot snapshot;
   final VoidCallback onScan;
   final VoidCallback onRefresh;
@@ -448,7 +528,7 @@ class MerchantDashboard extends StatelessWidget {
                 child: _StatCard(
                   icon: Icons.receipt_long_outlined,
                   value: '${summary.transactionCount}',
-                  label: 'عدد المبيعات',
+                  label: ownOnly ? 'مبيعاتك' : 'عدد المبيعات',
                 ),
               ),
               const SizedBox(width: 10),
@@ -465,10 +545,23 @@ class MerchantDashboard extends StatelessWidget {
           _StatCard(
             icon: Icons.account_balance_wallet_outlined,
             value: '${formatNumber(summary.commissionDueSyp)} ل.س',
-            label:
-                'العمولة المستحقة · النسبة ${snapshot.store.commissionRate}%',
+            label: ownOnly
+                ? 'عمولة عملياتك · النسبة ${snapshot.store.commissionRate}%'
+                : 'العمولة المستحقة · النسبة ${snapshot.store.commissionRate}%',
             highlighted: true,
           ),
+          if (ownOnly) ...[
+            const SizedBox(height: 8),
+            Text(
+              'تعرض هذه الصفحة العمليات التي سجّلتها بحسابك فقط.',
+              key: const Key('own-scope-note'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+          if (teamSection != null) ...[
+            const SizedBox(height: 16),
+            teamSection!,
+          ],
           const SizedBox(height: 24),
           Row(
             children: [
