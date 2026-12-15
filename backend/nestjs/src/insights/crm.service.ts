@@ -103,7 +103,7 @@ export class CrmService {
   ) {}
 
   /** Every active (not deleted) customer with purchase counts. */
-  async activity(now = new Date()): Promise<{ rows: CustomerActivityRow[]; thresholds: InsightThresholds; currentFrom: Date; previousFrom: Date }> {
+  async activity(now = new Date(), onlyCustomerId?: string): Promise<{ rows: CustomerActivityRow[]; thresholds: InsightThresholds; currentFrom: Date; previousFrom: Date }> {
     const thresholds = await this.settings.get();
     const day = 86_400_000;
     const currentFrom = new Date(now.getTime() - thresholds.evaluationDays * day);
@@ -121,6 +121,7 @@ export class CrmService {
       JOIN "User" u ON u."id" = cp."userId"
       LEFT JOIN "LoyaltyTransaction" t ON t."customerId" = cp."userId" AND t."createdAt" <= ${now}
       WHERE u."deletedAt" IS NULL AND u."isActive" = true
+        ${onlyCustomerId ? Prisma.sql`AND cp."userId" = ${onlyCustomerId}::uuid` : Prisma.empty}
       GROUP BY cp."userId", u."id"
     `);
     const rows = raw.map((r) => {

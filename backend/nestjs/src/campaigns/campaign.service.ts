@@ -378,6 +378,11 @@ export class CampaignService {
     const record = await this.prisma.notificationBroadcast.findUnique({ where: { id } });
     if (!record) throw new NotFoundException("Campaign was not found.");
     const stats = (await this.inboxStats([id])).get(id) ?? { delivered: 0, opened: 0 };
+    // Push taps reported by newer apps (one per customer; separate from
+    // app launches). Zero while the analytics flag is off.
+    const openEvents = await this.prisma.appEvent.count({
+      where: { broadcastId: id, name: "notification_open" },
+    });
     const { conversionWindowDays } = await this.settings.get();
     const [conversion] = await this.prisma.$queryRaw<
       { converted: bigint; purchases: bigint; amount: bigint | null; anyAfterDelivery: bigint }[]
@@ -407,6 +412,7 @@ export class CampaignService {
     return {
       ...this.present(record),
       ...stats,
+      openEvents,
       conversion: {
         windowDays: conversionWindowDays,
         method: "purchase within the window after opening",

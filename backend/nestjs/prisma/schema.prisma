@@ -89,6 +89,7 @@ model User {
   deviceTokens            DeviceToken[]
   notifications           CustomerNotification[]
   accountDeletionRequests AccountDeletionRequest[]
+  appEvents               AppEvent[]
 
   @@unique([oauthProvider, oauthSubject])
   @@index([role])
@@ -213,6 +214,7 @@ model CustomerProfile {
   loyaltyHistory    LoyaltyLevelHistory[]
   loyaltyFraudFlags LoyaltyFraudFlag[]
   adminNotes        CustomerNote[]
+  storeRatings      StoreRating[]
 
   @@index([governorate])
   @@index([governorateId])
@@ -326,6 +328,7 @@ model Store {
   offers                     StoreOffer[]
   proximityAlert             StoreProximityAlert?
   merchantSettlementRequests MerchantSettlementRequest[]
+  storeRatings               StoreRating[]
 
   @@index([city, category])
   @@index([isActive])
@@ -354,22 +357,25 @@ model StoreLogo {
 /// An offer is available when isActive, its store is active, and
 ///   (startsAt IS NULL OR startsAt <= now) AND (endsBefore IS NULL OR now < endsBefore).
 model StoreOffer {
-  id            String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  storeId       String           @db.Uuid
-  store         Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  title         String
-  description   String           @default("")
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId          String           @db.Uuid
+  store            Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  title            String
+  description      String           @default("")
   /// Free-text display label, e.g. "خصم 20%". Never used in any calculation.
-  discountLabel String?
+  discountLabel    String?
   /// Bumped on every image upload or removal; used to cache-bust image URLs.
-  imageVersion  Int              @default(0)
-  image         StoreOfferImage?
-  startsAt      DateTime?
-  endsBefore    DateTime?
-  isActive      Boolean          @default(true)
-  displayOrder  Int              @default(0)
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+  imageVersion     Int              @default(0)
+  image            StoreOfferImage?
+  startsAt         DateTime?
+  endsBefore       DateTime?
+  isActive         Boolean          @default(true)
+  displayOrder     Int              @default(0)
+  /// Customer segments the "for you" list targets (never/low/high/
+  /// declining). Empty: everyone. The offer stays public on its store page.
+  audienceSegments String[]         @default([])
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
 
   homeAds         HomeAd[]
   proximityAlerts StoreProximityAlert[]
@@ -1189,4 +1195,57 @@ model FinancialAlert {
 
   @@index([status, detectedAt])
   @@index([kind, status])
+}
+
+/// Server-side switches for features that need a new app version. All off
+/// by default; apps that do not know a flag ignore it.
+model FeatureFlag {
+  key             String   @id
+  enabled         Boolean  @default(false)
+  updatedByUserId String?  @db.Uuid
+  updatedAt       DateTime @updatedAt
+}
+
+/// Minimal in-app usage events (feature flag "analytics"). Only event names,
+/// screen names and ids of stores/offers/notifications: no passwords, codes,
+/// typed text or location. Deleted with the account.
+model AppEvent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String?  @db.Uuid
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Random id created on the device for one app launch.
+  sessionId   String
+  name        String
+  screen      String?
+  storeId     String?  @db.Uuid
+  offerId     String?  @db.Uuid
+  broadcastId String?  @db.Uuid
+  appVersion  String?
+  platform    String?
+  /// Makes retries and repeats harmless: one notification_open per
+  /// customer and notification, one app_open per session, one row per
+  /// client event id otherwise.
+  dedupKey    String   @unique
+  occurredAt  DateTime
+  receivedAt  DateTime @default(now())
+
+  @@index([name, occurredAt])
+  @@index([userId, occurredAt])
+  @@index([broadcastId])
+}
+
+/// A customer's star rating (1-5) of a store, allowed only after a recorded
+/// purchase at that store; one per customer and store (can be changed).
+model StoreRating {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId    String          @db.Uuid
+  store      Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customerId String          @db.Uuid
+  customer   CustomerProfile @relation(fields: [customerId], references: [userId], onDelete: Cascade)
+  rating     Int
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@unique([storeId, customerId])
+  @@index([storeId])
 }
