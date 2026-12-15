@@ -256,6 +256,11 @@ class _CustomerShellState extends State<CustomerShell> {
   void _selectTab(int index) {
     final changed = index != selectedIndex;
     setState(() => selectedIndex = index);
+    if (changed) {
+      CustomerEngagementScope.read(context)?.screenViewed(
+          const ['home', 'qr', 'wallet', 'rewards'].elementAtOrNull(index) ??
+              'tab_$index');
+    }
     _assistantButton.show();
     // Re-sync authoritative data when switching sections so Home /
     // Wallet / Rewards never remain stale after admin-side changes.

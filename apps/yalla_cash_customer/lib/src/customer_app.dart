@@ -10,6 +10,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:yalla_cash_customer/src/features/engagement/customer_engagement.dart';
+import 'package:yalla_cash_customer/src/features/engagement/engagement_widgets.dart';
 import 'package:yalla_cash_customer/src/push_notifications.dart';
 import 'package:yalla_cash_customer/src/ui/customer_theme.dart';
 import 'package:yalla_cash_customer/src/ui/logo_plate.dart';
@@ -68,6 +70,17 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
         .apiBaseUrl,
     platform: widget.proximityPlatform,
   );
+  /// Feature flags and minimal usage analytics (off unless the server's
+  /// flags say otherwise).
+  late final CustomerEngagement _engagement = CustomerEngagement(
+    api: PlatformApi(repository),
+    platform: kIsWeb
+        ? 'web'
+        : switch (defaultTargetPlatform) {
+            TargetPlatform.iOS => 'ios',
+            _ => 'android',
+          },
+  );
   ThemeMode themeMode = ThemeMode.light;
   bool restoringSession = false;
   final CustomerPushNotifications _push = CustomerPushNotifications();
@@ -104,6 +117,8 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _engagement.appPaused();
+    if (state == AppLifecycleState.resumed) _engagement.appResumed();
     if (state == AppLifecycleState.resumed &&
         customerCubit.state.customer != null) {
       unawaited(customerCubit.refresh());
@@ -117,6 +132,7 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
     final signedIn = state.customer != null;
     // Nearby-store notifications belong to the signed-in customer as well.
     unawaited(_proximity.setAccount(state.customer?.id));
+    unawaited(_engagement.setAccount(state.customer?.id));
     if (signedIn && !_pushActive) {
       _pushActive = true;
       unawaited(_push.start(
@@ -158,6 +174,7 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
   Future<void> _openFromPush(RemoteMessage message) async {
     final broadcastId = broadcastIdFromPushData(message.data);
     if (broadcastId == null) return;
+    _engagement.notificationOpened(broadcastId);
     final notification =
         await customerCubit.openNotificationFromPush(broadcastId);
     if (notification == null || !mounted) return;
@@ -173,6 +190,8 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
     _customerSubscription?.cancel();
     unawaited(_push.stop());
     _proximity.dispose();
+    unawaited(_engagement.flush());
+    _engagement.dispose();
     customerCubit.close();
     if (widget.store == null && widget.runtime == null) {
       runtime?.dispose();
@@ -196,9 +215,12 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
       locale: customerLocale,
       supportedLocales: const [customerLocale],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      builder: (context, child) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => CustomerEngagementScope(
+        engagement: _engagement,
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       home: StreamBuilder<CustomerAppState>(
         stream: customerCubit.stream,

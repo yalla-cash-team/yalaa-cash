@@ -62,6 +62,15 @@ class CustomerHomePage extends StatelessWidget {
           onActivate: onOpenProximity,
           dotsAbove: banners.length > 1 ? _bannerDotsSlot : 0,
         ),
+      ForYouOffersSection(
+        onOpenStore: (storeId) {
+          final store = stores.where((s) => s.id == storeId).firstOrNull;
+          if (store == null) return;
+          unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => StoreDetailsPage(store: store, cubit: cubit),
+          )));
+        },
+      ),
       // With page dots under the carousel, the space after it is shortened by
       // the dots row so the banner-to-section distance is the same either way.
       SizedBox(

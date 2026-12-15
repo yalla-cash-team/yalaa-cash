@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide Banner;
 import 'package:yalla_cash_core/yalla_cash_core.dart';
+import 'package:yalla_cash_customer/src/features/engagement/customer_engagement.dart';
 import 'package:yalla_cash_customer/src/ui/components.dart';
 import 'package:yalla_cash_customer/src/ui/premium.dart';
 import 'package:yalla_cash_customer/src/ui/tokens.dart';
@@ -37,6 +38,8 @@ class _CustomerNotificationsPageState extends State<CustomerNotificationsPage> {
   }
 
   Future<void> _open(CustomerNotification notification) async {
+    CustomerEngagementScope.read(context)
+        ?.notificationOpened(notification.broadcastId);
     final marking = widget.cubit.openNotification(notification);
     unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) =>

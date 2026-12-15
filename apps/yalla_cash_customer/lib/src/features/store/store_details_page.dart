@@ -3,13 +3,31 @@ part of '../../customer_app.dart';
 /// Dedicated store page: gradient header with an overlapping logo, the
 /// existing store information, and the store's real, view-only exclusive
 /// offers (loaded through [CustomerAppCubit.loadStoreOffers]).
-class StoreDetailsPage extends StatelessWidget {
+class StoreDetailsPage extends StatefulWidget {
   const StoreDetailsPage({required this.store, required this.cubit, super.key});
 
   final PartnerStore store;
   final CustomerAppCubit cubit;
 
+  @override
+  State<StoreDetailsPage> createState() => _StoreDetailsPageState();
+}
+
+class _StoreDetailsPageState extends State<StoreDetailsPage> {
   static const double _logoSize = 132;
+
+  PartnerStore get store => widget.store;
+  CustomerAppCubit get cubit => widget.cubit;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      CustomerEngagementScope.read(context)
+          ?.track('store_view', storeId: store.id);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +106,8 @@ class StoreDetailsPage extends StatelessWidget {
                       location: location,
                     ),
                   ],
+                  const SizedBox(height: 22),
+                  StoreRatingCard(storeId: store.id),
                   const SizedBox(height: 30),
                   const _OffersHeader(),
                   const SizedBox(height: 12),
