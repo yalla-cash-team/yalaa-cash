@@ -36,7 +36,9 @@ INSERT INTO "CustomerProfile" ("userId", name, governorate, "governorateId", "up
 SELECT u.id, 'عميل ' || u.phone, 'محافظة 1', (SELECT id FROM "Governorate" ORDER BY "nameAr" LIMIT 1), now()
 FROM "User" u WHERE u.role = 'CUSTOMER';
 
--- 6,000 invoices with stored commission/revenue/share/points values.
+-- 6,000 invoices whose stored values follow LoyaltyCalculator exactly:
+-- commission = round(amount * rate / 100); customer share = round(commission / 2);
+-- platform = commission - share; points = floor(share / point value).
 WITH c AS (SELECT "userId" id, row_number() OVER (ORDER BY "userId") n FROM "CustomerProfile"),
      m AS (SELECT a.id, a."storeId", s."commissionRate", row_number() OVER (ORDER BY a.id) n
            FROM "MerchantAccount" a JOIN "Store" s ON s.id = a."storeId"),
@@ -45,14 +47,12 @@ INSERT INTO "LoyaltyTransaction" (id, "storeId", "customerId", "merchantAccountI
   "commissionRateSnapshot", "commissionAmountSyp", "platformRevenueSyp", "customerShareSyp",
   "pointValueSypSnapshot", "customerPointsEarned", "idempotencyKey", "createdAt")
 SELECT gen_random_uuid(), m."storeId", c.id, m.id, t.amount, m."commissionRate",
-       floor(t.amount * m."commissionRate" / 100),
-       floor(t.amount * m."commissionRate" / 200),
-       floor(t.amount * m."commissionRate" / 100) - floor(t.amount * m."commissionRate" / 200),
-       3.5000,
-       floor((floor(t.amount * m."commissionRate" / 100) - floor(t.amount * m."commissionRate" / 200)) / 3.5),
+       x.commission, x.commission - x.share, x.share, 3.5000, floor(x.share / 3.5),
        gen_random_uuid(),
        now() - ((t.i % 120) || ' days')::interval - ((t.i % 24) || ' hours')::interval
-FROM t JOIN c ON c.n = 1 + (t.i % 400) JOIN m ON m.n = 1 + (t.i % 12);
+FROM t JOIN c ON c.n = 1 + (t.i % 400) JOIN m ON m.n = 1 + (t.i % 12)
+CROSS JOIN LATERAL (SELECT round(t.amount * m."commissionRate" / 100) AS commission) k
+CROSS JOIN LATERAL (SELECT k.commission, round(k.commission / 2.0) AS share) x;
 
 -- Ledger: one earn entry per invoice; balances follow the ledger.
 INSERT INTO "PointsLedgerEntry" (id, "customerId", "entryType", "pointsDelta", "balanceAfter", "transactionId", "createdAt")
