@@ -386,6 +386,13 @@ class PlatformApi {
       TeamReport.fromJson(
           await _get('/merchant/team/report', _range(from, to)));
 
+  /// Owner only: one store account's sales this month that no completed
+  /// settlement covers yet.
+  Future<AccountOpenTransactions> accountOpenTransactions(
+          String accountId) async =>
+      AccountOpenTransactions.fromJson(
+          await _get('/merchant/team/$accountId/open-transactions'));
+
   Future<MerchantSettlements> merchantSettlements() async =>
       MerchantSettlements.fromJson(await _get('/merchant/settlements'));
 
@@ -1942,6 +1949,71 @@ class MerchantInboxItem {
   final DateTime? createdAt;
 
   bool get isRead => readAt != null;
+}
+
+/// One sale in [AccountOpenTransactions]; amounts are the stored figures.
+class OpenTransaction {
+  const OpenTransaction({
+    required this.id,
+    required this.amountSyp,
+    required this.commissionSyp,
+    this.createdAt,
+  });
+
+  factory OpenTransaction.fromJson(Map<String, Object?> json) =>
+      OpenTransaction(
+        id: jsonString(json['id']),
+        createdAt: jsonDate(json['createdAt']),
+        amountSyp: jsonInt(json['amountSyp']),
+        commissionSyp: jsonInt(json['commissionSyp']),
+      );
+
+  final String id;
+  final DateTime? createdAt;
+  final int amountSyp;
+  final int commissionSyp;
+}
+
+/// A store account's unsettled sales of the current month. Sales leave this
+/// list only when a completed settlement covers them (never on a request).
+class AccountOpenTransactions {
+  const AccountOpenTransactions({
+    required this.accountId,
+    required this.displayLabel,
+    required this.role,
+    required this.transactionCount,
+    required this.salesSyp,
+    required this.commissionSyp,
+    required this.items,
+    this.from,
+  });
+
+  factory AccountOpenTransactions.fromJson(Map<String, Object?> json) {
+    final account = jsonMap(json['account']);
+    final totals = jsonMap(json['totals']);
+    return AccountOpenTransactions(
+      accountId: jsonString(account['id']),
+      displayLabel: jsonString(account['displayLabel']),
+      role: jsonString(account['role']).toLowerCase(),
+      from: jsonDate(json['from']),
+      transactionCount: jsonInt(totals['transactionCount']),
+      salesSyp: jsonInt(totals['salesSyp']),
+      commissionSyp: jsonInt(totals['commissionSyp']),
+      items: [
+        for (final i in jsonList(json['items']))
+          OpenTransaction.fromJson(jsonMap(i)),
+      ],
+    );
+  }
+
+  final String accountId;
+  final String displayLabel;
+  final String role;
+  final DateTime? from;
+  final int transactionCount;
+  final int salesSyp;
+  final int commissionSyp;
+  final List<OpenTransaction> items;
 }
 
 class MerchantInbox {

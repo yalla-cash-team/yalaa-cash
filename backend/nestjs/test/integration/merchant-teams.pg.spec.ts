@@ -5,7 +5,7 @@ import { inflateRawSync } from "node:zlib";
 import { AdminController } from "../../src/admin/admin.controller";
 import { AdminService } from "../../src/admin/admin.service";
 import { PasswordService } from "../../src/auth/password.service";
-import { MerchantTeamService } from "../../src/merchant/merchant-team.service";
+import { MerchantTeamService, damascusMonthStart } from "../../src/merchant/merchant-team.service";
 import { MerchantService } from "../../src/merchant/merchant.service";
 
 /**
@@ -209,6 +209,51 @@ describePg("merchant teams against real PostgreSQL", () => {
     await team.answerRequest(adminId, second.id, { status: "DECLINED", adminNote: "ننتظر نهاية الشهر" });
     await expect(team.answerRequest(adminId, second.id, { status: "RESOLVED" })).rejects.toThrow("already answered");
     expect((await team.notifications(ownerA.userId)).items[0]).toMatchObject({ kind: "settlement_request_declined", body: "ننتظر نهاية الشهر" });
+  });
+
+  it("linked account: this month's unsettled sales; a request keeps them, a completed settlement hides them, nothing is deleted", async () => {
+    const c1 = await team.addMember(ownerA.userId, { displayLabel: "كاشير", email: "c1@it.test", role: "CASHIER" });
+    const cashierUser = await userOf(c1.account.id);
+    const old = await sell(cashierUser, 7_000);
+    // Last month (Damascus): never listed, even though nothing settled it.
+    const monthStart = damascusMonthStart(new Date());
+    await prisma.loyaltyTransaction.update({ where: { id: old.id }, data: { createdAt: new Date(monthStart.getTime() - 3_600_000) } });
+    const first = await sell(cashierUser, 10_000);
+    const second = await sell(cashierUser, 20_000);
+    await sell(ownerA.userId, 5_000); // another account of the same store
+    await sell(ownerB.userId, 9_000); // another store
+
+    const open = await team.accountOpenTransactions(ownerA.userId, c1.account.id);
+    expect(open.account).toMatchObject({ id: c1.account.id, displayLabel: "كاشير", role: "cashier" });
+    expect(open.from).toBe(monthStart.toISOString());
+    expect(open.items.map((t) => t.id)).toEqual([second.id, first.id]);
+    expect(open.items[0]).toMatchObject({ amountSyp: 20_000, commissionSyp: 2_000 });
+    expect(open.totals).toEqual({ transactionCount: 2, salesSyp: 30_000, commissionSyp: 3_000 });
+
+    // A settlement request changes nothing.
+    await team.requestSettlement(ownerA.userId);
+    expect((await team.accountOpenTransactions(ownerA.userId, c1.account.id)).totals.transactionCount).toBe(2);
+
+    // A completed settlement covers them: no longer listed, still stored.
+    const rowsBefore = await prisma.loyaltyTransaction.count();
+    await adminController.settleStore({ id: adminId, role: "ADMIN" } as never, { storeId: storeA } as never);
+    const after = await team.accountOpenTransactions(ownerA.userId, c1.account.id);
+    expect(after.items).toEqual([]);
+    expect(after.totals).toEqual({ transactionCount: 0, salesSyp: 0, commissionSyp: 0 });
+    expect(await prisma.loyaltyTransaction.count()).toBe(rowsBefore);
+    const third = await sell(cashierUser, 4_000);
+    expect((await team.accountOpenTransactions(ownerA.userId, c1.account.id)).items.map((t) => t.id)).toEqual([third.id]);
+
+    // Owner of this store only.
+    await expect(team.accountOpenTransactions(cashierUser, c1.account.id)).rejects.toThrow("Only the store owner");
+    await expect(team.accountOpenTransactions(ownerB.userId, c1.account.id)).rejects.toThrow("not found");
+    await expect(team.accountOpenTransactions(ownerA.userId, ownerB.accountId)).rejects.toThrow("not found");
+  });
+
+  it("Damascus month start", () => {
+    expect(damascusMonthStart(new Date("2026-11-30T21:30:00Z")).toISOString()).toBe("2026-11-30T21:00:00.000Z");
+    expect(damascusMonthStart(new Date("2026-11-30T20:59:00Z")).toISOString()).toBe("2026-10-31T21:00:00.000Z");
+    expect(damascusMonthStart(new Date("2026-01-15T10:00:00Z")).toISOString()).toBe("2025-12-31T21:00:00.000Z");
   });
 
   it("transaction export: the whole store for owners, own sales for cashiers", async () => {

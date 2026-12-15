@@ -148,6 +148,15 @@ DB: `FinancialAlert`, thresholds in `CrmSettings` (shared single row).
   never marks anything paid. `MerchantNotification` inbox for settlement
   updates. Merchant-created offers are not added.
 * Flag `merchantTeams` gates the new merchant endpoints/screens.
+* Simplified Merchant app (2026-12-15, owner request): the app no longer shows
+  team performance, settlements, settlement requests, exports or a
+  notifications tile. Owners get "الحسابات المرتبطة بالمحل" (accounts with
+  their role, add/edit/reset there); tapping an account lists its sales of
+  the current Damascus month not yet covered by a completed settlement
+  (`GET /merchant/team/:accountId/open-transactions`, owner and own store
+  only). A request removes nothing; nothing is deleted. Every account gets a
+  header bell (unread dot, opening hides the item). The backend endpoints for
+  settlements, requests and exports stay, used by Admin.
 
 ### Phase 6 — Customer app (backend + Customer app; behind flags)
 

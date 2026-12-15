@@ -17,6 +17,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('العمولة المستحقة'), findsOneWidget);
-    expect(find.text('بدء عملية جديدة'), findsOneWidget);
+    expect(find.byKey(const Key('merchant-new-sale')), findsOneWidget);
+    expect(find.text('عملية جديدة'), findsOneWidget);
   });
 }

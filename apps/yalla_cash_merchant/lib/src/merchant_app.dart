@@ -270,7 +270,7 @@ class MerchantWorkspace extends StatefulWidget {
   final MerchantAppCubit cubit;
   final MerchantAppState state;
 
-  /// Team features; null (or the flag off) keeps the classic workspace.
+  /// Linked accounts and notifications; null keeps the basic workspace.
   final PlatformApi? platform;
 
   @override
@@ -283,39 +283,50 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
   String? invoiceIdempotencyKey;
   final amountController = TextEditingController();
   FeatureFlags _flags = const FeatureFlags();
+
+  /// The bell appears once this account's inbox has loaded (servers without
+  /// it simply show no bell).
+  var _inboxAvailable = false;
   var _unread = 0;
+  var _refreshTick = 0;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadTeamFeatures());
+    unawaited(_loadFeatures());
+    unawaited(_loadUnread());
   }
 
-  /// The flag decides whether the team section appears at all; failures
-  /// keep the classic workspace.
-  Future<void> _loadTeamFeatures() async {
+  /// The flag decides whether the linked-accounts section appears at all.
+  Future<void> _loadFeatures() async {
     final api = widget.platform;
     if (api == null) return;
     final flags = await api.features();
-    if (!mounted) return;
-    setState(() => _flags = flags);
-    await _loadUnread();
+    if (mounted) setState(() => _flags = flags);
   }
 
   Future<void> _loadUnread() async {
     final api = widget.platform;
-    final account = widget.state.workspace?.account;
-    if (api == null ||
-        !_flags.merchantTeams ||
-        account?.role != MerchantTeamRole.owner) {
-      return;
-    }
+    if (api == null) return;
     try {
       final inbox = await api.merchantInbox();
-      if (mounted) setState(() => _unread = inbox.unreadCount);
+      if (!mounted) return;
+      setState(() {
+        _inboxAvailable = true;
+        _unread = inbox.unreadCount;
+      });
     } on Object {
-      // The badge is optional.
+      // The bell is optional.
     }
+  }
+
+  void _openInbox() {
+    final api = widget.platform;
+    if (api == null) return;
+    unawaited(Navigator.of(context)
+        .push(MaterialPageRoute<void>(
+            builder: (_) => MerchantNotificationsPage(api: api)))
+        .then((_) => _loadUnread()));
   }
 
   @override
@@ -366,12 +377,23 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
           ],
         ),
         actions: [
-          IconButton(
+          if (view == MerchantView.dashboard && _inboxAvailable)
+            MerchantHeaderButton(
+              key: const Key('merchant-bell'),
+              icon: Icons.notifications_none_rounded,
+              tooltip: 'الإشعارات',
+              showDot: _unread > 0,
+              dotKey: const Key('merchant-unread-dot'),
+              onPressed: _openInbox,
+            ),
+          const SizedBox(width: 6),
+          MerchantHeaderButton(
+            icon: Icons.logout_rounded,
             tooltip: 'تسجيل الخروج',
             onPressed:
                 isLoading ? null : () => unawaited(widget.cubit.logout()),
-            icon: const Icon(Icons.logout_rounded),
           ),
+          const SizedBox(width: 10),
         ],
       ),
       body: SafeArea(
@@ -388,14 +410,15 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
                 onRefresh: () {
                   unawaited(widget.cubit.refresh());
                   unawaited(_loadUnread());
+                  setState(() => _refreshTick++);
                 },
                 ownOnly: snapshot.account.role != MerchantTeamRole.owner,
-                teamSection: widget.platform != null && _flags.merchantTeams
-                    ? MerchantTeamSection(
+                linkedAccounts: widget.platform != null &&
+                        _flags.merchantTeams &&
+                        snapshot.account.role == MerchantTeamRole.owner
+                    ? LinkedAccountsSection(
                         api: widget.platform!,
-                        account: snapshot.account,
-                        unreadCount: _unread,
-                        onInboxClosed: () => unawaited(_loadUnread()),
+                        reloadKey: _refreshTick,
                       )
                     : null,
               ),
@@ -478,6 +501,7 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
     invoiceIdempotencyKey = null;
     widget.cubit.resetSaleFlow();
     setState(() => view = MerchantView.dashboard);
+    unawaited(_loadUnread());
   }
 
   void _showSnack(String message) {
@@ -494,13 +518,15 @@ class MerchantDashboard extends StatelessWidget {
     required this.isRefreshing,
     this.errorMessage,
     this.ownOnly = false,
-    this.teamSection,
+    this.linkedAccounts,
     super.key,
   });
 
   /// Cashier or employee: the server sends this account's own figures.
   final bool ownOnly;
-  final Widget? teamSection;
+
+  /// Owner only: "الحسابات المرتبطة بالمحل".
+  final Widget? linkedAccounts;
   final MerchantWorkspaceSnapshot snapshot;
   final VoidCallback onScan;
   final VoidCallback onRefresh;
@@ -510,181 +536,248 @@ class MerchantDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final transactions = snapshot.recentTransactions;
-    final summary = snapshot.summary;
+    final theme = Theme.of(context);
 
     return RefreshIndicator(
       onRefresh: () async => onRefresh(),
-      child: ListView(
-        key: const ValueKey('merchant-dashboard'),
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 96),
-        children: [
-          if (errorMessage != null) ...[
-            _InlineError(message: errorMessage!),
-            const SizedBox(height: 10),
-          ],
-          Row(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            key: const ValueKey('merchant-dashboard'),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              Expanded(
-                child: _StatCard(
-                  icon: Icons.receipt_long_outlined,
-                  value: '${summary.transactionCount}',
-                  label: ownOnly ? 'مبيعاتك' : 'عدد المبيعات',
-                ),
+              if (errorMessage != null) ...[
+                _InlineError(message: errorMessage!),
+                const SizedBox(height: 10),
+              ],
+              _SummaryCard(
+                summary: snapshot.summary,
+                commissionRate: snapshot.store.commissionRate,
+                ownOnly: ownOnly,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _StatCard(
-                  icon: Icons.payments_outlined,
-                  value: formatNumber(summary.totalSalesSyp),
-                  label: 'قيمة المبيعات',
+              const SizedBox(height: 14),
+              _NewSaleButton(onPressed: onScan),
+              if (ownOnly) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'تعرض هذه الصفحة العمليات التي سجّلتها بحسابك فقط.',
+                  key: const Key('own-scope-note'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _StatCard(
-            icon: Icons.account_balance_wallet_outlined,
-            value: '${formatNumber(summary.commissionDueSyp)} ل.س',
-            label: ownOnly
-                ? 'عمولة عملياتك · النسبة ${snapshot.store.commissionRate}%'
-                : 'العمولة المستحقة · النسبة ${snapshot.store.commissionRate}%',
-            highlighted: true,
-          ),
-          if (ownOnly) ...[
-            const SizedBox(height: 8),
-            Text(
-              'تعرض هذه الصفحة العمليات التي سجّلتها بحسابك فقط.',
-              key: const Key('own-scope-note'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-          if (teamSection != null) ...[
-            const SizedBox(height: 16),
-            teamSection!,
-          ],
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'آخر العمليات',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
+              ],
+              if (linkedAccounts != null) ...[
+                const SizedBox(height: 24),
+                linkedAccounts!,
+              ],
+              const SizedBox(height: 24),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 40),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'آخر العمليات',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'تحديث',
+                      onPressed: isRefreshing ? null : onRefresh,
+                      icon: isRefreshing
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.refresh_rounded),
+                    ),
+                  ],
                 ),
               ),
-              IconButton(
-                tooltip: 'تحديث',
-                onPressed: isRefreshing ? null : onRefresh,
-                icon: isRefreshing
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh_rounded),
-              ),
+              const SizedBox(height: 8),
+              if (transactions.isEmpty)
+                const Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: EdgeInsets.all(28),
+                    child: Center(child: Text('لا توجد عمليات بعد')),
+                  ),
+                )
+              else
+                Card(
+                  key: const Key('recent-transactions'),
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      for (final (i, transaction) in transactions.indexed) ...[
+                        if (i > 0) const Divider(height: 1),
+                        _RecentTransactionRow(transaction: transaction),
+                      ],
+                    ],
+                  ),
+                ),
             ],
           ),
-          const SizedBox(height: 10),
-          if (transactions.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: Text('لا توجد عمليات بعد')),
-              ),
-            )
-          else
-            ...transactions.map(
-              (transaction) => Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  title: Text(
-                    '${formatNumber(transaction.amountSyp)} ل.س',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  subtitle: Text(
-                      '${formatDate(transaction.createdAt)} · ${transaction.customerName?.isNotEmpty ?? false ? transaction.customerName! : transaction.customerId}'),
-                  trailing: Text(
-                    '${formatNumber(transaction.commissionAmountSyp)} ل.س',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: onScan,
-            icon: const Icon(Icons.qr_code_scanner_rounded),
-            label: const Text('بدء عملية جديدة'),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.icon,
-    required this.value,
-    required this.label,
-    this.highlighted = false,
+/// One card for the figures that matter: commission due, then the number
+/// and value of sales.
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.summary,
+    required this.commissionRate,
+    required this.ownOnly,
   });
 
-  final IconData icon;
-  final String value;
-  final String label;
-  final bool highlighted;
+  final MerchantSummary summary;
+  final double commissionRate;
+  final bool ownOnly;
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
+        key: const Key('merchant-summary'),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
         decoration: BoxDecoration(
-          gradient: highlighted
-              ? const LinearGradient(
-                  colors: [YallaColors.primaryStrong, YallaColors.primary])
-              : null,
-          color: highlighted ? null : Theme.of(context).cardTheme.color,
+          gradient: const LinearGradient(
+              colors: [YallaColors.primaryStrong, YallaColors.primary]),
           borderRadius: BorderRadius.circular(20),
-          border: highlighted
-              ? null
-              : Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              icon,
-              color: highlighted
-                  ? Colors.white
-                  : Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 12),
             Text(
-              value,
-              style: TextStyle(
-                fontSize: highlighted ? 24 : 20,
-                fontWeight: FontWeight.w900,
-                color: highlighted ? Colors.white : null,
-              ),
+              ownOnly
+                  ? 'عمولة عملياتك · النسبة $commissionRate%'
+                  : 'العمولة المستحقة · النسبة $commissionRate%',
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
             ),
             const SizedBox(height: 4),
             Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                color: highlighted
-                    ? Colors.white70
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              '${formatNumber(summary.commissionDueSyp)} ل.س',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 28,
+                fontWeight: FontWeight.w900,
               ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: _SummaryFigure(
+                    label: ownOnly ? 'مبيعاتك' : 'عدد المبيعات',
+                    value: formatNumber(summary.transactionCount),
+                  ),
+                ),
+                Expanded(
+                  child: _SummaryFigure(
+                    label: 'قيمة المبيعات',
+                    value: '${formatNumber(summary.totalSalesSyp)} ل.س',
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       );
+}
+
+class _SummaryFigure extends StatelessWidget {
+  const _SummaryFigure({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      );
+}
+
+/// The main action: large, first under the figures, never at the bottom.
+class _NewSaleButton extends StatelessWidget {
+  const _NewSaleButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+        key: const Key('merchant-new-sale'),
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(64),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          // Keep the theme's font (Almarai); only size and weight change.
+          textStyle: Theme.of(context)
+              .textTheme
+              .titleMedium
+              ?.copyWith(fontSize: 18, fontWeight: FontWeight.w900),
+        ),
+        icon: const Icon(Icons.qr_code_scanner_rounded, size: 26),
+        label: const Text('عملية جديدة'),
+      );
+}
+
+class _RecentTransactionRow extends StatelessWidget {
+  const _RecentTransactionRow({required this.transaction});
+
+  final LoyaltyTransaction transaction;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = transaction.customerName;
+    final local = transaction.createdAt.toLocal();
+    final time =
+        '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    return ListTile(
+      title: Text(
+        '${formatNumber(transaction.amountSyp)} ل.س',
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+      subtitle: Text(
+        [
+          '${formatDate(local)} · $time',
+          if (name != null && name.isNotEmpty) name,
+        ].join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Text(
+        '${formatNumber(transaction.commissionAmountSyp)} ل.س',
+        style: const TextStyle(
+          color: YallaColors.primaryStrong,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
 }
 
 class MerchantScanner extends StatefulWidget {
@@ -898,6 +991,11 @@ class _MerchantInvoiceFormState extends State<MerchantInvoiceForm> {
         const SizedBox(height: 18),
         FilledButton(
           key: const Key('confirm-invoice'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(56),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16)),
+          ),
           onPressed:
               amount > 0 && !widget.isSubmitting ? widget.onConfirm : null,
           child: widget.isSubmitting
@@ -926,89 +1024,102 @@ class MerchantSuccess extends StatelessWidget {
   final VoidCallback onHome;
 
   @override
-  Widget build(BuildContext context) => ListView(
-        key: const ValueKey('merchant-success'),
-        padding: const EdgeInsets.all(22),
-        children: [
-          const SizedBox(height: 30),
-          const CircleAvatar(
-            radius: 38,
-            backgroundColor: Color(0x221F9D6B),
-            child:
-                Icon(Icons.check_rounded, size: 42, color: YallaColors.success),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'تمت العملية بنجاح',
-            textAlign: TextAlign.center,
-            style: Theme.of(context)
-                .textTheme
-                .titleLarge
-                ?.copyWith(fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'فاتورة بقيمة ${formatNumber(transaction.amountSyp)} ل.س',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 26),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  colors: [YallaColors.primaryStrong, YallaColors.primary]),
-              borderRadius: BorderRadius.circular(20),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: ListView(
+          key: const ValueKey('merchant-success'),
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+          children: [
+            const CircleAvatar(
+              radius: 36,
+              backgroundColor: Color(0x221F9D6B),
+              child: Icon(Icons.check_rounded,
+                  size: 40, color: YallaColors.success),
             ),
-            child: Column(
-              children: [
-                const Text('العمولة المستحقة عليك',
-                    style: TextStyle(color: Colors.white70)),
-                const SizedBox(height: 4),
-                Text(
-                  '${formatNumber(transaction.commissionAmountSyp)} ل.س',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 30,
-                    fontWeight: FontWeight.w900,
+            const SizedBox(height: 14),
+            Text(
+              'تمت العملية بنجاح',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'فاتورة بقيمة ${formatNumber(transaction.amountSyp)} ل.س',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 22),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  ListTile(
+                    title: const Text('العمولة المستحقة عليك'),
+                    trailing: Text(
+                      '${formatNumber(transaction.commissionAmountSyp)} ل.س',
+                      style: const TextStyle(
+                        color: YallaColors.primaryStrong,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.stars_rounded),
-                  title: const Text('النقاط المضافة للزبون'),
-                  trailing: Text(
-                    formatNumber(transaction.customerPointsEarned),
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  const Divider(height: 1),
+                  ListTile(
+                    title: const Text('النقاط المضافة للزبون'),
+                    trailing: Text(
+                      formatNumber(transaction.customerPointsEarned),
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w900),
+                    ),
                   ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.confirmation_number_outlined),
-                  title: const Text('رقم العملية'),
-                  subtitle:
-                      Text(transaction.id, textDirection: TextDirection.ltr),
-                ),
-              ],
+                  const Divider(height: 1),
+                  ListTile(
+                    title: const Text('رقم العملية'),
+                    subtitle: SelectableText(
+                      transaction.id,
+                      textDirection: TextDirection.ltr,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            'يتم التحاسب نقداً مطلع كل شهر بناءً على مجموع العمليات المسجلة.',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 24),
-          FilledButton(onPressed: onNewSale, child: const Text('عملية جديدة')),
-          const SizedBox(height: 8),
-          OutlinedButton(
-              onPressed: onHome, child: const Text('العودة للرئيسية')),
-        ],
-      );
+            const SizedBox(height: 12),
+            Text(
+              'يتم التحاسب نقداً مطلع كل شهر بناءً على مجموع العمليات المسجلة.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 22),
+            FilledButton.icon(
+              key: const Key('success-new-sale'),
+              onPressed: onNewSale,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+              ),
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              label: const Text('عملية جديدة'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: onHome,
+              style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50)),
+              child: const Text('العودة للرئيسية'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _InlineError extends StatelessWidget {

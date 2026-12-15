@@ -41,6 +41,12 @@ function previousPeriod({ from, to }: Period): Period {
   return { from: new Date(from.getTime() - span), to: from };
 }
 
+/** Start of the Damascus month containing [now] (Syria is UTC+3, no DST since 2022). */
+export function damascusMonthStart(now: Date): Date {
+  const local = new Date(now.getTime() + 3 * 3_600_000);
+  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - 3 * 3_600_000);
+}
+
 function damascusDateTime(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Damascus",
@@ -309,19 +315,9 @@ export class MerchantTeamService {
    * the last cycle settlement, minus months a monthly settlement covered.
    */
   private async outstanding(storeId: string) {
-    const since = await this.cycleStart(storeId);
-    const monthly = await this.prisma.merchantSettlement.findMany({
-      where: { storeId, kind: SettlementKind.MONTHLY, status: SettlementStatus.SETTLED },
-      select: { periodStart: true, periodEnd: true },
-    });
+    const { since, where } = await this.unsettledWhere(storeId);
     const agg = await this.prisma.loyaltyTransaction.aggregate({
-      where: {
-        storeId,
-        ...(since ? { createdAt: { gte: since } } : {}),
-        ...(monthly.length
-          ? { AND: monthly.map((m) => ({ NOT: { createdAt: { gte: m.periodStart, lt: m.periodEnd } } })) }
-          : {}),
-      },
+      where,
       _count: { id: true },
       _sum: { amountSyp: true, commissionAmountSyp: true },
     });
@@ -330,6 +326,82 @@ export class MerchantTeamService {
       transactionCount: agg._count.id,
       salesSyp: agg._sum.amountSyp ?? 0n,
       commissionSyp: agg._sum.commissionAmountSyp ?? 0n,
+    };
+  }
+
+  /**
+   * The store's purchases no completed settlement covers yet: after the last
+   * settled cycle, outside settled monthly periods. Requests and open
+   * settlements change nothing; nothing is ever deleted.
+   */
+  private async unsettledWhere(storeId: string): Promise<{ since: Date | null; where: Prisma.LoyaltyTransactionWhereInput }> {
+    const since = await this.cycleStart(storeId);
+    const monthly = await this.prisma.merchantSettlement.findMany({
+      where: { storeId, kind: SettlementKind.MONTHLY, status: SettlementStatus.SETTLED },
+      select: { periodStart: true, periodEnd: true },
+    });
+    return {
+      since,
+      where: {
+        storeId,
+        ...(since ? { createdAt: { gte: since } } : {}),
+        ...(monthly.length
+          ? { AND: monthly.map((m) => ({ NOT: { createdAt: { gte: m.periodStart, lt: m.periodEnd } } })) }
+          : {}),
+      },
+    };
+  }
+
+  /**
+   * One store account's sales this (Damascus) month that are not covered by
+   * a completed settlement yet, newest first, with their totals. Owner only,
+   * and only for accounts of the owner's own store.
+   */
+  async accountOpenTransactions(ownerUserId: string, accountId: string, now = new Date()) {
+    const owner = await this.owner(ownerUserId);
+    const account = await this.prisma.merchantAccount.findFirst({
+      where: { id: accountId, storeId: owner.storeId },
+      select: { id: true, displayLabel: true, role: true, isActive: true },
+    });
+    if (!account) throw new NotFoundException("Account was not found.");
+    const monthStart = damascusMonthStart(now);
+    const { where: unsettled } = await this.unsettledWhere(owner.storeId);
+    const where: Prisma.LoyaltyTransactionWhereInput = {
+      AND: [unsettled, { merchantAccountId: account.id, createdAt: { gte: monthStart } }],
+    };
+    const [rows, agg] = await Promise.all([
+      this.prisma.loyaltyTransaction.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take: 500,
+        select: { id: true, createdAt: true, amountSyp: true, commissionAmountSyp: true },
+      }),
+      this.prisma.loyaltyTransaction.aggregate({
+        where,
+        _count: { id: true },
+        _sum: { amountSyp: true, commissionAmountSyp: true },
+      }),
+    ]);
+    return {
+      account: {
+        id: account.id,
+        displayLabel: account.displayLabel,
+        role: account.role.toLowerCase(),
+        roleLabel: ROLE_LABELS[account.role],
+        isActive: account.isActive,
+      },
+      from: monthStart.toISOString(),
+      totals: {
+        transactionCount: agg._count.id,
+        salesSyp: toNumber(agg._sum.amountSyp ?? 0n),
+        commissionSyp: toNumber(agg._sum.commissionAmountSyp ?? 0n),
+      },
+      items: rows.map((t) => ({
+        id: t.id,
+        createdAt: t.createdAt.toISOString(),
+        amountSyp: toNumber(t.amountSyp),
+        commissionSyp: toNumber(t.commissionAmountSyp),
+      })),
     };
   }
 

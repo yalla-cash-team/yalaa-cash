@@ -185,6 +185,15 @@ export class MerchantTeamController {
     return this.team.report(user.id, period(dto));
   }
 
+  /** Owner only: one account's unsettled sales of the current month. */
+  @Get("team/:accountId/open-transactions")
+  openTransactions(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("accountId", ParseUUIDPipe) accountId: string,
+  ) {
+    return this.team.accountOpenTransactions(user.id, accountId);
+  }
+
   @Get("settlements")
   settlements(@CurrentUser() user: AuthenticatedUser) {
     return this.team.settlements(user.id);
