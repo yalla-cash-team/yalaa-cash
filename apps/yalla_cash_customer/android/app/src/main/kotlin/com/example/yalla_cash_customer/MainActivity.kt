@@ -13,6 +13,7 @@ class MainActivity : FlutterActivity() {
         proximity = ProximityChannel(this, flutterEngine.dartExecutor.binaryMessenger).also {
             it.onIntent(intent, notify = false)
         }
+        PushTrayChannel(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onNewIntent(intent: Intent) {

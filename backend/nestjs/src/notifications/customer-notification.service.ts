@@ -1,9 +1,45 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { UserRole } from "@prisma/client";
+import { Prisma, UserRole } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 
 /// Rows per createMany call, keeping each insert statement small.
 export const INBOX_INSERT_CHUNK = 1000;
+
+/// Marketing notifications leave the inbox (and the unread badge) this long
+/// after delivery, read or not. Only the inbox copy is hidden: the row, the
+/// broadcast record and its open statistics are kept.
+export const MARKETING_INBOX_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Which inbox rows a customer can still see at [now]:
+ * - never one delivered before the account was registered;
+ * - never one that has expired. Rows written before expiresAt existed (the
+ *   column is null) are admin broadcasts, so they get the same 24 hours
+ *   counted from their delivery (createdAt);
+ * - with [unreadOnly], only rows not yet opened.
+ */
+export function visibleInboxWhere(
+  userId: string,
+  registeredAt: Date,
+  now: Date,
+  unreadOnly: boolean,
+): Prisma.CustomerNotificationWhereInput {
+  return {
+    userId,
+    ...(unreadOnly ? { readAt: null } : {}),
+    createdAt: { gte: registeredAt },
+    OR: [
+      { expiresAt: { gt: now } },
+      {
+        expiresAt: null,
+        OR: [
+          { broadcastId: null },
+          { createdAt: { gt: new Date(now.getTime() - MARKETING_INBOX_TTL_MS) } },
+        ],
+      },
+    ],
+  };
+}
 
 const INBOX_SELECT = {
   id: true,
@@ -12,6 +48,7 @@ const INBOX_SELECT = {
   body: true,
   createdAt: true,
   readAt: true,
+  expiresAt: true,
 } as const;
 
 interface InboxRow {
@@ -21,6 +58,7 @@ interface InboxRow {
   body: string;
   createdAt: Date;
   readAt: Date | null;
+  expiresAt?: Date | null;
 }
 
 export function presentCustomerNotification(row: InboxRow) {
@@ -31,6 +69,13 @@ export function presentCustomerNotification(row: InboxRow) {
     body: row.body,
     createdAt: row.createdAt.toISOString(),
     readAt: row.readAt?.toISOString() ?? null,
+    // Additive field: older apps ignore it; newer ones hide the item on time.
+    expiresAt: (
+      row.expiresAt ??
+      (row.broadcastId
+        ? new Date(row.createdAt.getTime() + MARKETING_INBOX_TTL_MS)
+        : null)
+    )?.toISOString() ?? null,
   };
 }
 
@@ -48,14 +93,21 @@ export class CustomerNotificationService {
    * customers without a push token. Idempotent: the unique
    * (broadcastId, userId) pair plus skipDuplicates means a retry never
    * creates a second entry. Returns the number of intended customers.
+   * Admin broadcasts are marketing: each copy expires 24 hours after it is
+   * delivered. [userIds] narrows delivery to a resolved campaign audience.
    */
-  async deliverBroadcast(broadcast: {
-    id: string;
-    title: string;
-    body: string;
-  }): Promise<number> {
+  async deliverBroadcast(
+    broadcast: { id: string; title: string; body: string },
+    options: { userIds?: string[]; now?: Date } = {},
+  ): Promise<number> {
+    const deliveredAt = options.now ?? new Date();
+    const expiresAt = new Date(deliveredAt.getTime() + MARKETING_INBOX_TTL_MS);
     const customers = await this.prisma.user.findMany({
-      where: { role: UserRole.CUSTOMER, isActive: true },
+      where: {
+        role: UserRole.CUSTOMER,
+        isActive: true,
+        ...(options.userIds ? { id: { in: options.userIds } } : {}),
+      },
       select: { id: true },
     });
     for (let i = 0; i < customers.length; i += INBOX_INSERT_CHUNK) {
@@ -65,6 +117,7 @@ export class CustomerNotificationService {
           broadcastId: broadcast.id,
           title: broadcast.title,
           body: broadcast.body,
+          expiresAt,
         })),
         skipDuplicates: true,
       });
@@ -72,16 +125,25 @@ export class CustomerNotificationService {
     return customers.length;
   }
 
-  /** The customer's notifications, newest first, plus their unread count. */
-  async list(userId: string, options: { unreadOnly: boolean; limit: number }) {
+  /**
+   * The customer's visible notifications, newest first, plus the unread
+   * count shown on the badge. Both use the same visibility rule, so the
+   * badge never counts an item the list cannot show.
+   */
+  async list(
+    userId: string,
+    options: { unreadOnly: boolean; limit: number },
+    now = new Date(),
+  ) {
+    const registeredAt = await this.registeredAt(userId);
     const [rows, unreadCount] = await Promise.all([
       this.prisma.customerNotification.findMany({
-        where: { userId, ...(options.unreadOnly ? { readAt: null } : {}) },
+        where: visibleInboxWhere(userId, registeredAt, now, options.unreadOnly),
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: options.limit,
         select: INBOX_SELECT,
       }),
-      this.unreadCount(userId),
+      this.unreadCount(userId, registeredAt, now),
     ]);
     return { items: rows.map(presentCustomerNotification), unreadCount };
   }
@@ -103,13 +165,27 @@ export class CustomerNotificationService {
     if (!row) throw new NotFoundException("Notification was not found.");
     return {
       ...presentCustomerNotification(row),
-      unreadCount: await this.unreadCount(userId),
+      unreadCount: await this.unreadCount(
+        userId,
+        await this.registeredAt(userId),
+        now,
+      ),
     };
   }
 
-  private unreadCount(userId: string) {
+  private unreadCount(userId: string, registeredAt: Date, now: Date) {
     return this.prisma.customerNotification.count({
-      where: { userId, readAt: null },
+      where: visibleInboxWhere(userId, registeredAt, now, true),
     });
+  }
+
+  /** When the account was created; nothing older is ever shown to it. */
+  private async registeredAt(userId: string): Promise<Date> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { createdAt: true },
+    });
+    // The guard already rejected unknown users; epoch keeps this total.
+    return user?.createdAt ?? new Date(0);
   }
 }

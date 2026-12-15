@@ -1,11 +1,56 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/services.dart';
+import 'package:yalla_cash_core/yalla_cash_core.dart' show LoadStatus;
+
+/// Clears Firebase pushes still shown in the Android system tray, so the
+/// launcher badge goes away once nothing is unread in the app. Other
+/// notifications (nearby stores) are kept. A no-op where unsupported.
+class PushTray {
+  const PushTray([this._channel = const MethodChannel('yallacash/push_tray')]);
+
+  final MethodChannel _channel;
+
+  Future<void> clearDelivered() async {
+    try {
+      await _channel.invokeMethod<int>('clearDelivered');
+    } on Object {
+      // Not Android, or an older build without the channel: nothing to do.
+    }
+  }
+}
 
 /// Background and closed-app messages are displayed by the platform from the
 /// FCM "notification" payload, so this handler only needs to be registered.
 @pragma('vm:entry-point')
 Future<void> firebaseBackgroundMessageHandler(RemoteMessage message) async {}
+
+/// Keeps the launcher badge in step with the in-app inbox: once the inbox
+/// has confirmed that nothing is unread (after a read, an expiry, a reload)
+/// or nobody is signed in, the tray pushes are cleared, once per transition.
+class PushTraySync {
+  PushTraySync([this._tray = const PushTray()]);
+
+  final PushTray _tray;
+  bool _mayHaveUnread = true;
+
+  void update({
+    required bool signedIn,
+    required LoadStatus inboxStatus,
+    required int unreadCount,
+  }) {
+    final settled =
+        inboxStatus == LoadStatus.success || inboxStatus == LoadStatus.empty;
+    final nothingUnread = !signedIn || (settled && unreadCount == 0);
+    if (nothingUnread && _mayHaveUnread) {
+      _mayHaveUnread = false;
+      unawaited(_tray.clearDelivered());
+    } else if (!nothingUnread) {
+      _mayHaveUnread = true;
+    }
+  }
+}
 
 /// Requests notification permission, registers the device token, keeps it
 /// fresh, and forwards foreground messages to the app.

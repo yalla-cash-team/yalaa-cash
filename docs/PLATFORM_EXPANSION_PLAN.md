@@ -1,0 +1,216 @@
+# Yalla Cash — Platform Expansion Plan (6 phases)
+
+Status: approved 2026-12-15, executed autonomously on the local branch
+`feature/platform-expansion`. Nothing is pushed, deployed, migrated on
+production, published or sent to real users. The Google Play release that was
+prepared earlier (Customer 1.1.6+21) is independent of this work.
+
+## 0. Audit summary (what already exists)
+
+| Area | Existing | Reused for |
+|---|---|---|
+| Customer profile | `GET /admin/customers/:id`, `/transactions`, `/points-ledger` (read-only, commit c283898) | Phase 1 profile |
+| Points ledger | `PointsLedgerEntry` written by every balance change | Phase 1 ledger, Phase 2 balance reconciliation |
+| Purchases | `LoyaltyTransaction` with snapshots: rate, commission, customer share, platform revenue, point value, **merchantAccountId** | Phases 1, 2, 5 (employee attribution already recorded from the session) |
+| Several accounts per store | `MerchantAccount` (many per store, `displayLabel`, `isActive`) | Phase 5 hierarchy |
+| Settlements | `MerchantSettlement` (CYCLE / MONTHLY, OPEN / SETTLED) | Phase 2 outstanding vs settled, Phase 5 requests |
+| Broadcasts | `NotificationBroadcast` + inbox `CustomerNotification` (unique per broadcast and customer, `readAt`) + FCM with stale-token cleanup + idempotency key | Phase 3 campaigns (same inbox, same push path) |
+| Push open | Published Customer app calls `openNotificationFromPush(broadcastId)`, which marks the inbox row read | Phase 3 "opened" statistics work with the **published** app |
+| Admin users | `User.role = ADMIN` + `AdminProfile` (display name) | Phase 4 staff accounts |
+| Audit | `LoyaltyAuditLog` (membership only) | Pattern for Phase 4 `AdminAuditLog` |
+| Background work | `MembershipSyncService` interval tick | Pattern for the Phase 3 scheduler |
+| Feature switches | `DiscoverySettings` single row | Pattern for `PlatformFeatures` |
+| Offers | `StoreOffer` (Admin-managed) | Phase 6 personalised offers |
+| Referral | Share reward (`ShareRewardClaim`) | Preserved, not rebuilt |
+
+Not existing: admin roles/permissions, admin audit log, customer notes,
+segmentation, reconciliation, alerts, XLSX exports, scheduled/targeted
+campaigns, merchant roles, settlement requests, merchant inbox, app analytics,
+store ratings.
+
+## 1. Principles
+
+* Additive, backward-compatible migrations only (new tables, nullable or
+  defaulted columns, new enum values). No column is dropped or renamed.
+* Every financial figure is read from stored values (amount, commission,
+  customer share, platform revenue, snapshots). Nothing historical is
+  recomputed with current settings. Reconciliation *checks* stored rows
+  against the existing formula using the row's own stored rate.
+* Alerts never change data: no freezing, balance changes or deletions.
+* Published apps keep working: existing merchant accounts become `OWNER`
+  (exactly today's behaviour); new customer/merchant features stay behind
+  `PlatformFeatures` flags that are **off** by default.
+* Permissions are enforced by the backend. Admin routes without an explicit
+  permission are restricted to Super Admin (fail closed).
+
+## 2. Phases
+
+### Phase 1 — Customer management and CRM (Admin + backend only)
+
+| Feature | Status | Work |
+|---|---|---|
+| Profile, purchases, ledger, cash/product history, stores | Done (c283898) | Link from CRM list |
+| Duplicate account detection | Missing | Read-only: same normalised name in the same governorate, or same phone digits in a different format. No merge/delete. |
+| Never purchased | Missing | Segment `NEVER` |
+| Internal notes (author, date) | Missing | Table `CustomerNote` |
+| Search/filter/sort/pagination | Client-side only | `GET /admin/crm/customers` server-paged |
+| Segmentation (never / low / high) + declining | Missing | Computed from `LoyaltyTransaction` on every request (always current). Thresholds in `CrmSettings` (configurable). |
+
+**Proposed thresholds (configurable in Admin → Settings, owner may change):**
+evaluation period 90 days; "high frequency" = at least 4 purchases in the
+period; "low frequency" = at least one purchase ever and fewer than 4 in the
+period; "declining" = at least 2 purchases in the previous period of equal
+length and the current period has at least 50 % fewer purchases.
+GPS proximity is never treated as a visit: only recorded purchases count.
+
+DB: `CustomerNote`, `CrmSettings` (single row). API: `GET /admin/crm/segments`,
+`GET /admin/crm/customers`, `GET /admin/crm/duplicates`,
+`GET|POST|DELETE /admin/customers/:id/notes`, `GET|PATCH /admin/crm/settings`.
+Acceptance: counts equal the number of listed customers; adding a purchase
+moves a customer between segments without any manual step.
+
+### Phase 2 — Financial control and reporting (Admin + backend only)
+
+* `GET /admin/finance/summary?from&to` — sales, total commission, customer
+  rewards (customer share), platform income, outstanding receivables
+  (commission of purchases not covered by a SETTLED settlement), settled
+  amounts. Each figure is a sum of stored columns.
+* `GET /admin/finance/timeseries?granularity=day|week&from&to` — daily and
+  weekly reports.
+* `GET /admin/finance/stores?from&to` — ranking by sales, platform income per
+  store; `GET /admin/finance/stores/monthly?months=6` — monthly comparison.
+* `GET /admin/finance/reconciliation` — (a) customer balance vs ledger sum,
+  (b) each purchase checked against the existing formula with its own stored
+  rate (`round(amount × rate / 100)`, `round(commission / 2)`, remainder),
+  (c) purchase points vs its `INVOICE_EARN` ledger entry, (d) settlement rows
+  vs the purchases in their period.
+* Alerts: `FinancialAlert` table (kind, fingerprint unique, details, status
+  OPEN / DISMISSED / CONFIRMED, reviewer). Detection (on demand and every
+  hour): possible duplicate purchases (same customer, store and amount within
+  a configurable window), unusually large purchases (configurable amount),
+  bursts (many purchases by one customer in a short window), reconciliation
+  mismatches. Review only.
+* XLSX: `GET /admin/finance/export.xlsx?report=…` using `exceljs`
+  (new backend dependency, MIT).
+
+DB: `FinancialAlert`, thresholds in `CrmSettings` (shared single row).
+
+### Phase 3 — Marketing and notification center (Admin + backend; works with published Customer app)
+
+* Campaigns reuse `NotificationBroadcast` (new nullable columns: `audience`
+  JSON, `scheduledAt`, `cancelledAt`, `kind`; enum `BroadcastStatus` gains
+  `SCHEDULED`, `SENDING`, `CANCELLED`). Existing history and the "all
+  customers" broadcast keep working.
+* Audience: all, one customer, cities, segments (never/low/high/declining),
+  any combination; resolved by the server, de-duplicated, only active,
+  non-deleted customers. Preview endpoint returns the recipient count.
+* Delivery: inbox rows first (one per customer per campaign, unique), then
+  push to those customers' registered devices only (respects OS permission
+  and the existing token clean-up). No new customer preference center.
+* Scheduling: background tick claims due campaigns atomically
+  (`SCHEDULED → SENDING` with a conditional update), so two instances never
+  send the same campaign. Cancel only while `SCHEDULED`.
+* Statistics: recipients; inbox delivered; push accepted / failed (FCM
+  accepted ≠ shown on screen — labelled as such); opened = inbox row read
+  (push tap or inbox); conversion = recipients with a recorded purchase within
+  N days after sending (default 7, documented as association, not causation).
+* Proximity notifications, combined proximity alerts and the activation
+  banner are untouched.
+
+### Phase 4 — Admin staff and security (Admin + backend)
+
+* `AdminProfile` gains `role` (`SUPER_ADMIN`, `FINANCE`, `MARKETING`,
+  `SUPPORT`, `STORE_MANAGER`, `READ_ONLY`; existing admins = `SUPER_ADMIN`),
+  `extraPermissions` and `isOwner` (the oldest admin, protected).
+* Permission catalogue (`admin-permissions.ts`) and `@RequirePermission`
+  guard on every admin route; unannotated admin routes need Super Admin.
+* Staff management (Super Admin): create with temporary password, change role
+  / permissions, deactivate, reset password. The owner and the last active
+  Super Admin cannot be demoted or deactivated; nobody changes their own role.
+* `AdminAuditLog`: actor, action, entity, before/after, reason, result.
+  Written automatically for every admin write (interceptor, secrets removed)
+  and enriched with before/after for points, settlements, account changes,
+  campaigns and permission changes.
+
+### Phase 5 — Multi-account merchant (backend + Merchant app; compatible)
+
+* `MerchantAccount.role` (`OWNER`, `CASHIER`, `EMPLOYEE`; existing rows =
+  `OWNER`), `permissions` (e.g. `reports.store`, `export.store`).
+* Purchases already store `merchantAccountId` from the authenticated session;
+  the client can never set it.
+* Owner: team management (create/deactivate/reset employees, max per store
+  in settings), store totals, per-employee sales/count/commission, date
+  filters, exports. Cashier/employee: own transactions and report only,
+  unless the owner grants `reports.store`.
+* Store totals are always summed over the store's purchases once (never by
+  adding per-employee totals). Settlements stay per store.
+* `MerchantSettlementRequest` (request / acknowledged / closed); a request
+  never marks anything paid. `MerchantNotification` inbox for settlement
+  updates. Merchant-created offers are not added.
+* Flag `merchantTeams` gates the new merchant endpoints/screens.
+
+### Phase 6 — Customer app (backend + Customer app; behind flags)
+
+* `AppEvent` (customer, event name from an allow-list, screen, store/offer/
+  campaign ids, client event id unique for de-duplication, time). No
+  coordinates, free text, passwords or codes. `POST /customer/events` batch;
+  admin aggregates from the first recorded event only.
+* Notification opens: `notification_open` event with the campaign id, unique
+  per customer and campaign; app launches are `app_open`.
+* `StoreRating` (customer, store, 1–5, unique pair; allowed only after a
+  recorded purchase at that store). Admin statistics.
+* Personalised offers: `GET /customer/offers/for-you` ranks existing active
+  offers by the customer's purchase stores and city; `StoreOffer.audience`
+  (segments) lets the Admin target offers. Prices and rewards unchanged.
+* Flags: `analytics`, `storeRatings`, `personalizedOffers` (off).
+* Privacy policy and Data Safety drafts updated (not published).
+
+### Notification system fixes (added 2026-12-15; part of Phase 3)
+
+Causes found:
+* The unread count included every unread inbox row forever (no expiry), so
+  a customer who never opened old broadcasts kept a badge permanently.
+* Android's launcher badge counts pushes left in the system tray; reading
+  in the app never removed them.
+* After signing in to another account on the same device, the previous
+  account's inbox stayed in memory until the reload finished, and the
+  inbox query had no registration-date guard.
+
+Fixes:
+* `CustomerNotification.expiresAt` (migration `20261216010000_inbox_expiry`,
+  one nullable column, no backfill). Broadcast copies expire 24 h after
+  delivery; legacy rows (NULL) expire 24 h after `createdAt`.
+* List and badge share one visibility rule: unread, not expired, delivered
+  at or after the account's registration. Expiry hides; it never deletes,
+  so campaign statistics and every business record are kept.
+* `expiresAt` is an additive response field: the published app ignores it,
+  and the server-side filtering already fixes its badge.
+* New app: account switch, expired session and logout clear the inbox
+  and drop late answers; expired items are dropped locally (timer within
+  the hour, otherwise on resume, push or refresh); tray pushes from
+  Firebase are cleared once nothing is unread (nearby-store notifications
+  untouched).
+* Marketing pushes go only to active customers.
+
+## 3. Order and compatibility
+
+1 → 2 → 4 → 3 → 5 → 6. Phases 1–4 need no app update. Phase 5 keeps the
+published Merchant app working (owners unchanged). Phase 6 needs a new
+Customer app build; the server ignores nothing it did before.
+
+## 4. Migration and rollback
+
+Additive migrations (Phases 1–2 share `20261216000000_crm_finance`; the
+inbox fix is `20261216010000_inbox_expiry`), rehearsed on the disposable PostgreSQL
+(`docker-compose.loyalty-it.yml`) with before/after financial checksums
+(sum of amounts, commissions, shares, revenue, balances, ledger). Rollback:
+the new code ignores the new tables; each migration ships a matching
+`down.sql` that drops only what it added (enum values are left, they are
+harmless).
+
+## 5. Tests
+
+Backend unit + HTTP (guards, validation, permissions, cross-store isolation)
+and real-PostgreSQL integration (segments, reconciliation, duplicates,
+scheduler claim, attribution, migration checksums); Flutter widget tests for
+every new page; release web build of the Admin.

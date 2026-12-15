@@ -27,23 +27,28 @@ class _Tokens implements AuthTokenStore {
 
 /// In-memory repository whose mark-read can be held or failed.
 class _Repo extends InMemoryYallaCashRepository {
-  _Repo(super.store);
+  _Repo(super.store, {super.clock});
 
   var markCalls = <String>[];
   var listCalls = 0;
   var failMark = false;
   var failList = false;
   Completer<void>? holdMark;
+  Completer<void>? holdList;
+
+  /// Mimics an older server: returns items without filtering expiry.
+  CustomerNotificationInbox? serverAnswer;
 
   @override
   Future<CustomerNotificationInbox> listCustomerNotifications({
     bool unreadOnly = true,
-  }) {
+  }) async {
     listCalls++;
-    if (failList) {
-      return Future.error(const YallaCashFailure(message: 'offline'));
-    }
-    return super.listCustomerNotifications(unreadOnly: unreadOnly);
+    final answer = serverAnswer ??
+        await super.listCustomerNotifications(unreadOnly: unreadOnly);
+    await holdList?.future;
+    if (failList) throw const YallaCashFailure(message: 'offline');
+    return answer;
   }
 
   @override
@@ -282,6 +287,112 @@ void main() {
       repository.failMark = true;
       pending.complete();
       await opening;
+      expect(cubit.state.notifications, isEmpty);
+      expect(cubit.state.unreadNotificationCount, 0);
+    });
+  });
+
+  group('expiry, registration and account switching', () {
+    var now = DateTime.utc(2026, 12, 1, 10);
+    late YallaCashStore store;
+    late _Repo repository;
+    late CustomerAppCubit cubit;
+
+    setUp(() async {
+      now = DateTime.utc(2026, 12, 1, 10);
+      store = YallaCashStore.demo()..loginDemoCustomer();
+      repository = _Repo(store, clock: () => now);
+      cubit = CustomerAppCubit(repository, clock: () => now);
+      await repository.sendGeneralNotification(
+          title: 'عرض', body: 'نص', idempotencyKey: 'k-exp');
+    });
+    tearDown(() => cubit.close());
+
+    test('parses expiresAt; an older server without it means no expiry', () {
+      final withExpiry = CustomerNotification.fromJson(
+          {..._json('n1'), 'expiresAt': '2026-11-08T10:00:00.000Z'});
+      expect(withExpiry.expiresAt, DateTime.utc(2026, 11, 8, 10));
+      expect(withExpiry.isExpiredAt(DateTime.utc(2026, 11, 8, 9, 59)), isFalse);
+      expect(withExpiry.isExpiredAt(DateTime.utc(2026, 11, 8, 10)), isTrue);
+      expect(CustomerNotification.fromJson(_json('n2')).expiresAt, isNull);
+    });
+
+    test('a marketing notification leaves the inbox and badge after 24h',
+        () async {
+      await cubit.loadNotifications();
+      expect(cubit.state.unreadNotificationCount, 1);
+      expect(cubit.state.notifications.single.expiresAt,
+          DateTime.utc(2026, 12, 2, 10));
+
+      now = DateTime.utc(2026, 12, 2, 10);
+      await cubit.expireNotifications();
+
+      expect(cubit.state.notifications, isEmpty);
+      expect(cubit.state.unreadNotificationCount, 0);
+      expect(cubit.state.notificationsStatus, LoadStatus.empty);
+      // A later reload (restart, resume) never brings it back.
+      await cubit.loadNotifications();
+      expect(cubit.state.notifications, isEmpty);
+      expect(cubit.state.unreadNotificationCount, 0);
+      final restarted = CustomerAppCubit(repository, clock: () => now);
+      addTearDown(restarted.close);
+      await restarted.loadNotifications();
+      expect(restarted.state.unreadNotificationCount, 0);
+    });
+
+    test('an item expiring within the hour is dropped by a timer', () async {
+      now = DateTime.utc(2026, 12, 2, 9, 59, 59);
+      await cubit.loadNotifications();
+      expect(cubit.state.unreadNotificationCount, 1);
+      now = DateTime.utc(2026, 12, 2, 10, 0, 1);
+      // The timer waits the remaining second plus a one-second margin.
+      await Future<void>.delayed(const Duration(milliseconds: 2200));
+      expect(cubit.state.notifications, isEmpty);
+      expect(cubit.state.unreadNotificationCount, 0);
+    });
+
+    test('expired items an older server still returns are hidden and uncounted',
+        () async {
+      repository.serverAnswer = CustomerNotificationInbox(
+        items: [
+          CustomerNotification(
+              id: 'a', title: 'قديم', body: 'x',
+              createdAt: DateTime.utc(2026, 11, 1),
+              expiresAt: DateTime.utc(2026, 11, 2)),
+          CustomerNotification(
+              id: 'b', title: 'جديد', body: 'y',
+              createdAt: DateTime.utc(2026, 12, 1, 9),
+              expiresAt: DateTime.utc(2026, 12, 2, 9)),
+        ],
+        unreadCount: 2,
+      );
+      await cubit.loadNotifications();
+      expect(cubit.state.notifications.map((n) => n.id), ['b']);
+      expect(cubit.state.unreadNotificationCount, 1);
+    });
+
+    test('signing in to another account clears the old inbox at once and '
+        'drops its late answer', () async {
+      await cubit.loadNotifications();
+      expect(cubit.state.unreadNotificationCount, 1);
+
+      // A reload for the old account is still in flight...
+      repository.holdList = Completer<void>();
+      final late = cubit.loadNotifications();
+      // ...when another (new) account signs in on the same device.
+      await cubit.verifyPhoneOtp(
+          challengeId: 'demo-otp', phone: '+963900000077', code: '000000',
+          name: 'جديد');
+      // Cleared as soon as the new session exists, before any reload.
+      expect(cubit.state.customer?.phone, '+963900000077');
+      expect(cubit.state.notifications, isEmpty);
+      expect(cubit.state.unreadNotificationCount, 0);
+      repository.holdList!.complete();
+      repository.holdList = null;
+      await late;
+      await Future<void>.delayed(Duration.zero);
+
+      // The newcomer registered after the broadcast: nothing to show.
       expect(cubit.state.notifications, isEmpty);
       expect(cubit.state.unreadNotificationCount, 0);
     });

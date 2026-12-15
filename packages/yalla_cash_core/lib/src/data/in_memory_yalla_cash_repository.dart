@@ -37,7 +37,12 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
   Future<CustomerNotificationInbox> listCustomerNotifications({
     bool unreadOnly = true,
   }) async {
-    final inbox = _currentInbox();
+    final now = _clock().toUtc();
+    // Like the backend: expired items are hidden (never deleted).
+    final inbox = [
+      for (final n in _currentInbox())
+        if (!n.isExpiredAt(now)) n,
+    ];
     final items = [
       for (final n in inbox)
         if (!unreadOnly || !n.isRead) n,
@@ -64,9 +69,11 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
     if (!inbox[index].isRead) {
       inbox[index] = inbox[index].markedRead(_clock().toUtc());
     }
+    final now = _clock().toUtc();
     return CustomerNotificationReadResult(
       notification: inbox[index],
-      unreadCount: inbox.where((n) => !n.isRead).length,
+      unreadCount:
+          inbox.where((n) => !n.isRead && !n.isExpiredAt(now)).length,
     );
   }
 
@@ -937,6 +944,7 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
         title: title,
         body: body,
         createdAt: now.add(Duration(microseconds: _notificationSequence)),
+        expiresAt: now.add(customerMarketingNotificationTtl),
       ));
     }
     return NotificationBroadcast(

@@ -26,12 +26,35 @@ interface Row {
   body: string;
   createdAt: Date;
   readAt: Date | null;
+  expiresAt?: Date | null;
 }
 
 interface FakeUser {
   id: string;
   role: UserRole;
   isActive: boolean;
+  createdAt?: Date;
+}
+
+/// Evaluates the subset of Prisma where-clauses the inbox uses: equality,
+/// null, {in}, {gt,gte,lt,lte}, and nested OR / AND.
+function matchesWhere(row: any, where: any): boolean {
+  return Object.entries(where ?? {}).every(([key, cond]: [string, any]) => {
+    if (key === "OR") return cond.some((w: any) => matchesWhere(row, w));
+    if (key === "AND") return cond.every((w: any) => matchesWhere(row, w));
+    const value = row[key] ?? null;
+    if (cond === null || typeof cond !== "object" || cond instanceof Date) {
+      if (cond instanceof Date) return value?.getTime() === cond.getTime();
+      return value === cond;
+    }
+    const t = (v: any) => (v instanceof Date ? v.getTime() : v);
+    if ("in" in cond && !cond.in.includes(value)) return false;
+    if ("gt" in cond && !(value !== null && t(value) > t(cond.gt))) return false;
+    if ("gte" in cond && !(value !== null && t(value) >= t(cond.gte))) return false;
+    if ("lt" in cond && !(value !== null && t(value) < t(cond.lt))) return false;
+    if ("lte" in cond && !(value !== null && t(value) <= t(cond.lte))) return false;
+    return true;
+  });
 }
 
 function uuid(n: number) {
@@ -43,8 +66,7 @@ function createFakePrisma(users: FakeUser[]) {
   const broadcasts: any[] = [];
   let seq = 0;
   let clock = Date.UTC(2026, 10, 7, 10);
-  const matches = (row: Row, where: any) =>
-    Object.entries(where).every(([key, value]) => (row as any)[key] === value);
+  const matches = (row: Row, where: any) => matchesWhere(row, where);
   const pick = (row: Row) => ({
     id: row.id,
     broadcastId: row.broadcastId,
@@ -52,15 +74,14 @@ function createFakePrisma(users: FakeUser[]) {
     body: row.body,
     createdAt: row.createdAt,
     readAt: row.readAt,
+    expiresAt: row.expiresAt ?? null,
   });
   return {
     rows,
     broadcasts,
     user: {
       findMany: jest.fn(async ({ where }: any) =>
-        users
-          .filter((u) => u.role === where.role && u.isActive === where.isActive)
-          .map((u) => ({ id: u.id })),
+        users.filter((u) => matchesWhere(u, where)).map((u) => ({ id: u.id })),
       ),
       findUnique: jest.fn(async ({ where }: any) => {
         const user = users.find((u) => u.id === where.id);
@@ -127,17 +148,18 @@ function createFakePrisma(users: FakeUser[]) {
   };
 }
 
+const REGISTERED = new Date(Date.UTC(2026, 10, 1));
 const USERS: FakeUser[] = [
-  { id: uuid(101), role: UserRole.CUSTOMER, isActive: true }, // has a push token
-  { id: uuid(102), role: UserRole.CUSTOMER, isActive: true }, // no push token
-  { id: uuid(103), role: UserRole.CUSTOMER, isActive: false }, // deactivated
-  { id: uuid(104), role: UserRole.MERCHANT, isActive: true },
-  { id: uuid(105), role: UserRole.ADMIN, isActive: true },
+  { id: uuid(101), role: UserRole.CUSTOMER, isActive: true, createdAt: REGISTERED }, // has a push token
+  { id: uuid(102), role: UserRole.CUSTOMER, isActive: true, createdAt: REGISTERED }, // no push token
+  { id: uuid(103), role: UserRole.CUSTOMER, isActive: false, createdAt: REGISTERED }, // deactivated
+  { id: uuid(104), role: UserRole.MERCHANT, isActive: true, createdAt: REGISTERED },
+  { id: uuid(105), role: UserRole.ADMIN, isActive: true, createdAt: REGISTERED },
 ];
 const [ALICE, BOB, INACTIVE, MERCHANT, ADMIN] = USERS.map((u) => u.id);
 
-function setup(fcmImpl?: jest.Mock) {
-  const prisma = createFakePrisma(USERS);
+function setup(fcmImpl?: jest.Mock, users: FakeUser[] = USERS) {
+  const prisma = createFakePrisma(users);
   const fcm = {
     sendToAllCustomers:
       fcmImpl ??
@@ -236,6 +258,7 @@ describe("customer inbox reads", () => {
       body: "نص الثاني",
       createdAt: expect.stringMatching(/Z$/),
       readAt: null,
+      expiresAt: expect.stringMatching(/Z$/),
     });
   });
 
@@ -273,6 +296,85 @@ describe("customer inbox reads", () => {
     const bobs = prisma.rows.find((r) => r.userId === BOB)!;
     await expect(inbox.markRead(ALICE, bobs.id)).rejects.toThrow("Notification was not found.");
     expect(bobs.readAt).toBeNull();
+  });
+});
+
+describe("inbox expiry, registration date and badge count", () => {
+  const HOUR = 60 * 60 * 1000;
+
+  it("a marketing notification expires 24 hours after delivery, read or not", async () => {
+    const { inbox, prisma } = setup();
+    const deliveredAt = new Date("2026-12-01T10:00:00Z");
+    await inbox.deliverBroadcast(
+      { id: uuid(950), title: "عرض", body: "نص" },
+      { now: deliveredAt },
+    );
+    const row = prisma.rows.find((r) => r.userId === ALICE)!;
+    expect(row.expiresAt?.toISOString()).toBe("2026-12-02T10:00:00.000Z");
+
+    const before = await inbox.list(ALICE, { unreadOnly: true, limit: 50 }, new Date(deliveredAt.getTime() + 23 * HOUR));
+    expect(before.unreadCount).toBe(1);
+    expect(before.items).toHaveLength(1);
+
+    const after = await inbox.list(ALICE, { unreadOnly: true, limit: 50 }, new Date(deliveredAt.getTime() + 24 * HOUR));
+    expect(after.unreadCount).toBe(0);
+    expect(after.items).toHaveLength(0);
+    // Expired items do not come back in the full list either.
+    const all = await inbox.list(ALICE, { unreadOnly: false, limit: 50 }, new Date(deliveredAt.getTime() + 25 * HOUR));
+    expect(all.items).toHaveLength(0);
+    // Hidden, never deleted: the row (and so campaign statistics) remains.
+    expect(prisma.rows.filter((r) => r.broadcastId === uuid(950))).toHaveLength(2);
+  });
+
+  it("rows written before the column existed expire 24 hours after delivery", async () => {
+    const { inbox, prisma } = setup();
+    prisma.rows.push(
+      { id: uuid(960), userId: ALICE, broadcastId: uuid(961), title: "قديم", body: "x", createdAt: new Date("2026-11-20T08:00:00Z"), readAt: null, expiresAt: null },
+      { id: uuid(962), userId: ALICE, broadcastId: uuid(963), title: "حديث", body: "y", createdAt: new Date("2026-12-10T08:00:00Z"), readAt: null, expiresAt: null },
+    );
+    const now = new Date("2026-12-10T20:00:00Z");
+    const result = await inbox.list(ALICE, { unreadOnly: true, limit: 50 }, now);
+    expect(result.items.map((i) => i.title)).toEqual(["حديث"]);
+    expect(result.unreadCount).toBe(1);
+    expect(result.items[0].expiresAt).toBe("2026-12-11T08:00:00.000Z");
+  });
+
+  it("a customer never sees notifications delivered before they registered", async () => {
+    const NEWCOMER = uuid(170);
+    const users: FakeUser[] = [
+      ...USERS,
+      { id: NEWCOMER, role: UserRole.CUSTOMER, isActive: true, createdAt: new Date("2026-12-05T00:00:00Z") },
+    ];
+    const { inbox, prisma } = setup(undefined, users);
+    // A stray older copy (e.g. written by an earlier process) for the newcomer.
+    prisma.rows.push({ id: uuid(971), userId: NEWCOMER, broadcastId: uuid(972), title: "قبل التسجيل", body: "x", createdAt: new Date("2026-12-04T23:00:00Z"), readAt: null, expiresAt: new Date("2026-12-30T00:00:00Z") });
+    await inbox.deliverBroadcast({ id: uuid(973), title: "بعد التسجيل", body: "y" }, { now: new Date("2026-12-06T00:00:00Z") });
+    prisma.rows.find((r) => r.broadcastId === uuid(973) && r.userId === NEWCOMER)!.createdAt = new Date("2026-12-06T00:00:00Z");
+
+    const result = await inbox.list(NEWCOMER, { unreadOnly: false, limit: 50 }, new Date("2026-12-06T01:00:00Z"));
+    expect(result.items.map((i) => i.title)).toEqual(["بعد التسجيل"]);
+    expect(result.unreadCount).toBe(1);
+  });
+
+  it("reading removes the item from the unread list and the count at once, and it never returns", async () => {
+    const { inbox } = setup();
+    const now = new Date("2026-12-01T10:00:00Z");
+    await inbox.deliverBroadcast({ id: uuid(980), title: "أ", body: "x" }, { now });
+    const [item] = (await inbox.list(ALICE, { unreadOnly: true, limit: 50 }, now)).items;
+    const read = await inbox.markRead(ALICE, item.id, now);
+    expect(read.unreadCount).toBe(0);
+    for (const hours of [1, 12, 30]) {
+      const later = await inbox.list(ALICE, { unreadOnly: true, limit: 50 }, new Date(now.getTime() + hours * HOUR));
+      expect(later.items).toHaveLength(0);
+      expect(later.unreadCount).toBe(0);
+    }
+  });
+
+  it("a campaign audience narrows delivery to the given active customers", async () => {
+    const { inbox, prisma } = setup();
+    const count = await inbox.deliverBroadcast({ id: uuid(990), title: "أ", body: "x" }, { userIds: [BOB, INACTIVE, MERCHANT] });
+    expect(count).toBe(1);
+    expect(prisma.rows.map((r) => r.userId)).toEqual([BOB]);
   });
 });
 

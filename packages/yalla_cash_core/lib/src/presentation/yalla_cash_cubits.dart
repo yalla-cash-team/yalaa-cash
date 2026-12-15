@@ -275,7 +275,22 @@ class CustomerAppState extends Equatable {
 }
 
 class CustomerAppCubit extends Cubit<CustomerAppState> {
-  CustomerAppCubit(this._repository) : super(const CustomerAppState());
+  CustomerAppCubit(this._repository, {DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now,
+        super(const CustomerAppState());
+
+  final DateTime Function() _clock;
+
+  /// Fires when the soonest visible notification expires, so the badge and
+  /// the inbox drop it while the app stays open.
+  Timer? _expiryTimer;
+  static const _expiryTimerHorizon = Duration(hours: 1);
+
+  @override
+  Future<void> close() {
+    _expiryTimer?.cancel();
+    return super.close();
+  }
 
   /// Returns null when the claim could not be completed, so the UI never
   /// reports a reward the server did not grant.
@@ -358,6 +373,7 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
     } on YallaCashFailure catch (failure) {
       if (failure.statusCode == 401 || failure.code == 'unauthorized') {
         // Invalid/expired session -> clean logout state (intentional).
+        _forgetNotifications();
         emit(const CustomerAppState());
         return;
       }
@@ -403,6 +419,7 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
         name: name,
         governorate: governorate,
       );
+      _forgetNotifications();
       emit(state.copyWith(session: session, customer: session.customer));
       await refresh();
     });
@@ -421,6 +438,7 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
         name: name,
         governorate: governorate,
       );
+      _forgetNotifications();
       emit(state.copyWith(session: session, customer: session.customer));
       await refresh();
     });
@@ -471,14 +489,22 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
     try {
       final inbox = await _repository.listCustomerNotifications();
       if (isClosed || request != _notificationsRequest) return;
-      final opening = inbox.items
-          .where((n) => !n.isRead && _readingNotifications.contains(n.id))
+      final now = _clock().toUtc();
+      // Hidden here too: an item can expire between the server's answer
+      // and now, and an older server does not filter at all.
+      final hidden = inbox.items
+          .where((n) =>
+              !n.isRead &&
+              (_readingNotifications.contains(n.id) || n.isExpiredAt(now)))
           .length;
       final unread = List<CustomerNotification>.unmodifiable([
         for (final n in inbox.items)
-          if (!n.isRead && !_readingNotifications.contains(n.id)) n,
+          if (!n.isRead &&
+              !_readingNotifications.contains(n.id) &&
+              !n.isExpiredAt(now))
+            n,
       ]);
-      final count = inbox.unreadCount - opening;
+      final count = inbox.unreadCount - hidden;
       emit(state.copyWith(
         notifications: unread,
         unreadNotificationCount: count < 0 ? 0 : count,
@@ -486,6 +512,7 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
             unread.isEmpty ? LoadStatus.empty : LoadStatus.success,
         notificationsFailure: null,
       ));
+      _scheduleExpiry();
     } on Object catch (error, stackTrace) {
       if (isClosed || request != _notificationsRequest) return;
       emit(state.copyWith(
@@ -493,6 +520,66 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
         notificationsFailure: _asFailure(error, stackTrace),
       ));
     }
+  }
+
+  /// Drops everything of the previous account's inbox (logout, expired
+  /// session, signing in to another account) and makes in-flight inbox
+  /// requests of that account stale, so its items and count never show for
+  /// the next one.
+  void _forgetNotifications() {
+    _notificationsEpoch += 1;
+    _notificationsRequest += 1;
+    _readingNotifications.clear();
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
+    if (state.notifications.isNotEmpty || state.unreadNotificationCount != 0) {
+      emit(state.copyWith(
+        notifications: const [],
+        unreadNotificationCount: 0,
+        notificationsStatus: LoadStatus.initial,
+      ));
+    }
+  }
+
+  void _scheduleExpiry() {
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
+    final soonest = state.notifications
+        .map((n) => n.expiresAt)
+        .whereType<DateTime>()
+        .fold<DateTime?>(
+            null, (min, at) => min == null || at.isBefore(min) ? at : min);
+    if (soonest == null) return;
+    final wait = soonest.difference(_clock().toUtc());
+    // Far-off expiries are applied by the reloads that already happen (app
+    // resume, a foreground push, refresh); a timer is only armed for an
+    // item that expires within the hour while the app is in use.
+    if (wait > _expiryTimerHorizon) return;
+    _expiryTimer = Timer(
+      wait.isNegative ? Duration.zero : wait + const Duration(seconds: 1),
+      expireNotifications,
+    );
+  }
+
+  /// Removes expired items from the inbox and the badge immediately, then
+  /// asks the server for the authoritative list.
+  Future<void> expireNotifications() async {
+    if (isClosed) return;
+    final now = _clock().toUtc();
+    final expired =
+        state.notifications.where((n) => n.isExpiredAt(now)).length;
+    if (expired > 0) {
+      final remaining = List<CustomerNotification>.unmodifiable(
+        state.notifications.where((n) => !n.isExpiredAt(now)),
+      );
+      final count = state.unreadNotificationCount - expired;
+      emit(state.copyWith(
+        notifications: remaining,
+        unreadNotificationCount: count < 0 ? 0 : count,
+        notificationsStatus: remaining.isEmpty ? LoadStatus.empty : null,
+      ));
+    }
+    if (state.customer != null) await loadNotifications();
   }
 
   /// Opens one notification: it leaves the unread list and the indicator
@@ -660,8 +747,7 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
     }
     await _repository.logout();
     _offersLoader.reset();
-    _notificationsEpoch += 1;
-    _notificationsRequest += 1;
+    _forgetNotifications();
     emit(const CustomerAppState());
   }
 

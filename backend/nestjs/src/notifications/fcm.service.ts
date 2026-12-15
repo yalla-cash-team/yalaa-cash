@@ -62,7 +62,8 @@ export class FcmService {
     message: PushMessage,
   ): Promise<BroadcastSendStats> {
     const tokens = await this.prisma.deviceToken.findMany({
-      where: { user: { role: "CUSTOMER" } },
+      // Deactivated or deleted accounts never get marketing pushes.
+      where: { user: { role: "CUSTOMER", isActive: true } },
       select: { token: true },
     });
     const stats = await this.sendToTokens(

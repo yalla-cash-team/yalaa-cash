@@ -66,28 +66,28 @@ enum BannerStyle {
 }
 
 model User {
-  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   role          UserRole
-  email         String?      @unique
-  phone         String?      @unique
+  email         String?     @unique
+  phone         String?     @unique
   passwordHash  String?
   authMethod    AuthMethod?
   oauthProvider AuthMethod?
   oauthSubject  String?
-  isActive      Boolean      @default(true)
+  isActive      Boolean     @default(true)
   /// Set when a customer account was deleted but its purchase records had to
   /// be kept: the row then holds no personal data and cannot sign in.
   deletedAt     DateTime?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 
-  customer        CustomerProfile?
-  merchantAccount MerchantAccount?
-  adminProfile    AdminProfile?
-  otpChallenges   OtpChallenge[]
-  refreshTokens   RefreshToken[]
-  deviceTokens    DeviceToken[]
-  notifications   CustomerNotification[]
+  customer                CustomerProfile?
+  merchantAccount         MerchantAccount?
+  adminProfile            AdminProfile?
+  otpChallenges           OtpChallenge[]
+  refreshTokens           RefreshToken[]
+  deviceTokens            DeviceToken[]
+  notifications           CustomerNotification[]
   accountDeletionRequests AccountDeletionRequest[]
 
   @@unique([oauthProvider, oauthSubject])
@@ -115,18 +115,18 @@ enum BroadcastStatus {
 /// History of admin push broadcasts. The unique idempotencyKey makes a retried
 /// or double-tapped send return the original record instead of sending again.
 model NotificationBroadcast {
-  id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  idempotencyKey     String          @unique
+  id                 String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idempotencyKey     String                 @unique
   title              String
   body               String
-  status             BroadcastStatus @default(PENDING)
-  recipientCount     Int             @default(0)
-  sentCount          Int             @default(0)
-  failedCount        Int             @default(0)
-  staleTokensRemoved Int             @default(0)
+  status             BroadcastStatus        @default(PENDING)
+  recipientCount     Int                    @default(0)
+  sentCount          Int                    @default(0)
+  failedCount        Int                    @default(0)
+  staleTokensRemoved Int                    @default(0)
   errorMessage       String?
-  createdByUserId    String          @db.Uuid
-  createdAt          DateTime        @default(now())
+  createdByUserId    String                 @db.Uuid
+  createdAt          DateTime               @default(now())
   completedAt        DateTime?
   inboxEntries       CustomerNotification[]
 
@@ -151,24 +151,29 @@ model CustomerNotification {
   body        String
   createdAt   DateTime               @default(now())
   readAt      DateTime?
+  /// When this copy leaves the inbox and the badge, read or not (24 hours
+  /// after delivery for marketing). Hiding never deletes the row, so campaign
+  /// statistics survive. Null on rows written before this column existed:
+  /// those are broadcasts and expire 24 hours after createdAt.
+  expiresAt   DateTime?
 
   @@unique([broadcastId, userId])
   @@index([userId, readAt, createdAt])
 }
 
 model CustomerProfile {
-  userId        String   @id @db.Uuid
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name          String
-  governorate   String
-  governorateId String?  @db.Uuid
+  userId            String   @id @db.Uuid
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name              String
+  governorate       String
+  governorateId     String?  @db.Uuid
   /// Customer's selected city (always inside [governorateId]); null until chosen.
-  cityId        String?  @db.Uuid
-  pointsBalance BigInt   @default(0)
+  cityId            String?  @db.Uuid
+  pointsBalance     BigInt   @default(0)
   /// Earned SYP not yet converted into whole points; carried into the next reward.
-  pointRemainderSyp Decimal @default(0) @db.Decimal(12, 4)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  pointRemainderSyp Decimal  @default(0) @db.Decimal(12, 4)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   governorateRecord Governorate? @relation(fields: [governorateId], references: [id], onDelete: SetNull)
   cityRecord        City?        @relation(fields: [cityId], references: [id], onDelete: SetNull)
@@ -181,10 +186,11 @@ model CustomerProfile {
 
   // Membership levels (read-only view of purchases; Prisma relations only,
   // the foreign keys live on the loyalty tables).
-  loyaltyStatus      CustomerLoyaltyStatus?
-  membershipStart    CustomerMembershipStart?
-  loyaltyHistory     LoyaltyLevelHistory[]
-  loyaltyFraudFlags  LoyaltyFraudFlag[]
+  loyaltyStatus     CustomerLoyaltyStatus?
+  membershipStart   CustomerMembershipStart?
+  loyaltyHistory    LoyaltyLevelHistory[]
+  loyaltyFraudFlags LoyaltyFraudFlag[]
+  adminNotes        CustomerNote[]
 
   @@index([governorate])
   @@index([governorateId])
@@ -238,57 +244,57 @@ model BannerImage {
 }
 
 model Banner {
-  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  title        String
-  subtitle     String?
-  imageUrl     String
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title         String
+  subtitle      String?
+  imageUrl      String
   /// Bumped on every banner image upload or removal (cache-busting).
-  imageVersion Int             @default(0)
-  image        BannerImage?
-  targetUrl    String?
-  placement    BannerPlacement @default(HOME)
-  style        BannerStyle     @default(PROMO)
-  isActive     Boolean         @default(true)
-  displayOrder Int             @default(0)
-  startsAt     DateTime?
-  endsAt       DateTime?
+  imageVersion  Int             @default(0)
+  image         BannerImage?
+  targetUrl     String?
+  placement     BannerPlacement @default(HOME)
+  style         BannerStyle     @default(PROMO)
+  isActive      Boolean         @default(true)
+  displayOrder  Int             @default(0)
+  startsAt      DateTime?
+  endsAt        DateTime?
   governorateId String?         @db.Uuid
-  governorate  Governorate?    @relation(fields: [governorateId], references: [id], onDelete: SetNull)
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  governorate   Governorate?    @relation(fields: [governorateId], references: [id], onDelete: SetNull)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
 
   @@index([placement, isActive, displayOrder])
   @@index([governorateId, placement, isActive])
 }
 
 model Store {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name           String
   category       String
   city           String
-  commissionRate Decimal  @db.Decimal(5, 2)
-  description    String   @default("")
-  location       String   @default("")
+  commissionRate Decimal     @db.Decimal(5, 2)
+  description    String      @default("")
+  location       String      @default("")
   imageUrl       String?
-  iconSeed       Int      @default(0)
+  iconSeed       Int         @default(0)
   /// Bumped on every logo upload or removal; used to cache-bust logo URLs.
-  logoVersion    Int      @default(0)
-  isActive       Boolean  @default(true)
-  governorateId  String   @db.Uuid
+  logoVersion    Int         @default(0)
+  isActive       Boolean     @default(true)
+  governorateId  String      @db.Uuid
   governorate    Governorate @relation(fields: [governorateId], references: [id])
   /// Structured city (inside [governorate]). [city] above is kept in sync as
   /// its display name for older clients and the exclusivity history.
-  cityId         String?  @db.Uuid
-  cityRecord     City?    @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  cityId         String?     @db.Uuid
+  cityRecord     City?       @relation(fields: [cityId], references: [id], onDelete: Restrict)
   /// 1-based position among the ACTIVE stores of the same city; 0 when the
   /// store is inactive. Maintained by the admin service in one transaction.
-  displayOrder   Int      @default(0)
+  displayOrder   Int         @default(0)
   /// Real GPS position entered by an admin (WGS84 degrees). Both set or both
   /// null (database CHECK); never guessed or geocoded from [location].
   latitude       Float?
   longitude      Float?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   homeAds          HomeAd[]
   merchantAccounts MerchantAccount[]
@@ -521,13 +527,13 @@ model AdminProfile {
 }
 
 model PlatformSettings {
-  id            Int      @id @default(1)
-  pointValueSyp Decimal  @db.Decimal(12, 4)
+  id                   Int      @id @default(1)
+  pointValueSyp        Decimal  @db.Decimal(12, 4)
   /// Smallest cash payout allowed. 0 means no minimum. Not enforced yet.
-  minCashWithdrawalSyp BigInt @default(0)
+  minCashWithdrawalSyp BigInt   @default(0)
   /// Points awarded once per customer for sharing the app. 0 disables it.
-  shareRewardPoints    BigInt @default(0)
-  updatedAt     DateTime @updatedAt
+  shareRewardPoints    BigInt   @default(0)
+  updatedAt            DateTime @updatedAt
 }
 
 model LoyaltyTransaction {
@@ -646,7 +652,7 @@ model MerchantSettlement {
   settledAt        DateTime?
   /// CYCLE: per-merchant settlement since the last cycle. MONTHLY: one calendar
   /// month, settled in bulk. Only CYCLE rows move the cycle boundary.
-  kind             SettlementKind  @default(CYCLE)
+  kind             SettlementKind   @default(CYCLE)
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
@@ -980,4 +986,77 @@ model AccountDeletionRequest {
 
   @@index([status, requestedAt])
   @@index([userId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Platform expansion, phases 1 and 2 (CRM and financial control).
+// Purely additive: new tables only. Nothing here changes a balance, a
+// purchase or a settlement.
+// ---------------------------------------------------------------------------
+
+/// Internal administrator note about a customer. Never shown to the customer.
+/// Deleted with the customer's personal data on account deletion.
+model CustomerNote {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId   String          @db.Uuid
+  customer     CustomerProfile @relation(fields: [customerId], references: [userId], onDelete: Cascade)
+  authorUserId String?         @db.Uuid
+  /// The author's name when the note was written (kept if the admin leaves).
+  authorName   String
+  body         String
+  createdAt    DateTime        @default(now())
+
+  @@index([customerId, createdAt])
+}
+
+/// Single row (id = 1) of configurable thresholds for segmentation, review
+/// alerts and campaign conversion. A missing row means the defaults below.
+model InsightSettings {
+  id                          Int      @id @default(1)
+  /// Segmentation: purchases counted in the last [evaluationDays].
+  evaluationDays              Int      @default(90)
+  highFrequencyMinPurchases   Int      @default(4)
+  /// Declining: at least [declineMinPreviousPurchases] in the previous
+  /// period and at least [declineDropPercent] % fewer in the current one.
+  declineMinPreviousPurchases Int      @default(2)
+  declineDropPercent          Int      @default(50)
+  /// Review alerts.
+  duplicateWindowMinutes      Int      @default(10)
+  /// Null = the "large purchase" alert is off until an amount is set.
+  largePurchaseSyp            BigInt?
+  burstCount                  Int      @default(5)
+  burstWindowMinutes          Int      @default(60)
+  /// Campaign conversion: a recipient's purchase within this many days.
+  conversionWindowDays        Int      @default(7)
+  updatedAt                   DateTime @updatedAt
+}
+
+enum FinancialAlertStatus {
+  OPEN
+  DISMISSED
+  CONFIRMED
+}
+
+/// A review alert. Detection only creates or refreshes alerts; it never
+/// freezes an account, changes a balance or deletes a transaction.
+model FinancialAlert {
+  id               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// DUPLICATE_PURCHASE | LARGE_PURCHASE | PURCHASE_BURST | BALANCE_MISMATCH
+  /// | TRANSACTION_MISMATCH | LEDGER_MISMATCH
+  kind             String
+  /// Same finding = same fingerprint, so a rescan never duplicates an alert.
+  fingerprint      String               @unique
+  severity         String
+  storeId          String?              @db.Uuid
+  customerId       String?              @db.Uuid
+  transactionIds   String[]
+  details          Json
+  status           FinancialAlertStatus @default(OPEN)
+  reviewedByUserId String?              @db.Uuid
+  reviewedAt       DateTime?
+  reviewNote       String?
+  detectedAt       DateTime             @default(now())
+
+  @@index([status, detectedAt])
+  @@index([kind, status])
 }

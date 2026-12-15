@@ -143,6 +143,8 @@ export class AccountDeletionService {
         await tx.customerLoyaltyStatus.deleteMany({ where: { customerId } });
         await tx.customerMembershipStart.deleteMany({ where: { customerId } });
         await tx.loyaltyLevelHistory.deleteMany({ where: { customerId } });
+        // Internal admin notes may describe the person: always removed.
+        await tx.customerNote.deleteMany({ where: { customerId } });
 
         const kept = await this.hasRecordsToKeep(tx, customerId);
         const mode: CustomerDeletionResult["mode"] = kept ? "ANONYMISED" : "ERASED";

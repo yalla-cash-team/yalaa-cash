@@ -77,6 +77,9 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
   StreamSubscription<CustomerAppState>? _customerSubscription;
   bool _pushActive = false;
 
+  /// Clears tray pushes (and so the launcher badge) once nothing is unread.
+  final PushTraySync _traySync = PushTraySync();
+
   @override
   void initState() {
     super.initState();
@@ -125,7 +128,15 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
       _pushActive = false;
       unawaited(_push.signOut());
     }
+    _syncTray(state, signedIn: signedIn);
   }
+
+  void _syncTray(CustomerAppState state, {required bool signedIn}) =>
+      _traySync.update(
+        signedIn: signedIn,
+        inboxStatus: state.notificationsStatus,
+        unreadCount: state.unreadNotificationCount,
+      );
 
   // Android does not display notifications while the app is open, so they
   // are shown here as a snackbar.

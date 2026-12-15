@@ -15,6 +15,10 @@ String? broadcastIdFromPushData(Map<String, Object?> data) {
 
 /// One entry of the signed-in customer's notification inbox
 /// (`GET /customer/notifications`). Only the owner can read or mark it.
+/// How long a marketing notification stays in the inbox after delivery
+/// (mirrors the backend's MARKETING_INBOX_TTL_MS).
+const customerMarketingNotificationTtl = Duration(hours: 24);
+
 class CustomerNotification extends Equatable {
   const CustomerNotification({
     required this.id,
@@ -23,6 +27,7 @@ class CustomerNotification extends Equatable {
     required this.createdAt,
     this.broadcastId,
     this.readAt,
+    this.expiresAt,
   });
 
   factory CustomerNotification.fromJson(Map<String, Object?> json) {
@@ -37,6 +42,7 @@ class CustomerNotification extends Equatable {
     }
 
     final readAt = json['readAt'];
+    final expiresAt = json['expiresAt'];
     return CustomerNotification(
       id: text('id'),
       broadcastId: json['broadcastId'] as String?,
@@ -44,6 +50,9 @@ class CustomerNotification extends Equatable {
       body: text('body'),
       createdAt: DateTime.parse(text('createdAt')).toUtc(),
       readAt: readAt is String ? DateTime.parse(readAt).toUtc() : null,
+      // Older servers do not send it: then the item never expires locally.
+      expiresAt:
+          expiresAt is String ? DateTime.tryParse(expiresAt)?.toUtc() : null,
     );
   }
 
@@ -60,6 +69,13 @@ class CustomerNotification extends Equatable {
 
   bool get isRead => readAt != null;
 
+  /// When it leaves the inbox and the badge, read or not (marketing
+  /// notifications: 24 hours after delivery). Null: no expiry.
+  final DateTime? expiresAt;
+
+  bool isExpiredAt(DateTime now) =>
+      expiresAt != null && !now.toUtc().isBefore(expiresAt!);
+
   CustomerNotification markedRead(DateTime at) => CustomerNotification(
         id: id,
         broadcastId: broadcastId,
@@ -67,10 +83,12 @@ class CustomerNotification extends Equatable {
         body: body,
         createdAt: createdAt,
         readAt: at,
+        expiresAt: expiresAt,
       );
 
   @override
-  List<Object?> get props => [id, broadcastId, title, body, createdAt, readAt];
+  List<Object?> get props =>
+      [id, broadcastId, title, body, createdAt, readAt, expiresAt];
 }
 
 /// A page of the inbox plus the customer's total unread count.

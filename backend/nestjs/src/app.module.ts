@@ -17,6 +17,7 @@ import { OffersModule } from "./offers/offers.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { ProximityModule } from "./proximity/proximity.module";
 import { StoresModule } from "./stores/stores.module";
+import { InsightsModule } from "./insights/insights.module";
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { StoresModule } from "./stores/stores.module";
     DiscoveryModule,
     ProximityModule,
     AccountDeletionModule,
+    InsightsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
