@@ -40,9 +40,14 @@ export class LoyaltyCalculator {
     }
     const pointValueSyp = LoyaltyCalculator.parsePointValue(input.pointValueSyp);
 
-    const commissionAmountSyp = Math.round(
-      (input.invoiceAmountSyp * input.commissionRate) / 100,
-    );
+    // Exact decimal arithmetic, rounded half up. Binary floating point would
+    // turn an exact half such as 3,000 x 4.35% = 130.5 into 130.4999... and
+    // round it down to 130 instead of 131.
+    const commissionAmountSyp = new Prisma.Decimal(input.invoiceAmountSyp)
+      .mul(new Prisma.Decimal(input.commissionRate))
+      .div(100)
+      .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
+      .toNumber();
     const customerShareSyp = Math.round(commissionAmountSyp / 2);
     const platformRevenueSyp = commissionAmountSyp - customerShareSyp;
     const carriedRemainderSyp = new Prisma.Decimal(

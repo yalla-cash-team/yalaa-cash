@@ -43,7 +43,12 @@ class CommissionCalculator {
     }
     final scaledValue = _scaledPointValue(pointValueSyp);
 
-    final commission = (invoiceAmountSyp * commissionRate / 100).round();
+    // Rates have two decimals (as stored by the backend). Integer math in
+    // 1/100 percent avoids float drift: 3,000 x 4.35% is exactly 130.5 and
+    // rounds half up to 131, not down to 130.
+    final rateHundredths = (commissionRate * 100).round();
+    final product = invoiceAmountSyp * rateHundredths;
+    final commission = product ~/ 10000 + (product % 10000 >= 5000 ? 1 : 0);
     final customerShare = (commission / 2).round();
     final platformShare = commission - customerShare;
     // Points are rounded down so awarded points never exceed the reward, and

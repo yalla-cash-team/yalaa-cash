@@ -174,4 +174,31 @@ describe("LoyaltyCalculator", () => {
       }),
     ).toThrow(BadRequestException);
   });
+
+  it.each([
+    // [amount, rate, exact commission (half up)]; float math gives one less.
+    [3000, 4.35, 131], // 130.5
+    [3000, 1.15, 35], // 34.5
+    [1000, 4.35, 44], // 43.5
+    [10, 5, 1], // 0.5
+    [12345, 6.7, 827], // 827.115
+    [2501, 3.5, 88], // 87.535
+  ])("commission on %i SYP at %d%% is exact, rounded half up: %i", (amount, rate, commission) => {
+    const result = LoyaltyCalculator.calculate({ invoiceAmountSyp: amount, commissionRate: rate, pointValueSyp: 1 });
+    expect(result.commissionAmountSyp).toBe(commission);
+    expect(result.customerShareSyp).toBe(Math.round(commission / 2));
+    expect(result.platformRevenueSyp).toBe(commission - Math.round(commission / 2));
+  });
+
+  it("matches exact half-up rounding for every 2-decimal rate on many amounts", () => {
+    for (let cents = 1; cents <= 2000; cents += 7) {
+      const rate = cents / 100;
+      for (const amount of [1, 3, 7, 10, 99, 1000, 3000, 12345, 99999, 150000, 1000001]) {
+        const product = amount * cents; // exact integer: amount x rate x 100
+        const expected = Math.floor(product / 10000) + (product % 10000 >= 5000 ? 1 : 0);
+        const result = LoyaltyCalculator.calculate({ invoiceAmountSyp: amount, commissionRate: rate, pointValueSyp: 1 });
+        if (result.commissionAmountSyp !== expected) throw new Error(`${amount} @ ${rate}%: ${result.commissionAmountSyp} != ${expected}`);
+      }
+    }
+  });
 });

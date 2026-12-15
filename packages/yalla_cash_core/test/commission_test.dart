@@ -141,4 +141,32 @@ void main() {
       }
     });
   });
+
+  test('commission is exact and rounded half up for two-decimal rates', () {
+    for (final (amount, rate, commission) in [
+      (3000, 4.35, 131), // 130.5
+      (3000, 1.15, 35), // 34.5
+      (1000, 4.35, 44), // 43.5
+      (10, 5.0, 1), // 0.5
+      (12345, 6.7, 827), // 827.115
+    ]) {
+      final r = CommissionCalculator.calculate(
+          invoiceAmountSyp: amount, commissionRate: rate, pointValueSyp: 1);
+      expect(r.commissionAmountSyp, commission, reason: '$amount @ $rate%');
+    }
+    for (var cents = 1; cents <= 2000; cents += 7) {
+      for (final amount in [1, 3, 7, 10, 99, 1000, 3000, 12345, 99999, 150000]) {
+        final product = amount * cents;
+        final expected = product ~/ 10000 + (product % 10000 >= 5000 ? 1 : 0);
+        expect(
+            CommissionCalculator.calculate(
+                    invoiceAmountSyp: amount,
+                    commissionRate: cents / 100,
+                    pointValueSyp: 1)
+                .commissionAmountSyp,
+            expected,
+            reason: '$amount @ ${cents / 100}%');
+      }
+    }
+  });
 }
