@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
-import { APP_GUARD } from "@nestjs/core";
+import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AccountDeletionModule } from "./account-deletion/account-deletion.module";
 import { AdminModule } from "./admin/admin.module";
@@ -18,6 +18,9 @@ import { PrismaModule } from "./prisma/prisma.module";
 import { ProximityModule } from "./proximity/proximity.module";
 import { StoresModule } from "./stores/stores.module";
 import { InsightsModule } from "./insights/insights.module";
+import { AdminAuditInterceptor } from "./staff/admin-audit.interceptor";
+import { AdminPermissionGuard } from "./staff/admin-permission.guard";
+import { StaffModule } from "./staff/staff.module";
 
 @Module({
   imports: [
@@ -45,11 +48,15 @@ import { InsightsModule } from "./insights/insights.module";
     ProximityModule,
     AccountDeletionModule,
     InsightsModule,
+    StaffModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    // Staff permissions: after the JWT and role guards, so request.user is set.
+    { provide: APP_GUARD, useClass: AdminPermissionGuard },
+    { provide: APP_INTERCEPTOR, useClass: AdminAuditInterceptor },
   ],
 })
 export class AppModule {}

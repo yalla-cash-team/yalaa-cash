@@ -17,6 +17,7 @@ import { DiscoverySettingsService } from "./discovery-settings.service";
 import { CreateHomeAdDto, UpdateHomeAdDto } from "./dto/home-ad.dto";
 import { UpdateDiscoverySettingsDto } from "./dto/store-map.dto";
 import { HomeAdsService } from "./home-ads.service";
+import { RequirePermission } from "../auth/admin-permissions";
 
 /// Admin-only: secondary advertisements and the map/carousel settings.
 @Roles(UserRole.ADMIN)
@@ -27,16 +28,19 @@ export class AdminDiscoveryController {
     private readonly settings: DiscoverySettingsService,
   ) {}
 
+  @RequirePermission("content.manage")
   @Get("home-ads")
   list() {
     return this.ads.listForAdmin();
   }
 
+  @RequirePermission("content.manage")
   @Post("home-ads")
   create(@Body() dto: CreateHomeAdDto) {
     return this.ads.create(dto);
   }
 
+  @RequirePermission("content.manage")
   @Patch("home-ads/:adId")
   update(
     @Param("adId", ParseUUIDPipe) adId: string,
@@ -45,11 +49,13 @@ export class AdminDiscoveryController {
     return this.ads.update(adId, dto);
   }
 
+  @RequirePermission("content.manage")
   @Delete("home-ads/:adId")
   remove(@Param("adId", ParseUUIDPipe) adId: string) {
     return this.ads.remove(adId);
   }
 
+  @RequirePermission("content.manage")
   @Post("home-ads/:adId/image")
   @HttpCode(HttpStatus.OK)
   setImage(
@@ -59,11 +65,13 @@ export class AdminDiscoveryController {
     return this.ads.setImage(adId, dto);
   }
 
+  @RequirePermission("content.manage", "settings.manage")
   @Get("discovery-settings")
   getSettings() {
     return this.settings.adminSettings();
   }
 
+  @RequirePermission("settings.manage")
   @Patch("discovery-settings")
   updateSettings(@Body() dto: UpdateDiscoverySettingsDto) {
     return this.settings.update(dto);

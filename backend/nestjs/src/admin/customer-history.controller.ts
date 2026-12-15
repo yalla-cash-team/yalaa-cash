@@ -17,6 +17,7 @@ import {
   CustomerHistoryService,
   HISTORY_MAX_LIMIT,
 } from "./customer-history.service";
+import { RequirePermission } from "../auth/admin-permissions";
 
 export class CustomerHistoryQueryDto {
   @Transform(({ value }) => Number(value))
@@ -62,11 +63,13 @@ export class CustomerLedgerQueryDto extends CustomerHistoryQueryDto {
 export class CustomerHistoryController {
   constructor(private readonly history: CustomerHistoryService) {}
 
+  @RequirePermission("customers.view")
   @Get(":customerId")
   profile(@Param("customerId", new ParseUUIDPipe()) customerId: string) {
     return this.history.profile(customerId);
   }
 
+  @RequirePermission("customers.view")
   @Get(":customerId/transactions")
   transactions(
     @Param("customerId", new ParseUUIDPipe()) customerId: string,
@@ -75,6 +78,7 @@ export class CustomerHistoryController {
     return this.history.transactions(customerId, query);
   }
 
+  @RequirePermission("customers.view")
   @Get(":customerId/points-ledger")
   pointsLedger(
     @Param("customerId", new ParseUUIDPipe()) customerId: string,

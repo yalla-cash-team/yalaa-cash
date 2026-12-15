@@ -69,6 +69,43 @@ export function effectivePermissions(role: string, extra: readonly string[] = []
 
 export const ADMIN_PERMISSION_KEY = "adminPermission";
 
+/** Marker: the route is open to every active admin staff member. */
+export const ANY_ADMIN = "any-admin";
+
 /** The permission an admin route needs (any one of those listed). */
 export const RequirePermission = (...permissions: AdminPermission[]) =>
   SetMetadata(ADMIN_PERMISSION_KEY, permissions);
+
+/** Open to every admin staff member (own profile, reference lists). */
+export const AnyAdmin = () => SetMetadata(ADMIN_PERMISSION_KEY, [ANY_ADMIN]);
+
+/** Arabic labels shown in the Admin staff screens. */
+export const PERMISSION_LABELS: Record<AdminPermission, string> = {
+  "dashboard.view": "عرض لوحة المعلومات",
+  "customers.view": "عرض العملاء",
+  "customers.notes": "ملاحظات العملاء",
+  "customers.points": "تعديل نقاط العملاء",
+  "customers.delete": "حذف حسابات العملاء",
+  "requests.view": "عرض الطلبات",
+  "requests.manage": "معالجة الطلبات",
+  "stores.view": "عرض المتاجر",
+  "stores.manage": "إدارة المتاجر وحساباتها",
+  "content.manage": "إدارة المحتوى والعروض",
+  "notifications.view": "عرض الإشعارات والحملات",
+  "notifications.send": "إرسال الإشعارات والحملات",
+  "finance.view": "عرض التقارير المالية",
+  "finance.settle": "تنفيذ التسويات",
+  "finance.review": "مراجعة التنبيهات المالية",
+  "settings.manage": "إعدادات المنصة",
+  "audit.view": "عرض سجل التدقيق",
+  "staff.manage": "إدارة فريق الإدارة والصلاحيات",
+};
+
+export const ROLE_LABELS: Record<AdminRoleName, string> = {
+  SUPER_ADMIN: "مدير عام",
+  FINANCE: "المالية",
+  MARKETING: "التسويق",
+  SUPPORT: "الدعم",
+  STORE_MANAGER: "إدارة المتاجر",
+  READ_ONLY: "قراءة فقط",
+};

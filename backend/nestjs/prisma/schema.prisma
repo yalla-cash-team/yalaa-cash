@@ -519,11 +519,55 @@ model MerchantDevice {
 }
 
 model AdminProfile {
-  userId      String   @id @db.Uuid
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  displayName String
+  userId           String         @id @db.Uuid
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName      String
+  /// Staff role preset. Existing admins (and admins without a profile) are
+  /// Super Admins, so nothing changes for them.
+  staffRole        AdminStaffRole @default(SUPER_ADMIN)
+  /// Permissions granted on top of the role preset by a Super Admin.
+  extraPermissions String[]       @default([])
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+enum AdminStaffRole {
+  SUPER_ADMIN
+  FINANCE
+  MARKETING
+  SUPPORT
+  STORE_MANAGER
+  READ_ONLY
+}
+
+/// Every administrative change (and every refused attempt): who, what,
+/// when, on which entity, the state before and after, the reason given and
+/// the result. Append-only; never edited or deleted by the application.
+model AdminAuditLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorUserId String?  @db.Uuid
+  /// Display name (or email) at the time of the action.
+  actorName   String
+  actorRole   String
+  action      String
+  entityType  String?
+  entityId    String?
+  before      Json?
+  after       Json?
+  /// Request input with secrets removed.
+  input       Json?
+  reason      String?
+  /// SUCCESS, FAILURE or DENIED.
+  result      String
+  statusCode  Int?
+  method      String
+  path        String
   createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@index([action, createdAt])
 }
 
 model PlatformSettings {

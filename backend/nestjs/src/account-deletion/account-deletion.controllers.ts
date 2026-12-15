@@ -13,6 +13,8 @@ import type { AuthenticatedUser } from "../auth/decorators/current-user.decorato
 import { Roles } from "../auth/decorators/roles.decorator";
 import { DeleteCustomerQueryDto } from "./account-deletion.dto";
 import { AccountDeletionService } from "./account-deletion.service";
+import { RequirePermission } from "../auth/admin-permissions";
+import { Audited, AuditSnapshots } from "../staff/audited.decorator";
 
 /// The signed-in customer's own deletion request.
 @Roles(UserRole.CUSTOMER)
@@ -37,11 +39,14 @@ export class CustomerAccountDeletionController {
 export class AdminAccountDeletionController {
   constructor(private readonly deletion: AccountDeletionService) {}
 
+  @RequirePermission("requests.view", "customers.delete")
   @Get("account-deletion-requests")
   list() {
     return this.deletion.listOpen();
   }
 
+  @RequirePermission("customers.delete")
+  @Audited({ action: "customer.delete", entityType: "customer", idParam: "customerId", snapshot: AuditSnapshots.customerAccount })
   @Delete("customers/:customerId")
   deleteCustomer(
     @CurrentUser() user: AuthenticatedUser,

@@ -22,6 +22,7 @@ import {
   UpdateStoreProximityAlertDto,
 } from "./dto/proximity.dto";
 import { ProximityService } from "./proximity.service";
+import { RequirePermission } from "../auth/admin-permissions";
 
 /// Public and without parameters: the request carries no account and no
 /// position.
@@ -53,48 +54,57 @@ export class PublicProximityController {
 export class AdminProximityController {
   constructor(private readonly proximity: ProximityService) {}
 
+  @RequirePermission("notifications.view", "content.manage")
   @Get("proximity-banner")
   banner() {
     return this.proximity.adminBanner();
   }
 
+  @RequirePermission("notifications.send")
   @Put("proximity-banner")
   updateBanner(@Body() dto: UpdateProximityBannerDto) {
     return this.proximity.updateBanner(dto);
   }
 
+  @RequirePermission("notifications.send")
   @Post("proximity-banner/image")
   @HttpCode(HttpStatus.OK)
   setImage(@Body() dto: UploadOfferImageDto) {
     return this.proximity.setBannerImage(dto);
   }
 
+  @RequirePermission("notifications.send")
   @Delete("proximity-banner/image")
   removeImage() {
     return this.proximity.removeBannerImage();
   }
 
+  @RequirePermission("notifications.view")
   @Get("proximity-combined")
   combined() {
     return this.proximity.adminCombined();
   }
 
+  @RequirePermission("notifications.send")
   @Put("proximity-combined")
   updateCombined(@Body() dto: UpdateProximityCombinedDto) {
     return this.proximity.updateCombined(dto);
   }
 
   /// Back to the built-in text.
+  @RequirePermission("notifications.send")
   @Delete("proximity-combined")
   resetCombined() {
     return this.proximity.resetCombined();
   }
 
+  @RequirePermission("notifications.view")
   @Get("stores/:storeId/proximity-alert")
   storeAlert(@Param("storeId", ParseUUIDPipe) storeId: string) {
     return this.proximity.adminStoreAlert(storeId);
   }
 
+  @RequirePermission("notifications.send")
   @Put("stores/:storeId/proximity-alert")
   updateStoreAlert(
     @Param("storeId", ParseUUIDPipe) storeId: string,
