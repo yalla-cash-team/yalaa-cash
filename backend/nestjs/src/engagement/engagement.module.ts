@@ -5,12 +5,13 @@ import {
   AppFeaturesController,
   CustomerEngagementController,
 } from "./engagement.controllers";
+import { AnalyticsRetentionScheduler, AnalyticsRetentionService } from "./analytics-retention.service";
 import { EngagementService } from "./engagement.service";
 
 @Module({
   imports: [InsightsModule],
   controllers: [AppFeaturesController, CustomerEngagementController, AdminEngagementController],
-  providers: [EngagementService],
-  exports: [EngagementService],
+  providers: [EngagementService, AnalyticsRetentionService, AnalyticsRetentionScheduler],
+  exports: [EngagementService, AnalyticsRetentionService],
 })
 export class EngagementModule {}

@@ -489,6 +489,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.called('PATCH /admin/features').single.$3, {'analytics': true, 'reason': 'تجربة'});
     });
+
+    testWidgets('active customers are marked as a lower bound when archived days are included', (tester) async {
+      final repo = _Repo({
+        'GET /admin/features': (_, __) => {'analytics': true},
+        'GET /admin/analytics/summary': (_, __) =>
+            {'appOpens': 12, 'activeCustomers': 4, 'activeCustomersExact': false, 'daily': []},
+        'GET /admin/ratings': (_, __) => {'items': []},
+      });
+      await _pumpApp(tester, repo, '/features');
+      expect(find.textContaining('حد أدنى'), findsOneWidget);
+    });
   });
 
   testWidgets('customer notes: add with author and date', (tester) async {

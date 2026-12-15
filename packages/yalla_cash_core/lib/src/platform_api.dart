@@ -2023,12 +2023,14 @@ class AnalyticsSummary {
     required this.topStores,
     required this.topOffers,
     required this.daily,
+    this.activeCustomersExact = true,
   });
 
   factory AnalyticsSummary.fromJson(Map<String, Object?> json) =>
       AnalyticsSummary(
         appOpens: jsonInt(json['appOpens']),
         activeCustomers: jsonInt(json['activeCustomers']),
+        activeCustomersExact: json['activeCustomersExact'] != false,
         screenViews: jsonInt(json['screenViews']),
         storeViews: jsonInt(json['storeViews']),
         offerViews: jsonInt(json['offerViews']),
@@ -2074,6 +2076,10 @@ class AnalyticsSummary {
   final List<CountRow> topStores;
   final List<CountRow> topOffers;
   final List<AnalyticsDay> daily;
+
+  /// False when the period reaches days older than 90 days, which survive
+  /// only as anonymous daily totals: [activeCustomers] is then a lower bound.
+  final bool activeCustomersExact;
 }
 
 class StoreRatingRow {

@@ -79,7 +79,7 @@ describePg("campaigns against real PostgreSQL", () => {
   beforeEach(async () => {
     fcm.sendToCustomers.mockClear();
     await prisma.$executeRawUnsafe(
-      'TRUNCATE "User", "Governorate", "Store", "NotificationBroadcast", "InsightSettings", "PlatformSettings" CASCADE',
+      'TRUNCATE "User", "Governorate", "Store", "NotificationBroadcast", "InsightSettings", "PlatformSettings", "AppEventDailyStat" CASCADE',
     );
     for (const k of Object.keys(ids)) delete ids[k];
     adminId = (await prisma.user.create({ data: { role: "ADMIN", email: "a@it.test", passwordHash: "x" } })).id;
@@ -204,5 +204,14 @@ describePg("campaigns against real PostgreSQL", () => {
     });
     // Reading and expiry never remove the statistics.
     expect(await prisma.customerNotification.count({ where: { broadcastId: sent.id } })).toBe(3);
+
+    // Push taps: recent detailed rows plus anonymous totals archived after 90 days.
+    await prisma.appEvent.create({
+      data: { userId: ids.never, sessionId: "session-0001", name: "notification_open", broadcastId: sent.id, dedupKey: randomUUID(), occurredAt: new Date() },
+    });
+    await prisma.appEventDailyStat.create({
+      data: { day: new Date("2026-01-10"), name: "notification_open", dimension: "broadcast", ref: sent.id, events: 4, customers: 4 },
+    });
+    expect((await campaigns.detail(sent.id)).openEvents).toBe(5);
   });
 });

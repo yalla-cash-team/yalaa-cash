@@ -144,7 +144,12 @@ class _AnalyticsView extends StatelessWidget {
             ),
           ),
         StatGrid(maxColumns: 3, children: [
-          StatCard(label: 'عملاء نشطون', value: formatNumber(a.activeCustomers), icon: Icons.person_pin_outlined),
+          StatCard(
+            label: 'عملاء نشطون',
+            value: formatNumber(a.activeCustomers),
+            icon: Icons.person_pin_outlined,
+            caption: a.activeCustomersExact ? null : 'حد أدنى: الفترة تشمل أياماً مؤرشفة (أقدم من 90 يوماً)',
+          ),
           StatCard(label: 'مرات فتح التطبيق', value: formatNumber(a.appOpens), icon: Icons.open_in_new_rounded),
           StatCard(
             label: 'فتح الإشعارات',

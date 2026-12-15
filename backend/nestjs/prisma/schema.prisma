@@ -1232,6 +1232,25 @@ model AppEvent {
   @@index([name, occurredAt])
   @@index([userId, occurredAt])
   @@index([broadcastId])
+  @@index([occurredAt])
+}
+
+/// Anonymous daily totals that remain after detailed usage events are
+/// removed (90 days after they happened). No customer id, session, device
+/// or app version is kept: only counts per Damascus calendar day.
+model AppEventDailyStat {
+  day       DateTime @db.Date
+  name      String
+  /// "" for the day's total of this event; otherwise "screen", "store",
+  /// "offer" or "broadcast".
+  dimension String   @default("")
+  /// The screen name or the store, offer or campaign id ("" for the total).
+  ref       String   @default("")
+  events    Int
+  /// Number of different customers that day (a count only).
+  customers Int
+
+  @@id([day, name, dimension, ref])
 }
 
 /// A customer's star rating (1-5) of a store, allowed only after a recorded

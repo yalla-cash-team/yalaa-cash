@@ -380,9 +380,15 @@ export class CampaignService {
     const stats = (await this.inboxStats([id])).get(id) ?? { delivered: 0, opened: 0 };
     // Push taps reported by newer apps (one per customer; separate from
     // app launches). Zero while the analytics flag is off.
-    const openEvents = await this.prisma.appEvent.count({
-      where: { broadcastId: id, name: "notification_open" },
-    });
+    // Taps older than 90 days live on only as anonymous daily totals.
+    const [recentOpens, archivedOpens] = await Promise.all([
+      this.prisma.appEvent.count({ where: { broadcastId: id, name: "notification_open" } }),
+      this.prisma.appEventDailyStat.aggregate({
+        where: { name: "notification_open", dimension: "broadcast", ref: id },
+        _sum: { events: true },
+      }),
+    ]);
+    const openEvents = recentOpens + (archivedOpens._sum.events ?? 0);
     const { conversionWindowDays } = await this.settings.get();
     const [conversion] = await this.prisma.$queryRaw<
       { converted: bigint; purchases: bigint; amount: bigint | null; anyAfterDelivery: bigint }[]

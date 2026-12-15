@@ -119,31 +119,28 @@ export class EngagementService {
     return { accepted: result.count, enabled: true };
   }
 
+  /**
+   * Usage summary for a period. Detailed events cover the last 90 days;
+   * older days come from the anonymous daily totals left by the retention
+   * job. Distinct customers cannot be added up across days, so when archived
+   * days are included `activeCustomers` is a lower bound and
+   * `activeCustomersExact` is false.
+   */
   async analyticsSummary(range: { from: Date; to: Date }) {
     const where = { occurredAt: { gte: range.from, lt: range.to } };
-    const [byName, activeUsers, screens, stores, offers, daily] = await Promise.all([
+    const [byName, activeUsers, screens, stores, offers, daily, archived, archivedDaily] = await Promise.all([
       this.prisma.appEvent.groupBy({ by: ["name"], where, _count: { _all: true } }),
       this.prisma.appEvent.findMany({ where: { ...where, name: "app_open" }, distinct: ["userId"], select: { userId: true } }),
-      this.prisma.appEvent.groupBy({
-        by: ["screen"],
-        where: { ...where, name: "screen_view" },
-        _count: { _all: true },
-        orderBy: { _count: { screen: "desc" } },
-        take: 10,
-      }),
+      this.prisma.appEvent.groupBy({ by: ["screen"], where: { ...where, name: "screen_view" }, _count: { _all: true } }),
       this.prisma.appEvent.groupBy({
         by: ["storeId"],
         where: { ...where, name: "store_view", storeId: { not: null } },
         _count: { _all: true },
-        orderBy: { _count: { storeId: "desc" } },
-        take: 10,
       }),
       this.prisma.appEvent.groupBy({
         by: ["offerId"],
         where: { ...where, name: "offer_view", offerId: { not: null } },
         _count: { _all: true },
-        orderBy: { _count: { offerId: "desc" } },
-        take: 10,
       }),
       this.prisma.$queryRaw<{ day: string; opens: bigint; users: bigint }[]>`
         SELECT to_char(date_trunc('day', "occurredAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Damascus'), 'YYYY-MM-DD') AS "day",
@@ -151,33 +148,71 @@ export class EngagementService {
         FROM "AppEvent"
         WHERE "name" = 'app_open' AND "occurredAt" >= ${range.from} AND "occurredAt" < ${range.to}
         GROUP BY 1 ORDER BY 1`,
+      this.prisma.$queryRaw<{ name: string; dimension: string; ref: string; events: bigint }[]>`
+        SELECT "name", "dimension", "ref", SUM("events") AS "events"
+        FROM "AppEventDailyStat"
+        WHERE "day" >= (${range.from.toISOString()}::timestamptz AT TIME ZONE 'Asia/Damascus')::date
+          AND "day" < (${range.to.toISOString()}::timestamptz AT TIME ZONE 'Asia/Damascus')::date
+        GROUP BY 1, 2, 3`,
+      this.prisma.$queryRaw<{ day: string; opens: number; users: number }[]>`
+        SELECT to_char("day", 'YYYY-MM-DD') AS "day", "events" AS "opens", "customers" AS "users"
+        FROM "AppEventDailyStat"
+        WHERE "name" = 'app_open' AND "dimension" = ''
+          AND "day" >= (${range.from.toISOString()}::timestamptz AT TIME ZONE 'Asia/Damascus')::date
+          AND "day" < (${range.to.toISOString()}::timestamptz AT TIME ZONE 'Asia/Damascus')::date
+        ORDER BY 1`,
     ]);
+    const archivedCount = (name: string, dimension = "", ref = "") =>
+      Number(archived.find((r) => r.name === name && r.dimension === dimension && r.ref === ref)?.events ?? 0);
+    const merged = (name: string, dimension: string, recent: [string | null, number][]) => {
+      const totals = new Map<string, number>();
+      for (const [key, views] of recent) if (key != null) totals.set(key, (totals.get(key) ?? 0) + views);
+      for (const r of archived) {
+        if (r.name === name && r.dimension === dimension) totals.set(r.ref, (totals.get(r.ref) ?? 0) + Number(r.events));
+      }
+      return [...totals.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10);
+    };
+    const topScreens = merged("screen_view", "screen", screens.map((s) => [s.screen, s._count._all]));
+    const topStores = merged("store_view", "store", stores.map((s) => [s.storeId, s._count._all]));
+    const topOffers = merged("offer_view", "offer", offers.map((o) => [o.offerId, o._count._all]));
     const [storeNames, offerTitles] = await Promise.all([
-      this.prisma.store.findMany({ where: { id: { in: stores.map((s) => s.storeId!) } }, select: { id: true, name: true } }),
-      this.prisma.storeOffer.findMany({ where: { id: { in: offers.map((o) => o.offerId!) } }, select: { id: true, title: true } }),
+      this.prisma.store.findMany({ where: { id: { in: topStores.map(([id]) => id) } }, select: { id: true, name: true } }),
+      this.prisma.storeOffer.findMany({ where: { id: { in: topOffers.map(([id]) => id) } }, select: { id: true, title: true } }),
     ]);
-    const count = (name: string) => byName.find((r) => r.name === name)?._count._all ?? 0;
+    const count = (name: string) => (byName.find((r) => r.name === name)?._count._all ?? 0) + archivedCount(name);
+    const days = new Map<string, { date: string; opens: number; activeCustomers: number }>();
+    for (const d of archivedDaily) days.set(d.day, { date: d.day, opens: Number(d.opens), activeCustomers: Number(d.users) });
+    for (const d of daily) {
+      const prev = days.get(d.day);
+      days.set(d.day, {
+        date: d.day,
+        opens: (prev?.opens ?? 0) + Number(d.opens),
+        activeCustomers: Math.max(prev?.activeCustomers ?? 0, Number(d.users)),
+      });
+    }
+    const archivedPeakCustomers = archivedDaily.reduce((max, d) => Math.max(max, Number(d.users)), 0);
     return {
       from: range.from.toISOString(),
       to: range.to.toISOString(),
       appOpens: count("app_open"),
-      activeCustomers: activeUsers.length,
+      activeCustomers: Math.max(activeUsers.length, archivedPeakCustomers),
+      activeCustomersExact: archived.length === 0,
       screenViews: count("screen_view"),
       storeViews: count("store_view"),
       offerViews: count("offer_view"),
       notificationOpens: count("notification_open"),
-      topScreens: screens.map((s) => ({ screen: s.screen, views: s._count._all })),
-      topStores: stores.map((s) => ({
-        storeId: s.storeId,
-        name: storeNames.find((n) => n.id === s.storeId)?.name ?? "",
-        views: s._count._all,
+      topScreens: topScreens.map(([screen, views]) => ({ screen, views })),
+      topStores: topStores.map(([storeId, views]) => ({
+        storeId,
+        name: storeNames.find((n) => n.id === storeId)?.name ?? "",
+        views,
       })),
-      topOffers: offers.map((o) => ({
-        offerId: o.offerId,
-        title: offerTitles.find((t) => t.id === o.offerId)?.title ?? "",
-        views: o._count._all,
+      topOffers: topOffers.map(([offerId, views]) => ({
+        offerId,
+        title: offerTitles.find((t) => t.id === offerId)?.title ?? "",
+        views,
       })),
-      daily: daily.map((d) => ({ date: d.day, opens: Number(d.opens), activeCustomers: Number(d.users) })),
+      daily: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
     };
   }
 
