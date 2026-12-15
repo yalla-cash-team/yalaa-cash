@@ -110,6 +110,12 @@ enum BroadcastStatus {
   SENT
   PARTIAL
   FAILED
+  /// Campaign waiting for its scheduledAt time.
+  SCHEDULED
+  /// Claimed by one sender; nobody else can send it.
+  SENDING
+  /// Cancelled before it was sent; nothing was delivered.
+  CANCELLED
 }
 
 /// History of admin push broadcasts. The unique idempotencyKey makes a retried
@@ -129,9 +135,25 @@ model NotificationBroadcast {
   createdAt          DateTime               @default(now())
   completedAt        DateTime?
   inboxEntries       CustomerNotification[]
+  /// Campaign audience ({kind, customerId?, segments?, governorateId?,
+  /// cityId?}). Null on broadcasts sent before campaigns existed: all
+  /// active customers.
+  audience           Json?
+  /// Human-readable audience description shown in the campaign history.
+  audienceLabel      String?
+  /// Normalised audience, used with title/body to refuse an accidental
+  /// second identical campaign.
+  audienceKey        String?
+  /// Send time of a scheduled campaign (null: sent immediately).
+  scheduledAt        DateTime?
+  /// When sending actually started (claim time).
+  sendStartedAt      DateTime?
+  cancelledAt        DateTime?
+  cancelledByUserId  String?                @db.Uuid
 
   @@index([status, createdAt])
   @@index([createdAt])
+  @@index([status, scheduledAt])
 }
 
 /// One customer's copy of a notification: the in-app inbox. Written for every

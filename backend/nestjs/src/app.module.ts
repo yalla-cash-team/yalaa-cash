@@ -21,6 +21,7 @@ import { InsightsModule } from "./insights/insights.module";
 import { AdminAuditInterceptor } from "./staff/admin-audit.interceptor";
 import { AdminPermissionGuard } from "./staff/admin-permission.guard";
 import { StaffModule } from "./staff/staff.module";
+import { CampaignsModule } from "./campaigns/campaigns.module";
 
 @Module({
   imports: [
@@ -49,6 +50,7 @@ import { StaffModule } from "./staff/staff.module";
     AccountDeletionModule,
     InsightsModule,
     StaffModule,
+    CampaignsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

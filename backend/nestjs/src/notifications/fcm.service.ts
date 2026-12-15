@@ -73,6 +73,31 @@ export class FcmService {
     return { recipients: tokens.length, ...stats };
   }
 
+  /**
+   * Sends to the devices of the given customers (a campaign audience) and
+   * reports the counts. Only active customers' registered devices: a device
+   * token exists only where the customer allowed notifications.
+   */
+  async sendToCustomers(
+    userIds: string[],
+    message: PushMessage,
+  ): Promise<BroadcastSendStats> {
+    const tokens: string[] = [];
+    for (let i = 0; i < userIds.length; i += 5000) {
+      const rows = await this.prisma.deviceToken.findMany({
+        where: {
+          userId: { in: userIds.slice(i, i + 5000) },
+          user: { role: "CUSTOMER", isActive: true },
+        },
+        select: { token: true },
+      });
+      tokens.push(...rows.map((r) => r.token));
+    }
+    const unique = [...new Set(tokens)];
+    const stats = await this.sendToTokens(unique, message);
+    return { recipients: unique.length, ...stats };
+  }
+
   private async sendToTokens(
     tokens: string[],
     message: PushMessage,

@@ -16,6 +16,7 @@ import { AdminAccountDeletionController } from "../src/account-deletion/account-
 import { AdminController } from "../src/admin/admin.controller";
 import { CustomerHistoryController } from "../src/admin/customer-history.controller";
 import { AdminAssistantController } from "../src/assistant/admin-assistant.controller";
+import { CampaignsController } from "../src/campaigns/campaigns.controller";
 import {
   ADMIN_PERMISSIONS,
   ADMIN_PERMISSION_KEY,
@@ -59,6 +60,7 @@ const ADMIN_CONTROLLERS = [
   CrmController,
   FinanceController,
   StaffController,
+  CampaignsController,
 ];
 
 /** Routes intentionally left to Super Admins (team management). */

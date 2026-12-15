@@ -102,14 +102,24 @@ export class CustomerNotificationService {
   ): Promise<number> {
     const deliveredAt = options.now ?? new Date();
     const expiresAt = new Date(deliveredAt.getTime() + MARKETING_INBOX_TTL_MS);
-    const customers = await this.prisma.user.findMany({
-      where: {
-        role: UserRole.CUSTOMER,
-        isActive: true,
-        ...(options.userIds ? { id: { in: options.userIds } } : {}),
-      },
-      select: { id: true },
-    });
+    const customers: { id: string }[] = [];
+    const idChunks = options.userIds
+      ? Array.from({ length: Math.ceil(options.userIds.length / 5000) }, (_, i) =>
+          options.userIds!.slice(i * 5000, (i + 1) * 5000),
+        )
+      : [null];
+    for (const ids of idChunks) {
+      customers.push(
+        ...(await this.prisma.user.findMany({
+          where: {
+            role: UserRole.CUSTOMER,
+            isActive: true,
+            ...(ids ? { id: { in: ids } } : {}),
+          },
+          select: { id: true },
+        })),
+      );
+    }
     for (let i = 0; i < customers.length; i += INBOX_INSERT_CHUNK) {
       await this.prisma.customerNotification.createMany({
         data: customers.slice(i, i + INBOX_INSERT_CHUNK).map((customer) => ({
