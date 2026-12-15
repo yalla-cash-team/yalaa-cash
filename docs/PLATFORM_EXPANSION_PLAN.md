@@ -201,7 +201,7 @@ Customer app build; the server ignores nothing it did before.
 ## 4. Migration and rollback
 
 Production runs the first 26 migrations (up to
-`20261215000000_account_deletion`). The expansion adds six, all additive.
+`20261215000000_account_deletion`). The expansion adds seven, all additive.
 None of them contains an UPDATE or DELETE.
 
 | Migration | Adds | Rollback (`down.sql`) |
@@ -212,6 +212,7 @@ None of them contains an UPDATE or DELETE.
 | `20261216030000_campaigns` | `BroadcastStatus` values `SCHEDULED`/`SENDING`/`CANCELLED` (`IF NOT EXISTS`), nullable audience/schedule columns on `NotificationBroadcast` | marks unsent campaigns `FAILED`, drops the columns; the enum values stay (unused) |
 | `20261216040000_merchant_teams` | `MerchantAccount.role` (default `OWNER`, so existing accounts stay owners), `createdByUserId`, `MerchantSettlementRequest`, `MerchantNotification`, two enums | drops them |
 | `20261216050000_customer_engagement` | `StoreOffer.audienceSegments` (default empty), `FeatureFlag` (all off), `AppEvent`, `StoreRating` | drops them |
+| `20261216060000_analytics_retention` | `AppEventDailyStat` (anonymous daily totals) and an index on `AppEvent.occurredAt`; the backend job keeps detailed events 90 days | drops them |
 
 **Rehearsal:** run `bash scripts/rehearsal/rehearse-platform-expansion.sh` from `backend/nestjs`. It starts its own throwaway `postgres:16-alpine` container on 127.0.0.1:55434 and removes it at the end, so it never connects to an existing database. Steps:
 1. Apply the 26 production migrations.
@@ -232,7 +233,7 @@ Result on 2026-12-15:
 2. Run `prisma migrate deploy`.
 3. Deploy the API.
 4. Publish the Admin.
-5. Switch on flags only after the policy update (see `docs/drafts/PRIVACY_AND_DATA_SAFETY_PLATFORM_EXPANSION_DRAFT.md`).
+5. Switch on flags only after the policy update (see `docs/PRIVACY_AND_DATA_SAFETY_PLATFORM_EXPANSION.md`).
 
 To roll back:
 1. Roll the API back first.

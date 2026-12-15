@@ -1,112 +1,77 @@
-# DRAFT: Privacy policy and Google Play Data Safety changes for the platform expansion
+# Privacy policy and Google Play Data Safety for the platform expansion
 
-Status: **draft, not published**. Nothing in `docs/privacy-policy/`, `landing-page/privacy/` or the Play Console has been changed.
+Status: **ready, not published.** The policy text is applied to both local copies, `docs/privacy-policy/index.html` and `landing-page/privacy/index.html`. The copies are identical and dated 15 December 2026. Nothing is pushed, and nothing has changed in the Play Console.
 Branch: `feature/platform-expansion` (local).
 
-## 1. Why the policy must change before some features are used
+## 1. What changed in the policy, and why
 
-The published policy (last updated 14 December 2026) makes four statements that the new features would make untrue:
+The policy published on 14 December 2026 contains four statements that the new features would make untrue. The updated policy replaces them:
 
-| Published statement (section) | Feature that conflicts | Until the new policy is published |
+| Old statement (section) | Feature | New text |
 |---|---|---|
-| "Yalla Cash also does not currently integrate advertising networks or analytics SDKs." (5) and "We do not use an advertising ID, advertising networks or analytics tools" (6) | First-party usage analytics (`analytics` flag) | Keep the `analytics` flag **off** |
-| "Messages to all customers are the same for every customer." (6) | Campaigns to one customer, a city/governorate, or purchase segments (never, low, high, declining) | Send campaigns to **all customers** only |
-| "Your points and transaction history are used to provide the loyalty points service (section 4), not to target advertising." (6) | Purchase segments for campaigns; "offers for you" (`personalizedOffers` flag) | Keep `personalizedOffers` **off**; no segment campaigns |
-| Section 1 does not list ratings | Store ratings (`storeRatings` flag) | Keep `storeRatings` **off** |
+| "does not currently integrate advertising networks or analytics SDKs" (5); "We do not use … analytics tools" (6) | First-party usage analytics (`analytics` flag) | No third-party analytics SDKs. Yalla Cash records its own usage events, which never include location (sections 1, 4, 5, 6). |
+| "Messages to all customers are the same for every customer." (6) | Campaigns to one customer, a city or governorate, or purchase segments | Messages go to all customers or to a group that Yalla Cash chooses (sections 4, 6). |
+| "Your points and transaction history are used … not to target advertising." (6) | Segments and "عروض إلك" (`personalizedOffers`) | Explains that groups and offer order come from Yalla Cash purchase records only (section 4). |
+| Section 1 did not list ratings or support notes | Store ratings (`storeRatings`), CRM notes | Both are added to section 1. |
 
-The analytics, personalized offers and store ratings feature flags are all off by default. Campaigns to segments, cities or one customer are not behind a flag. The Admin campaign page allows them, so this is an operating rule until the policy is published.
+Also added:
+- **Section 6:** marketing inbox messages disappear after 24 hours. Messages sent before an account existed are never shown to it. Notification opens are recorded once each. Conversion is counted only in total.
+- **Section 9:** usage events are kept 90 days, then only anonymous daily totals remain. Explains how ratings are kept.
+- **Section 10:** account deletion also removes usage events, support notes, and the customer's name in the history of a campaign sent to them alone.
+- **Section 4 (store scans):** cashier and employee accounts see the sales they registered.
 
-## 2. Open decision for the owner
+## 2. Usage-event retention (implemented)
 
-- **Usage-event retention.** There is no automatic purge of usage events yet. Account deletion does remove them. A period must be chosen before the policy text below can be completed. Placeholder: `[N months]`. Once decided, a purge job like the existing 30-day assistant log cleanup is a small change.
+The owner decided on 15 December 2026 to keep detailed usage events for **90 days** and to keep anonymous totals after that.
 
-## 3. Proposed policy text (English)
+- **Job.** `AnalyticsRetentionService` / `AnalyticsRetentionScheduler` (backend `src/engagement/analytics-retention.service.ts`). It runs 1 minute after the backend starts, then every 6 hours. `ANALYTICS_RETENTION=off` disables it.
+- **What it does.** It works through whole Damascus days that are more than 90 days old, oldest first. For each day, one SQL statement deletes the detailed rows and adds them to `AppEventDailyStat`:
+  - one total per event type;
+  - one total per screen, store, offer and campaign;
+  - for each total, the number of distinct customers.
+- **What the totals keep.** No customer id, session, device, platform or app version.
+- **Why nothing is counted twice or lost.** Deleting and counting happen in the same statement. A second run, or a second backend instance, finds nothing left to move. An event cannot arrive later for an archived day, because the API re-dates anything older than 7 days to the time it is received.
+- **Reports.** The Admin usage summary and the campaign "notification taps" figure include the archived totals. For periods that include archived days, "active customers" is shown as a lower bound. Distinct customers cannot be added up across days.
+- **Migration.** `20261216060000_analytics_retention` is additive. It adds the table and an index on `AppEvent.occurredAt`, and has a `down.sql`.
+- **Tests.** `test/integration/engagement.pg.spec.ts` covers:
+  - the Damascus day boundary and the cutoff instant;
+  - re-runs are harmless;
+  - the archive has no personal columns;
+  - the summary includes archived days;
+  - deleting a customer leaves the totals.
 
-### Section 1: add to "Information We Collect"
-- Ratings you give to stores where you have made a purchase (1 to 5 stars).
-- App usage events, if enabled: app opens, which main screen, store or offer you viewed, and which notification you opened, with the time, the app version and the platform (Android/iOS/web). We do not record what you type, your passwords or verification codes, your contact details or your location.
-- Notes written by our support team about requests you make to us.
+  `campaigns.pg.spec.ts` checks that archived taps are counted.
 
-### Section 4: add to "How We Use Information"
-- Understand which parts of the app are used, so that we can improve it (usage events above). Usage events are stored on our own servers. They are not sent to any analytics or advertising company, and they are not used to build advertising profiles.
-- Show the average rating of each store. Stores and other customers see only the average and the number of ratings, never who gave a rating.
-- Choose which existing Yalla Cash offers to show you first under "Offers for you", based on stores you have bought from and your selected city and governorate.
-- Send some promotional notifications only to a group of customers: customers in a city or governorate, or groups based on purchase activity in Yalla Cash (no purchases yet, few purchases, many purchases, purchases slowing down). These groups are calculated from your Yalla Cash purchase records only.
+## 3. Google Play Data Safety (Customer app)
 
-### Section 5: replace the sentence "Yalla Cash also does not currently integrate advertising networks or analytics SDKs."
-> Yalla Cash does not integrate advertising networks or third-party analytics SDKs. The app usage events described in sections 1 and 4 are recorded by Yalla Cash itself and never include your location.
+Declare a row only when the matching feature is switched on in production. Until then the current declaration stays correct.
 
-### Section 6: replace the "Promotional notifications are not advertising tracking" list
-- Promotional messages are sent either to all customers or to a group chosen by Yalla Cash: customers in a city or governorate, or groups based on your purchase activity in Yalla Cash (section 4). Nearby store alerts use the same list of participating stores for every user who switches them on, and the comparison with your location happens only on your device.
-- We do not use an advertising ID, advertising networks or third-party analytics tools.
-- We do not sell personal information or share it with third parties for advertising.
-- Promotional messages in the inbox disappear 24 hours after they are delivered. Notifications about your own requests stay until you open them.
-- When you open a notification, we record that it was opened (once per notification) to measure how useful our messages are.
-
-### Section 9: add
-> App usage events are kept for [N months] and then deleted. Store ratings are kept while the store remains on Yalla Cash; after an account is deleted, the rating stays in the store's average without any link to your personal information.
-
-### Section 10: add to the list of deleted data
-> …app usage events, support notes about you, and your name in the history of any message sent only to you.
-
-## 4. Proposed policy text (Arabic, formal)
-
-### القسم 1: إضافة إلى "المعلومات التي نجمعها"
-- تقييماتك للمتاجر التي اشتريت منها (من نجمة إلى خمس نجوم).
-- أحداث استخدام التطبيق عند تفعيلها: فتح التطبيق، والشاشة الرئيسية أو المتجر أو العرض الذي شاهدته، والإشعار الذي فتحته، مع الوقت وإصدار التطبيق ونوع النظام (Android أو iOS أو الويب). لا نسجّل ما تكتبه، ولا كلمات المرور أو رموز التحقق، ولا بيانات الاتصال، ولا موقعك.
-- ملاحظات يكتبها فريق الدعم حول الطلبات التي ترسلها إلينا.
-
-### القسم 4: إضافة إلى "كيف نستخدم المعلومات"
-- فهم أجزاء التطبيق الأكثر استخداماً لتحسينه (أحداث الاستخدام أعلاه). تُحفظ هذه الأحداث على خوادمنا، ولا تُرسل إلى أي شركة تحليلات أو إعلانات، ولا تُستخدم لبناء ملفات إعلانية.
-- عرض متوسط تقييم كل متجر. لا يرى المتجر أو العملاء الآخرون إلا المتوسط وعدد التقييمات، ولا يظهر صاحب أي تقييم.
-- اختيار العروض الموجودة في يلا كاش التي تظهر لك أولاً في قسم "عروض إلك"، بناءً على المتاجر التي اشتريت منها ومدينتك ومحافظتك المختارتين.
-- إرسال بعض الإشعارات الترويجية إلى مجموعة من العملاء فقط: عملاء مدينة أو محافظة، أو مجموعات تُحدَّد من نشاط الشراء في يلا كاش (لم يشترِ بعد، مشتريات قليلة، مشتريات كثيرة، تراجع في المشتريات). تُحسب هذه المجموعات من سجلات مشترياتك في يلا كاش فقط.
-
-### القسم 5: استبدال جملة "كما لا يدمج يلا كاش حالياً شبكات إعلانية أو أدوات تحليلات"
-> لا يدمج يلا كاش شبكات إعلانية أو أدوات تحليلات تابعة لجهات خارجية. أحداث الاستخدام المذكورة في القسمين 1 و4 يسجّلها يلا كاش بنفسه، ولا تتضمن موقعك أبداً.
-
-### القسم 6: استبدال قائمة "الإشعارات الترويجية ليست تتبعاً إعلانياً"
-- تُرسل الرسائل الترويجية إلى جميع العملاء أو إلى مجموعة يحددها يلا كاش: عملاء مدينة أو محافظة، أو مجموعات مبنية على نشاط الشراء في يلا كاش (القسم 4). تستخدم تنبيهات المتاجر القريبة القائمة نفسها لكل من يفعّلها، وتتم مقارنتها بموقعك على جهازك فقط.
-- لا نستخدم معرّف الإعلانات ولا شبكات إعلانية ولا أدوات تحليلات تابعة لجهات خارجية.
-- لا نبيع المعلومات الشخصية ولا نشاركها مع جهات خارجية لأغراض إعلانية.
-- تختفي الرسائل الترويجية من صندوق الإشعارات بعد 24 ساعة من وصولها، وتبقى إشعارات طلباتك حتى تفتحها.
-- عند فتح إشعار نسجّل أنه فُتح (مرة واحدة لكل إشعار) لقياس فائدة رسائلنا.
-
-### القسم 9: إضافة
-> تُحفظ أحداث استخدام التطبيق لمدة [N شهراً] ثم تُحذف. تبقى تقييمات المتاجر ما دام المتجر مشاركاً في يلا كاش، وبعد حذف الحساب يبقى التقييم ضمن متوسط المتجر دون أي ارتباط بمعلوماتك الشخصية.
-
-### القسم 10: إضافة إلى قائمة البيانات المحذوفة
-> …وأحداث استخدام التطبيق، وملاحظات الدعم الخاصة بك، واسمك في سجل أي رسالة أُرسلت إليك وحدك.
-
-Also update "آخر تحديث" / "Last updated" in both copies (`docs/privacy-policy/index.html`, `landing-page/privacy/index.html`) when publishing.
-
-## 5. Google Play Data Safety (Customer app): changes to declare
-
-Only add these once the matching feature is switched on in production.
-
-| Data type (Play category) | Collected | Shared | Purpose | Optional | Feature |
+| Play data type | Collected | Shared | Purposes | Optional? | Feature |
 |---|---|---|---|---|---|
-| App activity → App interactions | Yes | No | Analytics | No (server-side switch; no in-app opt-out yet) | `analytics` |
-| App activity → Other user-generated content (store ratings) | Yes | No | App functionality | Yes | `storeRatings` |
-| Purchase history (check the current declaration) | Yes | No | add **Personalization** and **Developer communications** | — | segments, `personalizedOffers` |
-| Approximate location: selected city/governorate (check the current declaration) | Yes | No | add **Personalization** | — | city campaigns, `personalizedOffers` |
+| App activity → **App interactions** | Yes | No | Analytics | No (server-side switch, no in-app opt-out) | `analytics` |
+| App activity → **Other user-generated content** (store ratings) | Yes | No | App functionality | Yes | `storeRatings` |
+| Financial info → **Purchase history** (already declared) | Yes | No | Add **Personalization** and **Developer communications** | No | segments, `personalizedOffers` |
+| Location → **Approximate location** (the selected city or governorate; check the current answer) | Yes | No | Add **Personalization** and **Developer communications** | No | city campaigns, `personalizedOffers` |
 
-Unchanged:
-- No data is shared with third parties for these features.
-- Data is encrypted in transit (HTTPS).
-- Account deletion removes usage events and support notes, and keeps ratings only as an anonymous part of the store average.
+Data-handling answers:
+- **Encrypted in transit:** yes (HTTPS).
+- **Users can request deletion:** yes, through the in-app path and the deletion page, which are both already declared.
+- **Data shared with third parties for these features:** none.
+- **Retention:** usage events 90 days, then anonymous totals only (policy section 9).
 
-## 6. Merchant app
+Not collected: precise location for analytics, typed text, passwords, OTP codes, the advertising ID.
 
-Team accounts add cashier and employee sign-ins for a store. Each one stores an email address, a display label, a role, and which invoices that account registered.
+## 4. Merchant app
 
-If the Merchant app has its own Play listing:
-- Its Data Safety should declare **Personal info → Email address** for **Account management**, if not already declared.
-- It should declare **App activity → Other actions** (sales attribution) for **App functionality**.
+Team accounts add cashier and employee sign-ins for a store. Each account stores an email address, a display label, a role, and the invoices it registered. If the Merchant app has its own Play listing, its Data Safety form must declare:
+- **Personal info → Email address**, for Account management;
+- **App activity → Other actions** (which account registered each sale), for App functionality.
 
-## 7. Checklist before switching anything on
+None of this is shared with third parties.
 
-1. Owner picks the usage-event retention period. The purge job is implemented and tested.
-2. Policy text above is reviewed and published in both copies, with the date updated.
-3. The Data Safety form is updated in Play Console.
-4. Then the flags are switched on in Admin → Features (each change is audited), and segment, city and single-customer campaigns may be used.
+## 5. Order of release
+
+1. Publish both policy copies, which are already updated locally, together with or before the backend deploy that contains the migrations. A push is needed; the owner decides when.
+2. Update the Data Safety form for each feature before switching it on.
+3. Switch on the flags in Admin → Features (every change is audited). Segment, city and single-customer campaigns may be used from then on.
+4. Until steps 1 and 2 are done, keep `analytics`, `storeRatings` and `personalizedOffers` off, and send campaigns to all customers only.
