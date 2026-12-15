@@ -173,7 +173,8 @@ class _StoreOffersAdminPageState extends State<StoreOffersAdminPage> {
                   child: FilledButton.icon(
                     // The app theme makes filled buttons full-width; the app
                     // bar's action row has no width limit.
-                    style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
+                    style:
+                        FilledButton.styleFrom(minimumSize: const Size(0, 42)),
                     onPressed: () => _openEditor(),
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('إضافة عرض'),
@@ -242,8 +243,8 @@ class _StoreOffersAdminPageState extends State<StoreOffersAdminPage> {
                         color: Theme.of(context).colorScheme.errorContainer,
                         child: ListTile(
                           leading: const Icon(Icons.error_outline_rounded),
-                          title: Text(state.failure?.message ??
-                              'تعذر تحديث العروض.'),
+                          title: Text(
+                              state.failure?.message ?? 'تعذر تحديث العروض.'),
                           trailing: TextButton(
                             onPressed: _reload,
                             child: const Text('إعادة المحاولة'),
@@ -285,6 +286,7 @@ class _StoreOffersAdminPageState extends State<StoreOffersAdminPage> {
                               onEdit: () => _openEditor(offer),
                               onToggle: () => _toggle(offer),
                               onDelete: () => _delete(offer),
+                              onAudience: () => _audience(offer),
                             ),
                           ),
                       ],
@@ -326,6 +328,31 @@ class _StoreOffersAdminPageState extends State<StoreOffersAdminPage> {
         ),
         offer.isActive ? 'تعذر إيقاف العرض.' : 'تعذر تفعيل العرض.',
       );
+
+  /// Which CRM segments see the offer in the personalised "for you" list.
+  /// Empty = everyone. It never hides the offer from the store page.
+  Future<void> _audience(StoreOffer offer) async {
+    final selected = await showDialog<Set<String>>(
+      context: context,
+      builder: (_) =>
+          OfferAudienceDialog(initial: offer.audienceSegments.toSet()),
+    );
+    if (selected == null || !mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await PlatformApi(widget.repository).setOfferAudience(offer.id, [
+        for (final s in CrmSegment.all)
+          if (selected.contains(s)) s
+      ]);
+      await widget.cubit.loadStoreOffers(widget.store.id);
+      messenger
+          ?.showSnackBar(const SnackBar(content: Text('تم حفظ جمهور العرض.')));
+    } on Object catch (error) {
+      messenger?.showSnackBar(SnackBar(
+          content: Text(
+              platformErrorMessage(error, fallback: 'تعذر حفظ جمهور العرض.'))));
+    }
+  }
 
   Future<void> _delete(StoreOffer offer) async {
     final confirmed = await showDialog<bool>(
@@ -416,6 +443,7 @@ class _OfferCard extends StatelessWidget {
     required this.onEdit,
     required this.onToggle,
     required this.onDelete,
+    this.onAudience,
     super.key,
   });
 
@@ -425,6 +453,7 @@ class _OfferCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
+  final VoidCallback? onAudience;
 
   @override
   Widget build(BuildContext context) {
@@ -502,27 +531,39 @@ class _OfferCard extends StatelessWidget {
           const Divider(height: 1),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Row(children: [
-              TextButton.icon(
-                onPressed: busy ? null : onEdit,
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('تعديل'),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Wrap(children: [
+                  TextButton.icon(
+                    onPressed: busy ? null : onEdit,
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('تعديل'),
+                  ),
+                  TextButton.icon(
+                    onPressed: busy ? null : onToggle,
+                    icon: busy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : Icon(
+                            offer.isActive
+                                ? Icons.pause_circle_outline_rounded
+                                : Icons.play_circle_outline_rounded,
+                            size: 18),
+                    label: Text(offer.isActive ? 'إيقاف' : 'تفعيل'),
+                  ),
+                  if (onAudience != null)
+                    TextButton.icon(
+                      key: Key('offer-audience-${offer.id}'),
+                      onPressed: busy ? null : onAudience,
+                      icon: const Icon(Icons.groups_2_outlined, size: 18),
+                      label: Text(offer.audienceSegments.isEmpty
+                          ? 'الجمهور: الكل'
+                          : 'الجمهور: ${offer.audienceSegments.length}'),
+                    ),
+                ]),
               ),
-              TextButton.icon(
-                onPressed: busy ? null : onToggle,
-                icon: busy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : Icon(
-                        offer.isActive
-                            ? Icons.pause_circle_outline_rounded
-                            : Icons.play_circle_outline_rounded,
-                        size: 18),
-                label: Text(offer.isActive ? 'إيقاف' : 'تفعيل'),
-              ),
-              const Spacer(),
               IconButton(
                 tooltip: 'حذف العرض',
                 onPressed: busy ? null : onDelete,
@@ -755,7 +796,8 @@ class _OfferEditorDialogState extends State<OfferEditorDialog> {
     var existing = _saved;
     if (existing == null) {
       try {
-        existing = await widget.repository.createOffer(widget.storeId, _draft());
+        existing =
+            await widget.repository.createOffer(widget.storeId, _draft());
       } on Object catch (error) {
         // Nothing was created: saving again is safe.
         _failed(error is YallaCashFailure ? error.message : null,
@@ -956,8 +998,9 @@ class _OfferEditorDialogState extends State<OfferEditorDialog> {
                   title: const Text('العرض مفعّل'),
                   subtitle: const Text('العرض المتوقف لا يظهر للعملاء.'),
                   value: _isActive,
-                  onChanged:
-                      _saving ? null : (value) => setState(() => _isActive = value),
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _isActive = value),
                 ),
                 if (_saveError != null)
                   Container(
@@ -984,8 +1027,8 @@ class _OfferEditorDialogState extends State<OfferEditorDialog> {
               ? null
               : () => Navigator.pop(
                   context, widget.offer == null && _saved != null),
-          child: Text(
-              _saved != null && widget.offer == null ? 'إغلاق' : 'إلغاء'),
+          child:
+              Text(_saved != null && widget.offer == null ? 'إغلاق' : 'إلغاء'),
         ),
         FilledButton(
           key: const Key('offer-save'),
@@ -1018,7 +1061,8 @@ class _OfferEditorDialogState extends State<OfferEditorDialog> {
         child: SizedBox(
           width: 160,
           height: 90,
-          child: ColoredBox(color: scheme.surfaceContainerHighest, child: preview),
+          child:
+              ColoredBox(color: scheme.surfaceContainerHighest, child: preview),
         ),
       ),
       const SizedBox(width: 14),
@@ -1140,5 +1184,58 @@ class _OffersMessage extends StatelessWidget {
             ),
           ),
         ),
+      );
+}
+
+/// Picks the CRM segments an offer targets in "for you". None = everyone.
+class OfferAudienceDialog extends StatefulWidget {
+  const OfferAudienceDialog({required this.initial, super.key});
+
+  final Set<String> initial;
+
+  @override
+  State<OfferAudienceDialog> createState() => _OfferAudienceDialogState();
+}
+
+class _OfferAudienceDialogState extends State<OfferAudienceDialog> {
+  late final Set<String> _selected = {...widget.initial};
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        key: const Key('offer-audience-dialog'),
+        title: const Text('جمهور العرض في "عروض لك"'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('دون اختيار: يظهر العرض لكل العملاء. '
+                  'الاختيار يحدد من يراه في قائمة العروض المخصصة فقط، '
+                  'ويبقى ظاهراً للجميع في صفحة المحل.'),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final s in CrmSegment.all)
+                  FilterChip(
+                    key: Key('offer-audience-$s'),
+                    label: Text(CrmSegment.label(s)),
+                    selected: _selected.contains(s),
+                    onSelected: (on) => setState(
+                        () => on ? _selected.add(s) : _selected.remove(s)),
+                  ),
+              ]),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إلغاء')),
+          FilledButton(
+            key: const Key('offer-audience-save'),
+            onPressed: () => Navigator.pop(context, _selected),
+            child: const Text('حفظ'),
+          ),
+        ],
       );
 }

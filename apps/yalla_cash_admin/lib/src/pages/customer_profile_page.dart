@@ -47,6 +47,7 @@ enum CustomerProfileTab {
   cash('طلبات الكاش'),
   products('المنتجات الرقمية'),
   stores('المحلات'),
+  notes('ملاحظات الإدارة'),
   account('الحساب والحذف');
 
   const CustomerProfileTab(this.label);
@@ -444,6 +445,8 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
       CustomerProfileTab.cash => _requestsBuilder(_cashTable),
       CustomerProfileTab.products => _requestsBuilder(_productsTable),
       CustomerProfileTab.stores => _storesTab(profile, loading, profileError),
+      CustomerProfileTab.notes =>
+        CustomerNotesTab(customerId: customer.id, repository: repository!),
       CustomerProfileTab.account => _accountTab(profile),
     };
   }
@@ -1150,5 +1153,144 @@ class _HistoryTableState<T> extends State<_HistoryTable<T>> {
         ]),
       ],
     ]);
+  }
+}
+
+
+/// Internal notes about a customer, with author and date. Never shown to the
+/// customer. Adding and removing needs the "customer notes" permission.
+class CustomerNotesTab extends StatefulWidget {
+  const CustomerNotesTab(
+      {required this.customerId, required this.repository, super.key});
+
+  final String customerId;
+  final YallaCashRepository repository;
+
+  @override
+  State<CustomerNotesTab> createState() => _CustomerNotesTabState();
+}
+
+class _CustomerNotesTabState extends State<CustomerNotesTab> {
+  final _body = TextEditingController();
+  var _version = 0;
+  var _saving = false;
+
+  PlatformApi get _api => PlatformApi(widget.repository);
+
+  @override
+  void dispose() {
+    _body.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    final text = _body.text.trim();
+    if (text.isEmpty) return;
+    setState(() => _saving = true);
+    final ok = await runAdminAction(
+      context,
+      () => _api.addCustomerNote(widget.customerId, text),
+      success: 'أُضيفت الملاحظة.',
+    );
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      if (ok) {
+        _body.clear();
+        _version++;
+      }
+    });
+  }
+
+  Future<void> _delete(CustomerNote note) async {
+    final sure = await confirmAdminAction(
+      context,
+      title: 'حذف الملاحظة',
+      message: 'ستُحذف الملاحظة نهائياً، ويبقى الحذف مسجلاً في سجل التدقيق.',
+      confirmLabel: 'حذف',
+      danger: true,
+    );
+    if (!sure || !mounted) return;
+    final ok = await runAdminAction(
+      context,
+      () => _api.deleteCustomerNote(widget.customerId, note.id),
+      success: 'حُذفت الملاحظة.',
+    );
+    if (ok && mounted) setState(() => _version++);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canWrite = AdminScope.maybeOf(context)
+            ?.state
+            .access
+            ?.can(AdminPermissions.customersNotes) ??
+        true;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (canWrite)
+          SectionCard(
+            title: 'ملاحظة جديدة',
+            subtitle: 'تظهر لفريق الإدارة فقط، مع اسمك وتاريخ الإضافة.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  key: const Key('customer-note-body'),
+                  controller: _body,
+                  maxLength: 2000,
+                  maxLines: 3,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(labelText: 'نص الملاحظة'),
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: FilledButton.icon(
+                    key: const Key('customer-note-add'),
+                    onPressed:
+                        _saving || _body.text.trim().isEmpty ? null : _add,
+                    icon: const Icon(Icons.note_add_outlined, size: 18),
+                    label: const Text('إضافة'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: AdminSpace.lg),
+        PlatformLoader<List<CustomerNote>>(
+          key: const Key('customer-notes'),
+          api: _api,
+          reloadKey: _version,
+          load: (api) => api.customerNotes(widget.customerId),
+          builder: (context, notes, _) => notes.isEmpty
+              ? const Card(
+                  child: AdminEmptyState(
+                    icon: Icons.sticky_note_2_outlined,
+                    title: 'لا توجد ملاحظات',
+                  ),
+                )
+              : Card(
+                  child: Column(children: [
+                    for (final note in notes)
+                      ListTile(
+                        key: Key('customer-note-${note.id}'),
+                        leading: const Icon(Icons.sticky_note_2_outlined),
+                        title: Text(note.body),
+                        subtitle: Text(
+                            '${note.authorName} • ${dateTimeLabel(note.createdAt)}'),
+                        trailing: canWrite
+                            ? IconButton(
+                                tooltip: 'حذف',
+                                onPressed: () => _delete(note),
+                                icon: const Icon(Icons.delete_outline_rounded),
+                              )
+                            : null,
+                      ),
+                  ]),
+                ),
+        ),
+      ],
+    );
   }
 }

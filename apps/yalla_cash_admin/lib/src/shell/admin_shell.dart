@@ -11,8 +11,11 @@ class YallaCashAdminApp extends StatefulWidget {
     this.runtime,
     this.skipLogin = false,
     this.initialDarkMode = false,
+    this.repository,
   });
 
+  /// Tests only: serve the app from this repository.
+  final YallaCashRepository? repository;
   final YallaCashStore? store;
   final YallaCashRuntime? runtime;
   final bool skipLogin;
@@ -24,10 +27,13 @@ class YallaCashAdminApp extends StatefulWidget {
 
 class _YallaCashAdminAppState extends State<YallaCashAdminApp> {
   late final YallaCashRuntime? runtime = widget.runtime ??
-      (widget.store == null ? YallaCashRuntime.fromEnvironment() : null);
+      (widget.store == null && widget.repository == null
+          ? YallaCashRuntime.fromEnvironment()
+          : null);
   late final YallaCashStore? store = widget.store ?? runtime?.demoStore;
-  late final YallaCashRepository repository =
-      runtime?.repository ?? InMemoryYallaCashRepository(store!);
+  late final YallaCashRepository repository = widget.repository ??
+      runtime?.repository ??
+      InMemoryYallaCashRepository(store!);
   late final AdminAppCubit adminCubit = AdminAppCubit(repository);
 
   /// Signed in or not. Only flipped by the existing sign-in / sign-out flow;
@@ -48,7 +54,9 @@ class _YallaCashAdminAppState extends State<YallaCashAdminApp> {
     _router.dispose();
     _authenticated.dispose();
     adminCubit.close();
-    if (widget.store == null && widget.runtime == null) {
+    if (widget.store == null &&
+        widget.runtime == null &&
+        widget.repository == null) {
       runtime?.dispose();
     }
     super.dispose();
@@ -210,7 +218,8 @@ class AdminScope extends InheritedWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Navigation model: the 14 existing sections, grouped.
+// Navigation model: the sections, grouped, each with the permissions that
+// open it.
 // ---------------------------------------------------------------------------
 
 enum AdminNavGroup {
@@ -218,45 +227,79 @@ enum AdminNavGroup {
   requests('الطلبات'),
   people('العملاء والمحلات'),
   content('المحتوى والتسويق'),
-  finance('المالية');
+  finance('المالية'),
+  system('الإدارة والنظام');
 
   const AdminNavGroup(this.label);
   final String? label;
 }
 
+typedef _P = AdminPermissions;
+
 enum AdminSection {
   overview('نظرة عامة', Icons.space_dashboard_outlined, '/overview',
-      AdminNavGroup.home),
+      AdminNavGroup.home, [_P.dashboardView]),
   cashRequests('طلبات الكاش', Icons.payments_outlined, '/requests/cash',
-      AdminNavGroup.requests),
+      AdminNavGroup.requests, [_P.requestsView]),
   productRedemptions('طلبات المنتجات', Icons.card_giftcard_outlined,
-      '/requests/products', AdminNavGroup.requests),
+      '/requests/products', AdminNavGroup.requests, [_P.requestsView]),
   customers('المستخدمون', Icons.people_alt_outlined, '/customers',
-      AdminNavGroup.people),
-  stores('المحلات', Icons.storefront_outlined, '/stores', AdminNavGroup.people),
+      AdminNavGroup.people, [_P.customersView]),
+  crm('شرائح العملاء', Icons.insights_outlined, '/crm', AdminNavGroup.people,
+      [_P.customersView]),
+  stores('المحلات', Icons.storefront_outlined, '/stores', AdminNavGroup.people,
+      [_P.storesView]),
   merchantAccounts('حسابات المحلات', Icons.badge_outlined, '/merchant-accounts',
-      AdminNavGroup.people),
+      AdminNavGroup.people, [_P.storesView]),
   governorates('المحافظات والمدن', Icons.map_outlined, '/governorates',
-      AdminNavGroup.people),
+      AdminNavGroup.people, [_P.storesView, _P.storesManage]),
   banners('الإعلانات', Icons.campaign_outlined, '/banners',
-      AdminNavGroup.content),
+      AdminNavGroup.content, [_P.contentManage]),
   homeAds('الشريط الثانوي والخريطة', Icons.view_carousel_outlined, '/home-ads',
-      AdminNavGroup.content),
+      AdminNavGroup.content, [_P.contentManage]),
   proximityBanner('بانر تنبيهات القرب', Icons.notifications_active_outlined,
-      '/proximity-banner', AdminNavGroup.content),
+      '/proximity-banner', AdminNavGroup.content, [_P.contentManage]),
   products('المنتجات الرقمية', Icons.redeem_outlined, '/products',
-      AdminNavGroup.content),
+      AdminNavGroup.content, [_P.contentManage, _P.requestsView]),
   notifications('الإشعارات', Icons.send_outlined, '/notifications',
-      AdminNavGroup.content),
+      AdminNavGroup.content, [_P.notificationsView]),
+  campaigns('حملات الإشعارات', Icons.forward_to_inbox_outlined, '/campaigns',
+      AdminNavGroup.content, [_P.notificationsView, _P.notificationsSend]),
   settlements('التحاسب الشهري', Icons.account_balance_outlined, '/settlements',
-      AdminNavGroup.finance),
-  settings('الإعدادات', Icons.tune_rounded, '/settings', AdminNavGroup.finance);
+      AdminNavGroup.finance, [_P.financeView]),
+  financeReports('التقارير المالية', Icons.query_stats_outlined, '/finance',
+      AdminNavGroup.finance, [_P.financeView]),
+  financeReview('المطابقة والتنبيهات', Icons.fact_check_outlined,
+      '/finance-review', AdminNavGroup.finance, [_P.financeView]),
+  settlementRequests('طلبات التسوية', Icons.request_quote_outlined,
+      '/settlement-requests', AdminNavGroup.finance, [_P.financeView]),
+  settings('الإعدادات', Icons.tune_rounded, '/settings', AdminNavGroup.finance,
+      [_P.settingsManage, _P.dashboardView]),
+  staff('فريق الإدارة', Icons.admin_panel_settings_outlined, '/staff',
+      AdminNavGroup.system, [_P.staffManage]),
+  audit('سجل التدقيق', Icons.history_rounded, '/audit', AdminNavGroup.system,
+      [_P.auditView]),
+  features('الميزات والتحليلات', Icons.toggle_on_outlined, '/features',
+      AdminNavGroup.system, [_P.dashboardView, _P.settingsManage]);
 
-  const AdminSection(this.label, this.icon, this.path, this.group);
+  const AdminSection(
+      this.label, this.icon, this.path, this.group, this.permissions);
   final String label;
   final IconData icon;
   final String path;
   final AdminNavGroup group;
+
+  /// Any one of these is enough to open the section. The server enforces
+  /// the same rules; hiding only keeps the menu relevant to the role.
+  final List<String> permissions;
+
+  /// Before `/admin/me` answers nothing is hidden (the server still decides).
+  bool allowedFor(AdminAppState state) {
+    final access = state.access;
+    if (access == null) return true;
+    if (this == AdminSection.staff) return access.isSuperAdmin;
+    return access.canAny(permissions);
+  }
 
   static AdminSection? forLocation(String location) {
     AdminSection? best;
@@ -313,8 +356,19 @@ class _SectionRoute extends StatelessWidget {
     final state = scope.state;
     final cubit = scope.cubit;
     final repository = scope.repository;
+    if (!section.allowedFor(state)) {
+      return const AdminPage(children: [AdminNoAccess()]);
+    }
     return switch (section) {
       AdminSection.overview => AdminOverview(state: state),
+      AdminSection.crm => const CrmAdmin(),
+      AdminSection.campaigns => const CampaignsAdmin(),
+      AdminSection.financeReports => const FinanceReportsAdmin(),
+      AdminSection.financeReview => const FinanceReviewAdmin(),
+      AdminSection.settlementRequests => const SettlementRequestsAdmin(),
+      AdminSection.staff => const StaffAdmin(),
+      AdminSection.audit => const AuditLogAdmin(),
+      AdminSection.features => const FeaturesAdmin(),
       AdminSection.cashRequests => CashRequestsAdmin(
           cubit: cubit,
           requests: state.cashRequests,
@@ -643,6 +697,7 @@ class _Sidebar extends StatelessWidget {
     final items = <Widget>[];
     AdminNavGroup? group;
     for (final section in AdminSection.values) {
+      if (state != null && !section.allowedFor(state)) continue;
       if (section.group != group) {
         group = section.group;
         if (group.label != null) {

@@ -1437,6 +1437,9 @@ class RemoteYallaCashRepository implements YallaCashRepository {
         email: (json['email'] as String?) ?? '',
         demoPassword: '',
         deviceCount: _int(json['deviceCount'] ?? 0),
+        role: (json['role'] as String?)?.toLowerCase() ?? 'owner',
+        displayLabel: json['displayLabel'] as String?,
+        isActive: json['isActive'] as bool? ?? true,
       );
 
   MerchantSummary _merchantSummaryFromApi(Map<String, Object?> json) =>

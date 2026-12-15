@@ -65,10 +65,17 @@ void adminGoBack(BuildContext context, String parent) {
 
 /// Scrollable page body with responsive padding and a readable max width.
 class AdminPage extends StatelessWidget {
-  const AdminPage({required this.children, this.maxWidth = 1440, super.key});
+  const AdminPage(
+      {required this.children,
+      this.maxWidth = 1440,
+      this.spacing = 0,
+      super.key});
 
   final List<Widget> children;
   final double maxWidth;
+
+  /// Vertical gap between [children].
+  final double spacing;
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +94,7 @@ class AdminPage extends StatelessWidget {
               constraints: BoxConstraints(maxWidth: maxWidth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: spacing,
                 children: children,
               ),
             ),
@@ -415,12 +423,16 @@ class StatusBadge extends StatelessWidget {
             Icon(icon, size: 13, color: tone.fg(p)),
             const SizedBox(width: 4),
           ],
-          Text(label,
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: tone.fg(p),
-                  height: 1.3)),
+          Flexible(
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: tone.fg(p),
+                    height: 1.3)),
+          ),
         ],
       ),
     );

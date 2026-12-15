@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:yalla_cash_admin/src/ui/admin_components.dart';
 import 'package:yalla_cash_admin/src/ui/admin_theme.dart';
@@ -56,6 +58,15 @@ bool adminSearchMatches(String haystack, String query) {
   return false;
 }
 
+/// Server-side paging: the table shows the rows it is given as one page and
+/// the footer moves between the server's pages.
+typedef AdminServerPaging = ({
+  int page,
+  int pageCount,
+  int total,
+  ValueChanged<int> onPage,
+});
+
 /// Searchable, filterable, sortable and paginated table. Below 720px it
 /// renders the same rows as cards. All operations run on the rows the page
 /// already loaded; nothing is fetched or computed beyond them.
@@ -83,10 +94,14 @@ class AdminDataTable<T> extends StatefulWidget {
     this.subtitle,
     this.trailing,
     this.searchKey,
+    this.serverPaging,
     super.key,
   });
 
   final List<T> rows;
+
+  /// When set, paging happens on the server (see [AdminServerPaging]).
+  final AdminServerPaging? serverPaging;
   final List<AdminColumn<T>> columns;
   final String Function(T row)? searchText;
   final String searchHint;
@@ -171,10 +186,12 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final visible = _visible;
-    final pages = visible.isEmpty ? 1 : ((visible.length - 1) ~/ _pageSize) + 1;
+    final server = widget.serverPaging;
+    final pageSize = server == null ? _pageSize : max(1, visible.length);
+    final pages = visible.isEmpty ? 1 : ((visible.length - 1) ~/ pageSize) + 1;
     if (_page >= pages) _page = pages - 1;
-    final start = _page * _pageSize;
-    final pageRows = visible.skip(start).take(_pageSize).toList();
+    final start = _page * pageSize;
+    final pageRows = visible.skip(start).take(pageSize).toList();
     final hasToolbar = widget.searchText != null ||
         widget.filters.isNotEmpty ||
         widget.toolbar.isNotEmpty;
@@ -242,7 +259,11 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
               _header(context),
               for (final row in pageRows) _row(context, row),
             ],
-            if (!widget.loading && widget.error == null && visible.isNotEmpty)
+            if (server != null && !widget.loading && widget.error == null)
+              _serverFooter(context, server, compact)
+            else if (!widget.loading &&
+                widget.error == null &&
+                visible.isNotEmpty)
               _footer(context, visible.length, start, pageRows.length, pages,
                   compact),
           ],
@@ -476,6 +497,40 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _serverFooter(
+      BuildContext context, AdminServerPaging server, bool compact) {
+    final p = context.palette;
+    return Container(
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border))),
+      padding: EdgeInsets.symmetric(
+          horizontal: compact ? AdminSpace.lg : AdminSpace.xl,
+          vertical: AdminSpace.sm),
+      child: Row(children: [
+        Expanded(
+          child: Text(
+            'الإجمالي ${server.total} • صفحة ${server.page} من ${server.pageCount}',
+            style: context.text.bodySmall,
+          ),
+        ),
+        IconButton(
+          key: const Key('server-page-prev'),
+          tooltip: 'الصفحة السابقة',
+          onPressed:
+              server.page > 1 ? () => server.onPage(server.page - 1) : null,
+          icon: const Icon(Icons.chevron_right_rounded),
+        ),
+        IconButton(
+          key: const Key('server-page-next'),
+          tooltip: 'الصفحة التالية',
+          onPressed: server.page < server.pageCount
+              ? () => server.onPage(server.page + 1)
+              : null,
+          icon: const Icon(Icons.chevron_left_rounded),
+        ),
+      ]),
     );
   }
 

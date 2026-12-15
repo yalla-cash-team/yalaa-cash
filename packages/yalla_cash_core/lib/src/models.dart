@@ -578,6 +578,9 @@ class MerchantAccount {
     required this.email,
     required this.demoPassword,
     this.deviceCount = 0,
+    this.role = 'owner',
+    this.displayLabel,
+    this.isActive = true,
   });
 
   final String id;
@@ -587,4 +590,9 @@ class MerchantAccount {
   /// Demo-only. Production credentials must never be stored in the client.
   final String demoPassword;
   final int deviceCount;
+
+  /// owner, cashier or employee. Older servers send nothing: owner.
+  final String role;
+  final String? displayLabel;
+  final bool isActive;
 }

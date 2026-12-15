@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
@@ -5,10 +6,12 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show FilteringTextInputFormatter;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, FilteringTextInputFormatter;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:yalla_cash_admin/src/cities_admin.dart';
+import 'package:yalla_cash_admin/src/download/file_saver.dart';
 import 'package:yalla_cash_admin/src/home_ads_admin.dart';
 import 'package:yalla_cash_admin/src/proximity_admin.dart';
 import 'package:yalla_cash_admin/src/store_coordinates_field.dart';
@@ -25,6 +28,12 @@ part 'pages/stores_page.dart';
 part 'pages/merchant_accounts_page.dart';
 part 'pages/customer_profile_page.dart';
 part 'pages/store_detail_page.dart';
+part 'pages/platform_common.dart';
+part 'pages/crm_page.dart';
+part 'pages/finance_page.dart';
+part 'pages/campaigns_page.dart';
+part 'pages/staff_page.dart';
+part 'pages/engagement_page.dart';
 
 const _adminPointAdjustmentNote = 'Admin adjustment';
 

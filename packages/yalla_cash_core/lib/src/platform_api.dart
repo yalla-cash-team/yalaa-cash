@@ -2185,3 +2185,73 @@ class AppEvent {
         if (broadcastId != null) 'broadcastId': broadcastId,
       };
 }
+
+/// Arabic text for the platform endpoints' (English) error messages.
+const Map<String, String> _platformErrorsAr = {
+  'A campaign can be scheduled up to 60 days ahead.': 'يمكن جدولة الحملة حتى 60 يوماً مقدماً فقط.',
+  'A store must keep at least one active owner.': 'يجب أن يبقى للمتجر مالك واحد نشط على الأقل.',
+  'Alert was not found.': 'التنبيه غير موجود.',
+  'An identical campaign to the same audience was just created.':
+      'أُنشئت للتو حملة مطابقة للجمهور نفسه. انتظر قليلاً قبل إعادة الإرسال.',
+  'At least one active Super Admin must remain.': 'يجب أن يبقى مدير عام نشط واحد على الأقل.',
+  'Campaign was not found.': 'الحملة غير موجودة.',
+  'Choose at least one valid segment.': 'اختر شريحة صحيحة واحدة على الأقل.',
+  'Choose the customer.': 'اختر العميل.',
+  'Customer was not found.': 'العميل غير موجود.',
+  'Invalid period.': 'الفترة المحددة غير صحيحة.',
+  'Invalid schedule time.': 'وقت الجدولة غير صحيح.',
+  'Merchant account is not active.': 'حساب المتجر غير نشط.',
+  'Merchant account was not found.': 'حساب المتجر غير موجود.',
+  'No customers match this audience.': 'لا يوجد عملاء ضمن هذا الجمهور.',
+  'Note was not found.': 'الملاحظة غير موجودة.',
+  'Notification was not found.': 'الإشعار غير موجود.',
+  'Offer was not found.': 'العرض غير موجود.',
+  'Only a Super Admin can manage the admin team.': 'إدارة فريق الإدارة متاحة للمدير العام فقط.',
+  'Only a scheduled campaign that has not started can be cancelled.':
+      'يمكن إلغاء الحملة المجدولة فقط قبل بدء إرسالها.',
+  "Only the owner can change the owner's password.": 'لا يغيّر كلمة مرور المالك إلا المالك نفسه.',
+  'Only the store owner can do this.': 'هذا الإجراء متاح لمالك المتجر فقط.',
+  'Owner accounts are created by the platform.': 'تنشئ إدارة المنصة حسابات المالكين.',
+  'Owner accounts are managed by the platform.': 'تدير إدارة المنصة حسابات المالكين.',
+  'Owner passwords are reset by the platform.': 'تعيد إدارة المنصة تعيين كلمة مرور المالك.',
+  'Rating must be 1 to 5 stars.': 'التقييم من نجمة إلى 5 نجوم.',
+  'Schedule the campaign at least one minute ahead.': 'جدول الحملة بعد دقيقة واحدة على الأقل من الآن.',
+  'Settlement request was not found.': 'طلب التسوية غير موجود.',
+  'Settlement was not found.': 'التسوية غير موجودة.',
+  'Staff member was not found.': 'عضو الفريق غير موجود.',
+  'Store ratings are not available yet.': 'تقييم المتاجر غير متاح حالياً.',
+  'Store was not found.': 'المتجر غير موجود.',
+  'Team member was not found.': 'عضو الفريق غير موجود.',
+  'The owner account is protected and always keeps full access.':
+      'حساب المالك محمي ويحتفظ دائماً بكامل الصلاحيات.',
+  'There is nothing to settle yet.': 'لا توجد عمليات غير مسوّاة حالياً.',
+  'This email is already used by another account.': 'هذا البريد الإلكتروني مستخدم في حساب آخر.',
+  'This request was already answered.': 'تمت معالجة هذا الطلب مسبقاً.',
+  'Unknown audience.': 'الجمهور غير معروف.',
+  'Unknown segment.': 'الشريحة غير معروفة.',
+  'Unknown staff role.': 'الدور غير معروف.',
+  'You can rate a store after a purchase there.': 'يمكن تقييم المتجر بعد الشراء منه.',
+  'You cannot change your own role, permissions or status.': 'لا يمكنك تغيير دورك أو صلاحياتك أو حالتك بنفسك.',
+  'You do not have permission for this action.': 'لا تملك صلاحية لهذا الإجراء.',
+  'from and to are required.': 'حدد بداية الفترة ونهايتها.',
+};
+
+final _arabicLetters = RegExp(r'[؀-ۿ]');
+
+/// A readable Arabic message for a failed platform call.
+String platformErrorMessage(Object error, {String fallback = 'تعذرت العملية. حاول مرة أخرى.'}) {
+  if (error is! YallaCashFailure) return fallback;
+  final message = error.message.trim();
+  final known = _platformErrorsAr[message];
+  if (known != null) return known;
+  if (_arabicLetters.hasMatch(message)) return message;
+  return switch (error.statusCode) {
+    401 => 'انتهت الجلسة. سجّل الدخول من جديد.',
+    403 => 'لا تملك صلاحية لهذا الإجراء.',
+    404 => 'العنصر غير موجود، أو أن الخادم لا يدعم هذه الميزة بعد.',
+    409 => 'تعارض مع حالة البيانات الحالية. حدّث الصفحة وحاول مرة أخرى.',
+    429 => 'محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.',
+    501 => 'هذه الميزة متاحة مع الخادم فقط.',
+    _ => fallback,
+  };
+}
