@@ -147,6 +147,12 @@ export class AccountDeletionService {
         await tx.customerNote.deleteMany({ where: { customerId } });
         // App usage events describe the person's behaviour: always removed.
         await tx.appEvent.deleteMany({ where: { userId: customerId } });
+        // A campaign sent to this customer alone names them in its label:
+        // the campaign and its statistics stay, the name goes.
+        await tx.notificationBroadcast.updateMany({
+          where: { audience: { path: ["customerId"], equals: customerId } },
+          data: { audienceLabel: `عميل واحد: ${DELETED_CUSTOMER_NAME}` },
+        });
 
         const kept = await this.hasRecordsToKeep(tx, customerId);
         const mode: CustomerDeletionResult["mode"] = kept ? "ANONYMISED" : "ERASED";

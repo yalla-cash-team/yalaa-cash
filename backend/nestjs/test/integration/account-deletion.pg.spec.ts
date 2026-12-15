@@ -105,7 +105,7 @@ describePg("account deletion against real PostgreSQL", () => {
   beforeEach(async () => {
     firebase.deleteAuthUser.mockClear();
     await prisma.$executeRawUnsafe(
-      'TRUNCATE "User", "Governorate", "Store", "PlatformSettings", "DigitalProduct", "AssistantQueryLog", "OtpChallenge", "AccountDeletionRequest" CASCADE',
+      'TRUNCATE "User", "Governorate", "Store", "PlatformSettings", "DigitalProduct", "AssistantQueryLog", "OtpChallenge", "AccountDeletionRequest", "NotificationBroadcast" CASCADE',
     );
     await prisma.platformSettings.create({ data: { id: 1, pointValueSyp: "3.5000" } });
     governorateId = (await prisma.governorate.create({ data: { nameAr: "إدلب", isActive: true } })).id;
@@ -168,6 +168,34 @@ describePg("account deletion against real PostgreSQL", () => {
         pointsBalanceAtDeletion: 0n,
       }),
     );
+  });
+
+  it("removes the name from a campaign sent to that customer alone", async () => {
+    const id = await customer();
+    const other = await customer({ phone: "+963991234568" });
+    const campaign = (customerId: string, label: string) =>
+      prisma.notificationBroadcast.create({
+        data: {
+          idempotencyKey: `it-campaign-${customerId}`,
+          title: "عرض",
+          body: "نص",
+          status: "SENT",
+          createdByUserId: adminId,
+          audience: { kind: "CUSTOMER", customerId },
+          audienceLabel: label,
+        },
+      });
+    const mine = await campaign(id, "عميل واحد: سارة");
+    const theirs = await campaign(other, "عميل واحد: ليلى");
+
+    await deletion.deleteCustomer(adminId, id, false);
+
+    const after = await prisma.notificationBroadcast.findUniqueOrThrow({ where: { id: mine.id } });
+    expect(after.audienceLabel).toBe(`عميل واحد: ${DELETED_CUSTOMER_NAME}`);
+    expect(after.title).toBe("عرض");
+    expect(after.status).toBe("SENT");
+    const untouched = await prisma.notificationBroadcast.findUniqueOrThrow({ where: { id: theirs.id } });
+    expect(untouched.audienceLabel).toBe("عميل واحد: ليلى");
   });
 
   it("anonymises an account with purchases and keeps every financial record intact", async () => {
