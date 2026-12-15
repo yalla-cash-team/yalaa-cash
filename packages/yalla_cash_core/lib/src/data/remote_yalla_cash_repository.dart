@@ -10,6 +10,7 @@ import 'package:yalla_cash_core/src/discovery.dart';
 import 'package:yalla_cash_core/src/domain/yalla_cash_repository.dart';
 import 'package:yalla_cash_core/src/membership.dart';
 import 'package:yalla_cash_core/src/models.dart';
+import 'package:yalla_cash_core/src/platform_api.dart';
 import 'package:yalla_cash_core/src/proximity.dart';
 import 'package:yalla_cash_core/src/store_offers.dart';
 
@@ -1545,5 +1546,53 @@ class RemoteYallaCashRepository implements YallaCashRepository {
       default:
         return YallaUserRole.customer;
     }
+  }
+
+  @override
+  Future<Object?> platformRequest(
+    String method,
+    String path, {
+    Map<String, Object?>? query,
+    Map<String, Object?>? body,
+  }) {
+    final withQuery = _withQuery(path, query);
+    switch (method.toUpperCase()) {
+      case 'GET':
+        return _client.get(path, query: query);
+      case 'POST':
+        return _client.post(path, body: body ?? const {}, query: query);
+      case 'PATCH':
+        return _client.patch(withQuery, body: body ?? const {});
+      case 'PUT':
+        return _client.put(withQuery, body: body ?? const {});
+      case 'DELETE':
+        return _client.delete(path, query: query);
+    }
+    throw ArgumentError.value(method, 'method');
+  }
+
+  @override
+  Future<DownloadedFile> platformDownload(
+    String path, {
+    Map<String, Object?>? query,
+  }) async {
+    final response = await _client.getBytes(path, query: query);
+    return DownloadedFile(
+      bytes: response.bytes,
+      contentType: response.contentType ?? 'application/octet-stream',
+    );
+  }
+
+  @override
+  String platformMediaUrl(String path) => _client.resolveUrl(path).toString();
+
+  /// PATCH and PUT carry no query map in the API client; append it.
+  static String _withQuery(String path, Map<String, Object?>? query) {
+    final entries = {
+      for (final e in (query ?? const <String, Object?>{}).entries)
+        if (e.value != null) e.key: '${e.value}',
+    };
+    if (entries.isEmpty) return path;
+    return Uri(path: path, queryParameters: entries).toString();
   }
 }

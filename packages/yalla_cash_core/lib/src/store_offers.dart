@@ -158,6 +158,7 @@ class StoreOffer extends Equatable {
     this.serverStatus,
     this.createdAt,
     this.updatedAt,
+    this.audienceSegments = const [],
   });
 
   /// Parses an offer object returned by the API.
@@ -195,6 +196,10 @@ class StoreOffer extends Equatable {
       serverStatus: OfferStatus.tryParse(json['status']),
       createdAt: _optionalInstant(json['createdAt']),
       updatedAt: _optionalInstant(json['updatedAt']),
+      audienceSegments: [
+        for (final s in (json['audienceSegments'] as List? ?? const []))
+          if (s is String) s,
+      ],
     );
   }
 
@@ -241,6 +246,10 @@ class StoreOffer extends Equatable {
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
+  /// Admin responses only. Empty: shown to everyone in "for you"; otherwise
+  /// the CRM segments (`never`, `low`, `high`, `declining`) it targets.
+  final List<String> audienceSegments;
+
   OfferStatus statusAt(DateTime now) => offerStatusAt(
         isActive: isActive,
         startsAt: startsAt,
@@ -271,6 +280,7 @@ class StoreOffer extends Equatable {
         if (serverStatus != null) 'status': serverStatus!.name,
         if (createdAt != null) 'createdAt': createdAt!.toUtc().toIso8601String(),
         if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
+        if (audienceSegments.isNotEmpty) 'audienceSegments': audienceSegments,
       };
 
   @override
@@ -293,6 +303,7 @@ class StoreOffer extends Equatable {
         serverStatus,
         createdAt,
         updatedAt,
+        audienceSegments,
       ];
 }
 

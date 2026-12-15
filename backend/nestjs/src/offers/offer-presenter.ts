@@ -60,6 +60,9 @@ export function presentAdminOffer(offer: OfferWithImageFlag, now: Date) {
     ...validity(offer),
     isActive: offer.isActive,
     displayOrder: offer.displayOrder,
+    // Empty: every customer sees it. Otherwise the CRM segments it targets
+    // in the personalised "for you" list (Admin audience selection).
+    audienceSegments: offer.audienceSegments ?? [],
     status: offerStatus(offer, now),
     createdAt: offer.createdAt.toISOString(),
     updatedAt: offer.updatedAt.toISOString(),

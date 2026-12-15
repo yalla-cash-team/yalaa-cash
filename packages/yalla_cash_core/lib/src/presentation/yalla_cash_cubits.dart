@@ -7,6 +7,7 @@ import 'package:yalla_cash_core/src/core/failure.dart';
 import 'package:yalla_cash_core/src/customer_notifications.dart';
 import 'package:yalla_cash_core/src/domain/yalla_cash_repository.dart';
 import 'package:yalla_cash_core/src/models.dart';
+import 'package:yalla_cash_core/src/platform_api.dart';
 import 'package:yalla_cash_core/src/store_offers.dart';
 
 const _unset = Object();
@@ -566,8 +567,7 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
   Future<void> expireNotifications() async {
     if (isClosed) return;
     final now = _clock().toUtc();
-    final expired =
-        state.notifications.where((n) => n.isExpiredAt(now)).length;
+    final expired = state.notifications.where((n) => n.isExpiredAt(now)).length;
     if (expired > 0) {
       final remaining = List<CustomerNotification>.unmodifiable(
         state.notifications.where((n) => !n.isExpiredAt(now)),
@@ -597,10 +597,10 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
     emit(state.copyWith(
       notifications: remaining,
       unreadNotificationCount: before > 0 ? before - 1 : 0,
-      notificationsStatus: remaining.isEmpty &&
-              state.notificationsStatus == LoadStatus.success
-          ? LoadStatus.empty
-          : null,
+      notificationsStatus:
+          remaining.isEmpty && state.notificationsStatus == LoadStatus.success
+              ? LoadStatus.empty
+              : null,
     ));
     try {
       final result =
@@ -1045,10 +1045,15 @@ class AdminAppState extends Equatable {
     this.failure,
     this.storeOffers = const {},
     this.deletionRequests = const [],
+    this.access,
   });
 
   final LoadStatus status;
   final AuthSession? session;
+
+  /// What the signed-in staff member may do (from `/admin/me`). Null until
+  /// the first refresh; [AdminAccess.legacy] with an older server.
+  final AdminAccess? access;
   final AdminOverviewSnapshot? overview;
   final List<Customer> customers;
   final List<PartnerStore> stores;
@@ -1100,9 +1105,12 @@ class AdminAppState extends Equatable {
     Object? shareRewardPoints = _unset,
     Object? failure = _unset,
     Map<String, StoreOffersState>? storeOffers,
+    Object? access = _unset,
   }) =>
       AdminAppState(
         status: status ?? this.status,
+        access:
+            identical(access, _unset) ? this.access : access as AdminAccess?,
         session:
             identical(session, _unset) ? this.session : session as AuthSession?,
         overview: identical(overview, _unset)
@@ -1151,7 +1159,14 @@ class AdminAppState extends Equatable {
         failure,
         storeOffers,
         deletionRequests,
+        access,
       ];
+
+  /// True when [permission] is allowed. Before `/admin/me` has answered
+  /// everything is hidden except what every admin may see.
+  bool can(String permission) => access?.can(permission) ?? false;
+  bool canAny(Iterable<String> permissions) =>
+      access?.canAny(permissions) ?? false;
 }
 
 class AdminAppCubit extends Cubit<AdminAppState> {
@@ -1185,20 +1200,60 @@ class AdminAppCubit extends Cubit<AdminAppState> {
     try {
       emit(state.copyWith(status: LoadStatus.loading, failure: null));
 
-      final results = await Future.wait<Object>([
-        _repository.getAdminOverview(),
-        _repository.listAdminCustomers(),
-        _repository.listAdminStores(),
-        _repository.listAdminProducts(),
-        _repository.listAdminCashRequests(status: 'pending'),
-        _repository.listAdminProductRedemptions(status: 'pending'),
-        _repository.listMerchantAccounts(),
-        _repository.listSettlements(),
-        _repository.getPointValue(),
-        _repository.listAdminRecentTransactions(limit: 8),
-        _repository.getMinCashWithdrawal(),
-        _repository.getShareRewardPoints(),
-        _repository.listAccountDeletionRequests(),
+      // Staff roles: load only what this person may see, so one forbidden
+      // list never fails the whole dashboard. The server enforces the same
+      // rules; this only avoids asking for data that would be refused.
+      final access = await _loadAccess();
+      if (generation != _refreshGeneration) return;
+      bool any(List<String> permissions) => access.canAny(permissions);
+      Future<Object?> load(bool allowed, Future<Object?> Function() call) =>
+          allowed ? call() : Future<Object?>.value();
+      final dashboard = any([AdminPermissions.dashboardView]);
+
+      final results = await Future.wait<Object?>([
+        load(dashboard, _repository.getAdminOverview),
+        load(any([AdminPermissions.customersView]),
+            _repository.listAdminCustomers),
+        load(
+          any([
+            AdminPermissions.storesView,
+            AdminPermissions.financeView,
+            AdminPermissions.customersView,
+            AdminPermissions.notificationsView,
+            AdminPermissions.contentManage
+          ]),
+          _repository.listAdminStores,
+        ),
+        load(
+            any([
+              AdminPermissions.contentManage,
+              AdminPermissions.requestsView
+            ]),
+            _repository.listAdminProducts),
+        load(any([AdminPermissions.requestsView]),
+            () => _repository.listAdminCashRequests(status: 'pending')),
+        load(any([AdminPermissions.requestsView]),
+            () => _repository.listAdminProductRedemptions(status: 'pending')),
+        load(any([AdminPermissions.storesView]),
+            _repository.listMerchantAccounts),
+        load(any([AdminPermissions.financeView]), _repository.listSettlements),
+        load(dashboard, _repository.getPointValue),
+        load(
+          any([
+            AdminPermissions.financeView,
+            AdminPermissions.customersView,
+            AdminPermissions.dashboardView
+          ]),
+          () => _repository.listAdminRecentTransactions(limit: 8),
+        ),
+        load(dashboard, _repository.getMinCashWithdrawal),
+        load(dashboard, _repository.getShareRewardPoints),
+        load(
+            any([
+              AdminPermissions.requestsView,
+              AdminPermissions.customersDelete
+            ]),
+            _repository.listAccountDeletionRequests),
       ]);
 
       // A newer refresh has started while this one was in flight: discard
@@ -1208,19 +1263,24 @@ class AdminAppCubit extends Cubit<AdminAppState> {
       emit(
         state.copyWith(
           status: LoadStatus.success,
-          overview: results[0] as AdminOverviewSnapshot,
-          customers: results[1] as List<Customer>,
-          stores: results[2] as List<PartnerStore>,
-          products: results[3] as List<DigitalProduct>,
-          cashRequests: results[4] as List<CashRedemptionRequest>,
-          productRedemptions: results[5] as List<ProductRedemption>,
-          merchantAccounts: results[6] as List<MerchantAccount>,
-          settlements: results[7] as List<MerchantSettlementSummary>,
-          pointValueSyp: results[8] as double,
-          recentTransactions: results[9] as List<LoyaltyTransaction>,
-          minCashWithdrawalSyp: results[10] as int,
-          shareRewardPoints: results[11] as int,
-          deletionRequests: results[12] as List<AdminAccountDeletionRequest>,
+          access: access,
+          overview: results[0] as AdminOverviewSnapshot?,
+          customers: results[1] as List<Customer>? ?? const [],
+          stores: results[2] as List<PartnerStore>? ?? const [],
+          products: results[3] as List<DigitalProduct>? ?? const [],
+          cashRequests: results[4] as List<CashRedemptionRequest>? ?? const [],
+          productRedemptions:
+              results[5] as List<ProductRedemption>? ?? const [],
+          merchantAccounts: results[6] as List<MerchantAccount>? ?? const [],
+          settlements:
+              results[7] as List<MerchantSettlementSummary>? ?? const [],
+          pointValueSyp: results[8] as double?,
+          recentTransactions:
+              results[9] as List<LoyaltyTransaction>? ?? const [],
+          minCashWithdrawalSyp: results[10] as int?,
+          shareRewardPoints: results[11] as int?,
+          deletionRequests:
+              results[12] as List<AdminAccountDeletionRequest>? ?? const [],
           failure: null,
         ),
       );
@@ -1242,6 +1302,17 @@ class AdminAppCubit extends Cubit<AdminAppState> {
           failure: _unexpectedFailure(error, stackTrace),
         ),
       );
+    }
+  }
+
+  /// `/admin/me`. A server that predates staff roles (404) or the demo
+  /// repository (501) means full access, exactly as before roles existed.
+  Future<AdminAccess> _loadAccess() async {
+    try {
+      return await PlatformApi(_repository).adminMe();
+    } on YallaCashFailure catch (failure) {
+      if (isPlatformUnavailable(failure)) return AdminAccess.legacy;
+      rethrow;
     }
   }
 
@@ -1483,8 +1554,7 @@ class AdminAppCubit extends Cubit<AdminAppState> {
       });
 
   Future<bool> updateMinCashWithdrawal(int amountSyp) => _run(() async {
-        final value =
-            await _repository.updateMinCashWithdrawal(amountSyp);
+        final value = await _repository.updateMinCashWithdrawal(amountSyp);
         emit(state.copyWith(minCashWithdrawalSyp: value));
         await refresh();
       });

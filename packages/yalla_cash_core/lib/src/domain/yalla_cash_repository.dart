@@ -6,6 +6,7 @@ import 'package:yalla_cash_core/src/membership.dart';
 import 'package:yalla_cash_core/src/data/auth_token_store.dart';
 import 'package:yalla_cash_core/src/discovery.dart';
 import 'package:yalla_cash_core/src/models.dart';
+import 'package:yalla_cash_core/src/platform_api.dart';
 import 'package:yalla_cash_core/src/proximity.dart';
 import 'package:yalla_cash_core/src/store_offers.dart';
 
@@ -467,5 +468,26 @@ abstract class YallaCashRepository {
   Future<OfferImageData> fetchAdminOfferImage(
     String offerId, {
     int? imageVersion,
+  });
+
+  /// Generic JSON call for the platform-expansion endpoints (CRM, finance,
+  /// campaigns, staff, merchant teams, engagement). Typed access goes
+  /// through [PlatformApi]; [method] is GET, POST, PATCH, PUT or DELETE.
+  /// The in-memory repository has no platform data and fails with
+  /// `not_available` (501).
+  Future<Object?> platformRequest(
+    String method,
+    String path, {
+    Map<String, Object?>? query,
+    Map<String, Object?>? body,
+  });
+
+  /// Absolute URL for a server-relative media path (offer images).
+  String platformMediaUrl(String path);
+
+  /// Authenticated file download (XLSX reports). Bytes stay in memory.
+  Future<DownloadedFile> platformDownload(
+    String path, {
+    Map<String, Object?>? query,
   });
 }

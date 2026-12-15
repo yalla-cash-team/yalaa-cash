@@ -2,8 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yalla_cash_core/yalla_cash_core.dart';
 
 class _RecordingRepository extends InMemoryYallaCashRepository {
-  _RecordingRepository(YallaCashStore store, {this.failUnregister = false})
-      : super(store);
+  _RecordingRepository(super.store, {this.failUnregister = false});
 
   final bool failUnregister;
   final List<String> unregistered = [];

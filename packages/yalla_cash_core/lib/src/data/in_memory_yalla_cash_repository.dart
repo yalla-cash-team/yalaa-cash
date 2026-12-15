@@ -12,6 +12,7 @@ import 'package:yalla_cash_core/src/domain/yalla_cash_repository.dart';
 import 'package:yalla_cash_core/src/in_memory_store.dart';
 import 'package:yalla_cash_core/src/membership.dart';
 import 'package:yalla_cash_core/src/models.dart';
+import 'package:yalla_cash_core/src/platform_api.dart';
 import 'package:yalla_cash_core/src/proximity.dart';
 import 'package:yalla_cash_core/src/store_offers.dart';
 
@@ -1675,6 +1676,35 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
         code: 'not_found',
         message: 'العرض غير موجود.',
       ));
+
+  @override
+  String platformMediaUrl(String path) => path;
+
+  /// The demo repository has no platform-expansion data. Tests override
+  /// these to serve fixtures.
+  @override
+  Future<Object?> platformRequest(
+    String method,
+    String path, {
+    Map<String, Object?>? query,
+    Map<String, Object?>? body,
+  }) async =>
+      throw const YallaCashFailure(
+        statusCode: 501,
+        code: 'not_available',
+        message: 'هذه الميزة متاحة مع الخادم فقط.',
+      );
+
+  @override
+  Future<DownloadedFile> platformDownload(
+    String path, {
+    Map<String, Object?>? query,
+  }) async =>
+      throw const YallaCashFailure(
+        statusCode: 501,
+        code: 'not_available',
+        message: 'هذه الميزة متاحة مع الخادم فقط.',
+      );
 }
 
 const _maxOfferImageBytes = 300 * 1024;
