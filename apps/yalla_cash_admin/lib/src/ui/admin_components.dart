@@ -342,18 +342,25 @@ class StatCard extends StatelessWidget {
                 ],
               ),
               SizedBox(height: dense ? AdminSpace.md : AdminSpace.lg),
-              Text(
-                unavailable ? 'غير متاح' : value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: unavailable
-                    ? context.text.titleMedium?.copyWith(color: p.textMuted)
-                    : (dense
-                            ? context.text.titleLarge
-                            : context.text.headlineMedium)
-                        ?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            fontFeatures: const [FontFeature.tabularFigures()]),
+              // A figure is never cut off: long amounts shrink to fit the
+              // card instead of ending in an ellipsis.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  unavailable ? 'غير متاح' : value,
+                  maxLines: 1,
+                  style: unavailable
+                      ? context.text.titleMedium?.copyWith(color: p.textMuted)
+                      : (dense
+                              ? context.text.titleLarge
+                              : context.text.headlineMedium)
+                          ?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ]),
+                ),
               ),
               if (caption != null) ...[
                 const SizedBox(height: 4),
