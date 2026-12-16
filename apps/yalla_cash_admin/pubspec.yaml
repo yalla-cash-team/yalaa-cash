@@ -1,6 +1,6 @@
 name: yalla_cash_admin
 description: Responsive Flutter Web admin dashboard for Yalla Cash.
-version: 0.1.0+1
+version: 0.2.1+6
 publish_to: none
 
 environment:
@@ -41,3 +41,11 @@ flutter:
           weight: 700
         - asset: assets/fonts/Almarai-ExtraBold.ttf
           weight: 800
+    # Naskh typeface for the Basmala and verse on the login page only
+    # (SIL Open Font License 1.1, see assets/fonts/OFL-Amiri.txt).
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Amiri-Bold.ttf
+          weight: 700

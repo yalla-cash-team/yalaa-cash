@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yalla_cash_admin/src/admin_app.dart';
+import 'package:yalla_cash_admin/src/ui/admin_ui.dart';
+import 'package:yalla_cash_core/yalla_cash_core.dart';
+
+void main() {
+  late AdminAppCubit cubit;
+  var authenticated = 0;
+
+  setUp(() {
+    cubit = AdminAppCubit(InMemoryYallaCashRepository(YallaCashStore.demo()));
+    authenticated = 0;
+  });
+  tearDown(() => cubit.close());
+
+  Future<void> pump(WidgetTester tester, Size size,
+      {Brightness brightness = Brightness.light}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: adminTheme(brightness),
+      builder: (context, child) =>
+          Directionality(textDirection: TextDirection.rtl, child: child!),
+      home: AdminLoginScreen(
+        cubit: cubit,
+        state: cubit.state,
+        onAuthenticated: () => authenticated++,
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  for (final size in const [Size(1440, 900), Size(1024, 700), Size(390, 844)]) {
+    testWidgets('shows the exact texts without overflow at $size',
+        (tester) async {
+      await pump(tester, size);
+      expect(tester.takeException(), isNull);
+      String shown(String key) => tester
+          .widget<Text>(find.byKey(Key(key)))
+          .data!
+          .replaceAll('\u200D', '');
+      expect(shown('login-basmala'), 'بسم الله الرحمن الرحيم');
+      expect(
+          shown('login-verse'), 'وما توفيقي إلا بالله عليه توكلت وإليه أنيب');
+      expect(find.text('لوحة إدارة تطبيق يلا كاش'), findsOneWidget);
+      expect(find.text('تطوير شركة Idea Teck', findRichText: true),
+          findsOneWidget);
+      expect(find.text('لمالكها المبرمج محي الدين عبدان'), findsOneWidget);
+      expect(find.byType(YallaCashLogo), findsOneWidget);
+      expect(find.textContaining('برنامج الولاء'), findsNothing);
+      expect(find.byKey(const Key('admin-email')), findsOneWidget);
+      expect(find.byKey(const Key('admin-password')), findsOneWidget);
+      expect(find.byKey(const Key('admin-login')), findsOneWidget);
+    });
+  }
+
+  testWidgets('dark mode renders without overflow', (tester) async {
+    await pump(tester, const Size(1440, 900), brightness: Brightness.dark);
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('login-basmala')), findsOneWidget);
+  });
+
+  test('the fixed texts carry no Arabic diacritics', () {
+    const texts = [
+      'بسم الله الرحمن الرحيم',
+      'وما توفيقي إلا بالله عليه توكلت وإليه أنيب',
+      'لوحة إدارة تطبيق يلا كاش',
+      'لمالكها المبرمج محي الدين عبدان',
+    ];
+    final harakat = RegExp('[ً-ْٰ]');
+    for (final t in texts) {
+      expect(harakat.hasMatch(t), isFalse, reason: t);
+    }
+  });
+
+  testWidgets('password visibility toggles', (tester) async {
+    await pump(tester, const Size(1440, 900));
+    TextField password() =>
+        tester.widget<TextField>(find.byKey(const Key('admin-password')));
+    expect(password().obscureText, isTrue);
+    await tester.tap(find.byKey(const Key('admin-password-visibility')));
+    await tester.pump();
+    expect(password().obscureText, isFalse);
+    await tester.tap(find.byKey(const Key('admin-password-visibility')));
+    await tester.pump();
+    expect(password().obscureText, isTrue);
+  });
+
+  testWidgets('a wrong password is refused and shown; nothing signs in',
+      (tester) async {
+    await pump(tester, const Size(1440, 900));
+    await tester.enterText(
+        find.byKey(const Key('admin-email')), 'admin@yallacash.app');
+    await tester.enterText(
+        find.byKey(const Key('admin-password')), 'wrong-password');
+    await tester.tap(find.byKey(const Key('admin-login')));
+    await tester.pumpAndSettle();
+    expect(authenticated, 0);
+    expect(cubit.state.isAuthenticated, isFalse);
+    expect(find.byType(AdminBanner), findsOneWidget);
+  });
+
+  testWidgets('correct credentials sign in through the same cubit',
+      (tester) async {
+    await pump(tester, const Size(1440, 900));
+    await tester.enterText(
+        find.byKey(const Key('admin-email')), 'admin@yallacash.app');
+    await tester.enterText(find.byKey(const Key('admin-password')), 'admin123');
+    await tester.tap(find.byKey(const Key('admin-login')));
+    for (var i = 0; i < 100 && authenticated == 0; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(cubit.state.isAuthenticated, isTrue);
+    expect(authenticated, 1);
+  });
+}
