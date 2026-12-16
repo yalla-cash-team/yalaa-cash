@@ -49,6 +49,18 @@ void main() {
           findsOneWidget);
       expect(find.text('لمالكها المبرمج محي الدين عبدان'), findsOneWidget);
       expect(find.byType(YallaCashLogo), findsOneWidget);
+      expect(
+          find.text('كافة الحقوق محفوظة لشركة Idea Teck 2026'), findsOneWidget);
+      // Logo: upper right, outside the form. Form: centred. Footer: below it.
+      final logo = tester.getRect(find.byKey(const Key('login-logo')));
+      final form = tester.getRect(find.byKey(const Key('login-form')));
+      final footer = tester.getRect(find.byKey(const Key('login-footer')));
+      expect(logo.right, greaterThan(size.width - 48));
+      expect(logo.top, lessThan(40));
+      expect(logo.overlaps(form), isFalse);
+      expect((form.center.dx - size.width / 2).abs(), lessThan(1));
+      expect(footer.top, greaterThan(form.bottom));
+      expect(footer.bottom, greaterThan(size.height - 60));
       expect(find.textContaining('برنامج الولاء'), findsNothing);
       expect(find.byKey(const Key('admin-email')), findsOneWidget);
       expect(find.byKey(const Key('admin-password')), findsOneWidget);

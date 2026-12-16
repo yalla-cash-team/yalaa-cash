@@ -1,6 +1,6 @@
 name: yalla_cash_admin
 description: Responsive Flutter Web admin dashboard for Yalla Cash.
-version: 0.2.1+6
+version: 0.2.2+7
 publish_to: none
 
 environment:
