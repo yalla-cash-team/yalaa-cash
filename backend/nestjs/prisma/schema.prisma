@@ -192,6 +192,10 @@ model CustomerProfile {
   governorateId     String?  @db.Uuid
   /// Customer's selected city (always inside [governorateId]); null until chosen.
   cityId            String?  @db.Uuid
+  /// WhatsApp number for the team to contact the customer ("+963…"). Typed by
+  /// the customer and NEVER verified: it is not a sign-in identity and must not
+  /// be used for account recovery, linking or lookups at sign-in.
+  contactPhone      String?
   pointsBalance     BigInt   @default(0)
   /// Earned SYP not yet converted into whole points; carried into the next reward.
   pointRemainderSyp Decimal  @default(0) @db.Decimal(12, 4)
@@ -811,13 +815,15 @@ model OtpChallenge {
 }
 
 model RefreshToken {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String    @db.Uuid
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String    @unique
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime  @default(now())
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  /// The token issued when this one was rotated; null after a logout.
+  replacedById String?   @db.Uuid
+  createdAt    DateTime  @default(now())
 
   @@index([userId])
 }

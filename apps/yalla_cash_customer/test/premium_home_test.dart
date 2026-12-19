@@ -4,7 +4,6 @@ import 'package:yalla_cash_core/yalla_cash_core.dart';
 import 'package:yalla_cash_customer/src/customer_app.dart';
 import 'package:yalla_cash_customer/src/ui/customer_theme.dart';
 import 'package:yalla_cash_customer/src/ui/premium.dart';
-import 'package:yalla_cash_customer/src/ui/shell.dart';
 import 'package:yalla_cash_customer/src/ui/tokens.dart';
 
 void _viewport(WidgetTester tester, double width, double scale,
@@ -299,7 +298,7 @@ void main() {
 
   group('session restore screen', () {
     testWidgets('official logo and a quiet progress bar', (tester) async {
-      await tester.pumpWidget(_app(const CustomerSessionRestoreScreen()));
+      await tester.pumpWidget(_app(const YcStartupScreen()));
       expect(find.byType(YallaCashLogo), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);

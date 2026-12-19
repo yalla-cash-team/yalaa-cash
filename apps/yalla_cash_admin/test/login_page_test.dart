@@ -32,7 +32,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final size in const [Size(1440, 900), Size(1024, 700), Size(390, 844)]) {
+  for (final size in const [
+    Size(1440, 900),
+    Size(1024, 700),
+    Size(390, 844),
+    Size(360, 640),
+  ]) {
     testWidgets('shows the exact texts without overflow at $size',
         (tester) async {
       await pump(tester, size);
@@ -84,6 +89,65 @@ void main() {
     final harakat = RegExp('[ً-ْٰ]');
     for (final t in texts) {
       expect(harakat.hasMatch(t), isFalse, reason: t);
+    }
+  });
+
+  testWidgets('smallest phone: everything fits, also with the error open',
+      (tester) async {
+    await pump(tester, const Size(320, 568));
+    expect(tester.takeException(), isNull);
+    final button = tester.getRect(find.byKey(const Key('admin-login')));
+    expect(button.bottom, lessThan(568));
+    await tester.enterText(find.byKey(const Key('admin-password')), 'wrong');
+    await tester.tap(find.byKey(const Key('admin-login')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AdminBanner), findsOneWidget);
+  });
+
+  testWidgets('the entrance never blocks signing in', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: adminTheme(Brightness.light),
+      home: AdminLoginScreen(
+        cubit: cubit,
+        state: cubit.state,
+        onAuthenticated: () => authenticated++,
+      ),
+    ));
+    // First frame: the animation has not moved yet.
+    await tester.enterText(
+        find.byKey(const Key('admin-email')), 'admin@yallacash.app');
+    await tester.enterText(find.byKey(const Key('admin-password')), 'admin123');
+    await tester.tap(find.byKey(const Key('admin-login')));
+    for (var i = 0; i < 100 && authenticated == 0; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(authenticated, 1);
+    // The app replaces the page here; the button keeps its spinner until then.
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('reduced motion shows the final state with no animation',
+      (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(MaterialApp(
+      theme: adminTheme(Brightness.light),
+      home: AdminLoginScreen(
+        cubit: cubit,
+        state: cubit.state,
+        onAuthenticated: () {},
+      ),
+    ));
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isFalse);
+    for (final o in tester.widgetList<Opacity>(find.descendant(
+        of: find.byType(AdminLoginScreen), matching: find.byType(Opacity)))) {
+      expect(o.opacity, 1);
     }
   });
 

@@ -17,11 +17,21 @@ class Customer {
     this.governorateId,
     this.cityId,
     this.authMethod = AuthMethod.phone,
+    this.contactPhone,
+    this.needsContactPhone = false,
   });
 
   final String id;
   final String name;
   final String? phone;
+
+  /// WhatsApp number typed by the customer ("+963…"); not verified and not a
+  /// sign-in identity.
+  final String? contactPhone;
+
+  /// The server keeps contact numbers and this customer has none yet. False
+  /// with an older server, so nobody is asked for a number it cannot save.
+  final bool needsContactPhone;
   final String? governorateId;
 
   /// The city chosen inside [governorateId]; null until the customer picks one.
@@ -37,6 +47,7 @@ class Customer {
     String? governorate,
     String? cityId,
     bool clearCity = false,
+    String? contactPhone,
   }) =>
       Customer(
         id: id,
@@ -48,6 +59,8 @@ class Customer {
         cityId: clearCity ? null : (cityId ?? this.cityId),
         pointsBalance: pointsBalance ?? this.pointsBalance,
         createdAt: createdAt,
+        contactPhone: contactPhone ?? this.contactPhone,
+        needsContactPhone: contactPhone == null && needsContactPhone,
       );
 }
 

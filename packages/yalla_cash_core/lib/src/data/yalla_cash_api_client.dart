@@ -227,10 +227,19 @@ class YallaCashApiClient {
       if (identical(_refreshInFlight, attempt)) {
         _refreshInFlight = null;
       }
-    });
+      // Callers await [attempt] itself; this copy must not report its error.
+    }).ignore();
     return attempt;
   }
 
+  /// Answers that mean the refresh token itself was refused. Anything else
+  /// (no connection, timeout, busy or restarting server, rate limit) says
+  /// nothing about the session.
+  static const _refusedRefresh = {400, 401, 403};
+
+  /// True with a new token pair; false when the server refused the saved
+  /// session, which is then cleared. A temporary problem throws and KEEPS the
+  /// session, so nobody has to sign in again because of a bad connection.
   Future<bool> _performRefresh() async {
     final stopwatch = Stopwatch()..start();
     final saved = await tokens;
@@ -252,12 +261,22 @@ class YallaCashApiClient {
         );
       }
       return true;
-    } on Object {
-      // The refresh attempt failed (invalid/expired refresh token or an
-      // unusable response). Only THIS owner of the attempt clears the
-      // stored session, exactly once; concurrent waiters simply observe
-      // `false` and let their original 401 surface to the caller.
-      await clearTokens();
+    } on Object catch (error) {
+      if (error is! YallaCashFailure) {
+        // An unusable answer, such as a proxy's or captive portal's page.
+        throw YallaCashFailure(
+          code: 'network_error',
+          message: 'تعذر الاتصال بالخادم.',
+          details: error,
+        );
+      }
+      if (!_refusedRefresh.contains(error.statusCode)) rethrow;
+      // Only THIS owner of the attempt clears the stored session, exactly
+      // once, and only if it is still the refused one; concurrent waiters
+      // observe `false` and let their original 401 surface to the caller.
+      if (_memoryTokens?.refreshToken == saved.refreshToken) {
+        await clearTokens();
+      }
       if (kDebugMode) {
         debugPrint(
           'CUSTOMER_STARTUP token_refresh_failed_ms=${stopwatch.elapsedMilliseconds}',

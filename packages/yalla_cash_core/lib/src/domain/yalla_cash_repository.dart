@@ -158,6 +158,10 @@ class IssuedMerchantAccount {
   final String temporaryPassword;
 }
 
+/// Failure codes of signing in without creating an account.
+const accountNotFoundCode = 'account_not_found';
+const signInNotSupportedCode = 'sign_in_not_supported';
+
 abstract class YallaCashRepository {
   Future<bool> hasSavedSession();
 
@@ -167,7 +171,12 @@ abstract class YallaCashRepository {
     required String challengeId,
     required String phone,
     required String code,
-    required String name,
+
+    /// Null signs in an existing customer only; without an account it fails
+    /// with [accountNotFoundCode] and the same code can be sent again with a
+    /// name. An older server answers [signInNotSupportedCode].
+    String? name,
+    String? contactPhone,
 
     /// Legacy free-text label; new sign-ups omit it and pick an active
     /// governorate after sign-in.
@@ -178,8 +187,20 @@ abstract class YallaCashRepository {
     required AuthMethod provider,
     required String firebaseIdToken,
     required String name,
+    String? contactPhone,
     String? governorate,
   });
+
+  /// Signs in an EXISTING customer with the chosen Google account; nothing is
+  /// created or changed. Fails with [accountNotFoundCode] or, on an older
+  /// server, [signInNotSupportedCode].
+  Future<AuthSession> loginCustomerWithOAuth({
+    required AuthMethod provider,
+    required String firebaseIdToken,
+  });
+
+  /// Saves the customer's unverified WhatsApp contact number.
+  Future<Customer> updateCustomerContactPhone(String contactPhone);
 
   Future<AuthSession> signInMerchant({
     required String email,

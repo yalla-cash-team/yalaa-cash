@@ -8,6 +8,21 @@ typedef Handler = Object? Function(
 
 /// Demo repository plus scripted platform routes; [role] changes the
 /// signed-in account the workspace reports.
+class _OfflineRepo extends InMemoryYallaCashRepository {
+  _OfflineRepo(super.store);
+
+  int requests = 0;
+
+  @override
+  Future<bool> hasSavedSession() async => true;
+
+  @override
+  Future<MerchantWorkspaceSnapshot> getMerchantWorkspace() async {
+    requests++;
+    throw const YallaCashFailure(code: 'network_error', message: 'offline');
+  }
+}
+
 class _Repo extends InMemoryYallaCashRepository {
   _Repo(this.routes, {this.role = MerchantTeamRole.owner})
       : super(YallaCashStore.demo());
@@ -380,6 +395,75 @@ void main() {
     expect(find.byKey(const Key('linked-accounts')), findsNothing);
     expect(find.byKey(const Key('merchant-new-sale')), findsOneWidget);
   });
+
+  testWidgets('startup: plain logo, retry when the server is unreachable',
+      (tester) async {
+    final repo = _OfflineRepo(YallaCashStore.demo());
+    final cubit = MerchantAppCubit(repo);
+    addTearDown(cubit.close);
+    await tester.pumpWidget(YallaCashMerchantApp(cubit: cubit));
+    expect(find.byKey(const Key('startup-logo')), findsOneWidget);
+    expect(find.byType(YallaRings), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text('تعذّر الاتصال بالخادم'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('startup-retry')));
+    await tester.pumpAndSettle();
+    expect(repo.requests, 2);
+    await tester.tap(find.byKey(const Key('startup-sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('merchant-login')), findsOneWidget);
+    expect(find.byType(YallaRings), findsNothing);
+  });
+
+  testWidgets('login: password toggle, refused sign-in shows its reason',
+      (tester) async {
+    await tester.pumpWidget(YallaCashMerchantApp(repository: _Repo(_routes())));
+    await tester.pumpAndSettle();
+    TextField password() =>
+        tester.widget<TextField>(find.byKey(const Key('merchant-password')));
+    expect(password().obscureText, isTrue);
+    await tester.tap(find.byKey(const Key('merchant-password-visibility')));
+    await tester.pump();
+    expect(password().obscureText, isFalse);
+
+    await tester.enterText(
+        find.byKey(const Key('merchant-email')), 'wasim@yallacash.app');
+    await tester.enterText(
+        find.byKey(const Key('merchant-password')), 'wrong');
+    await tester.tap(find.byKey(const Key('merchant-login')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('merchant-login-error')), findsOneWidget);
+    expect(find.byKey(const Key('merchant-summary')), findsNothing);
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets('login and home fit a 320dp phone with 1.5x text (dark=$dark)',
+        (tester) async {
+      tester.platformDispatcher
+        ..platformBrightnessTestValue = dark ? Brightness.dark : Brightness.light
+        ..textScaleFactorTestValue = 1.5;
+      addTearDown(() => tester.platformDispatcher
+        ..clearPlatformBrightnessTestValue()
+        ..clearTextScaleFactorTestValue());
+      tester.view.physicalSize = const Size(640, 1600);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester
+          .pumpWidget(YallaCashMerchantApp(repository: _Repo(_routes())));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.enterText(
+          find.byKey(const Key('merchant-email')), 'wasim@yallacash.app');
+      await tester.enterText(
+          find.byKey(const Key('merchant-password')), '123456');
+      await tester.ensureVisible(find.byKey(const Key('merchant-login')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('merchant-login')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('merchant-summary')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('small phone: no overflow and the new-sale button is visible',
       (tester) async {

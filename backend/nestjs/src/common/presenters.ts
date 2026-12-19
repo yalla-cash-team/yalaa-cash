@@ -19,6 +19,7 @@ type CustomerWithUser = {
   governorate: string;
   governorateId: string | null;
   cityId?: string | null;
+  contactPhone?: string | null;
   pointsBalance: bigint;
   createdAt: Date;
   user: Pick<User, "phone" | "authMethod">;
@@ -64,6 +65,7 @@ export function presentCustomer(customer: CustomerWithUser) {
     id: customer.userId,
     name: customer.name,
     phone: customer.user.phone,
+    contactPhone: customer.contactPhone ?? null,
     authMethod: presentAuthMethod(customer.user.authMethod),
     governorate: customer.governorate,
     governorateId: customer.governorateId,

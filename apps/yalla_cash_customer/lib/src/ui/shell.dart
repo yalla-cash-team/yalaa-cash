@@ -27,47 +27,6 @@ export 'package:yalla_cash_customer/src/features/stores_map/stores_map_page.dart
     show StoresMapPage;
 
 // ---------------------------------------------------------------------------
-// Session restore
-// ---------------------------------------------------------------------------
-
-/// Branded launch screen shown while a saved session is being restored: the
-/// official logo over a slim, quiet progress bar. It only displays; the
-/// restore itself is owned by the app.
-class CustomerSessionRestoreScreen extends StatelessWidget {
-  const CustomerSessionRestoreScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = YcColors.of(context);
-    return Scaffold(
-      body: Center(
-        child: Semantics(
-          label: 'جارٍ تحميل حسابك',
-          child: ExcludeSemantics(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const YallaCashLogo(height: 88),
-                const SizedBox(height: YcSpace.xl),
-                SizedBox(
-                  width: 112,
-                  child: LinearProgressIndicator(
-                    minHeight: 4,
-                    borderRadius: BorderRadius.circular(YcRadius.pill),
-                    color: colors.brand,
-                    backgroundColor: colors.brandTint,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Header
 // ---------------------------------------------------------------------------
 
@@ -456,6 +415,7 @@ class CustomerDrawer extends StatelessWidget {
     required this.onInvite,
     required this.onLogout,
     this.onDeleteAccount,
+    this.onContactPhone,
     this.onMembership,
     this.onAssistant,
     this.onProximity,
@@ -466,6 +426,9 @@ class CustomerDrawer extends StatelessWidget {
   /// Opens "حذف الحساب" (Google Play requires an in-app deletion path). The
   /// row is shown only when set.
   final VoidCallback? onDeleteAccount;
+
+  /// Opens the WhatsApp contact number. The row is shown only when set.
+  final VoidCallback? onContactPhone;
 
   /// Opens "مستواي". The row is shown only when set.
   final VoidCallback? onMembership;
@@ -633,6 +596,14 @@ class CustomerDrawer extends StatelessWidget {
             ]),
             const _GroupLabel('الحساب'),
             _Group(children: [
+              if (onContactPhone != null)
+                YcListRow(
+                  key: const Key('drawer-contact-phone'),
+                  icon: Icons.chat_outlined,
+                  title: 'رقم الواتساب',
+                  trailing: chevron(),
+                  onTap: onContactPhone,
+                ),
               if (onDeleteAccount != null)
                 YcListRow(
                   key: const Key('drawer-delete-account'),

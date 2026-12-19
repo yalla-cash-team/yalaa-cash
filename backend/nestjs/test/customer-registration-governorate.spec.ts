@@ -66,7 +66,10 @@ describe("registration DTOs: governorate is optional", () => {
 
   it("keeps the other registration fields required", async () => {
     const { name: _name, ...noName } = phoneBody;
-    expect(await errorsFor(VerifyPhoneOtpDto, noName)).toContain("name");
+    // Phone sign-in first runs without a name; Google sign-up always needs it.
+    expect(await errorsFor(VerifyPhoneOtpDto, noName)).toEqual([]);
+    const { name: _oauthName, ...noOAuthName } = oauthBody;
+    expect(await errorsFor(CustomerOAuthDto, noOAuthName)).toContain("name");
     const { code: _code, ...noCode } = phoneBody;
     expect(await errorsFor(VerifyPhoneOtpDto, noCode)).toContain("code");
   });

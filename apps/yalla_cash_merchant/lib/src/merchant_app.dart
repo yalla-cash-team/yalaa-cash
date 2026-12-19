@@ -6,6 +6,12 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:yalla_cash_core/yalla_cash_core.dart';
 import 'package:yalla_cash_merchant/src/team/merchant_team.dart';
 import 'package:yalla_cash_merchant/src/ui/merchant_summary.dart';
+import 'package:yalla_cash_merchant/src/ui/merchant_dashboard.dart';
+import 'package:yalla_cash_merchant/src/ui/merchant_login.dart';
+import 'package:yalla_cash_merchant/src/ui/merchant_theme.dart';
+
+export 'package:yalla_cash_merchant/src/ui/merchant_dashboard.dart';
+export 'package:yalla_cash_merchant/src/ui/merchant_login.dart';
 
 class YallaCashMerchantApp extends StatefulWidget {
   const YallaCashMerchantApp({
@@ -56,9 +62,33 @@ class _YallaCashMerchantAppState extends State<YallaCashMerchantApp> {
       }
     }
     if (widget.store == null && widget.repository == null) {
-      unawaited(_cubit.restoreSession());
+      unawaited(_restoreSession());
     }
   }
+
+  /// The startup page is shown only while the saved session is restored, so
+  /// signing in keeps the sign-in page (and what was typed) on screen.
+  bool _restoring = false;
+  bool _restoreFailed = false;
+
+  Future<void> _restoreSession() async {
+    setState(() {
+      _restoring = true;
+      _restoreFailed = false;
+    });
+    await _cubit.restoreSession();
+    if (!mounted) return;
+    setState(() {
+      _restoreFailed = _restoring && _cubit.state.status == LoadStatus.failure;
+      _restoring = false;
+    });
+  }
+
+  /// Leaves the startup page; a restore still running may finish by itself.
+  void _showSignIn() => setState(() {
+        _restoring = false;
+        _restoreFailed = false;
+      });
 
   @override
   void dispose() {
@@ -76,8 +106,8 @@ class _YallaCashMerchantAppState extends State<YallaCashMerchantApp> {
           return MaterialApp(
             debugShowCheckedModeBanner: false,
             title: 'يلا كاش للمحلات',
-            theme: buildYallaTheme(Brightness.light),
-            darkTheme: buildYallaTheme(Brightness.dark),
+            theme: buildMerchantTheme(Brightness.light),
+            darkTheme: buildMerchantTheme(Brightness.dark),
             builder: (context, child) => Directionality(
               textDirection: TextDirection.rtl,
               child: child ?? const SizedBox.shrink(),
@@ -95,8 +125,12 @@ class _YallaCashMerchantAppState extends State<YallaCashMerchantApp> {
         platform: _repository == null ? null : PlatformApi(_repository!),
       );
     }
-    if (state.status == LoadStatus.loading && state.failure == null) {
-      return const MerchantSplashScreen();
+    if (_restoring || _restoreFailed) {
+      return YcStartupScreen(
+        failed: _restoreFailed,
+        onRetry: () => unawaited(_restoreSession()),
+        onSignIn: _showSignIn,
+      );
     }
     return MerchantLoginScreen(cubit: _cubit, state: state);
   }
@@ -110,152 +144,6 @@ YallaCashRuntime _merchantProductionRuntime() {
   return YallaCashRuntime.fromEnvironment(
     environment: YallaCashEnvironment.fromEnvironment(useRemoteBackend: true),
   );
-}
-
-class MerchantSplashScreen extends StatelessWidget {
-  const MerchantSplashScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const YallaCashLogo(height: 110),
-                const SizedBox(height: 22),
-                CircularProgressIndicator(
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-}
-
-class MerchantLoginScreen extends StatefulWidget {
-  const MerchantLoginScreen({
-    required this.cubit,
-    required this.state,
-    super.key,
-  });
-
-  final MerchantAppCubit cubit;
-  final MerchantAppState state;
-
-  @override
-  State<MerchantLoginScreen> createState() => _MerchantLoginScreenState();
-}
-
-class _MerchantLoginScreenState extends State<MerchantLoginScreen> {
-  final emailController = TextEditingController();
-  final passwordController = TextEditingController();
-
-  @override
-  void dispose() {
-    emailController.dispose();
-    passwordController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isLoading = widget.state.status == LoadStatus.loading;
-    final error = widget.state.failure == null
-        ? null
-        : merchantFailureMessage(widget.state.failure!);
-
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Center(child: YallaCashLogo(height: 120)),
-                  const SizedBox(height: 18),
-                  Text(
-                    'يلا كاش للمحلات',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.w900,
-                        ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'سجل الدخول ببيانات الحساب الصادرة من الإدارة',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                  const SizedBox(height: 28),
-                  TextField(
-                    key: const Key('merchant-email'),
-                    controller: emailController,
-                    enabled: !isLoading,
-                    keyboardType: TextInputType.emailAddress,
-                    textDirection: TextDirection.ltr,
-                    decoration: const InputDecoration(
-                      labelText: 'البريد الإلكتروني',
-                      prefixIcon: Icon(Icons.mail_outline_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const Key('merchant-password'),
-                    controller: passwordController,
-                    enabled: !isLoading,
-                    obscureText: true,
-                    textDirection: TextDirection.ltr,
-                    decoration: const InputDecoration(
-                      labelText: 'كلمة المرور',
-                      prefixIcon: Icon(Icons.lock_outline_rounded),
-                    ),
-                  ),
-                  if (error != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      error,
-                      style:
-                          TextStyle(color: Theme.of(context).colorScheme.error),
-                    ),
-                  ],
-                  const SizedBox(height: 18),
-                  FilledButton(
-                    key: const Key('merchant-login'),
-                    onPressed: isLoading ? null : _login,
-                    child: isLoading
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('تسجيل الدخول'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _login() {
-    FocusScope.of(context).unfocus();
-    unawaited(
-      widget.cubit.signIn(
-        email: emailController.text,
-        password: passwordController.text,
-      ),
-    );
-  }
 }
 
 enum MerchantView { dashboard, scan, invoice, success }
@@ -558,232 +446,6 @@ class _MerchantWorkspaceState extends State<MerchantWorkspace> {
   }
 }
 
-class MerchantDashboard extends StatelessWidget {
-  const MerchantDashboard({
-    required this.snapshot,
-    required this.onScan,
-    required this.onRefresh,
-    required this.isRefreshing,
-    this.errorMessage,
-    this.ownOnly = false,
-    super.key,
-  });
-
-  /// Cashier or employee: the server sends this account's own figures.
-  final bool ownOnly;
-  final MerchantWorkspaceSnapshot snapshot;
-  final VoidCallback onScan;
-  final VoidCallback onRefresh;
-  final bool isRefreshing;
-  final String? errorMessage;
-
-  @override
-  Widget build(BuildContext context) {
-    final transactions = snapshot.recentTransactions;
-    final theme = Theme.of(context);
-
-    return RefreshIndicator(
-      onRefresh: () async => onRefresh(),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            key: const ValueKey('merchant-dashboard'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
-              if (errorMessage != null) ...[
-                _InlineError(message: errorMessage!),
-                const SizedBox(height: 10),
-              ],
-              _UnsettledSummary(
-                summary: snapshot.summary,
-                commissionRate: snapshot.store.commissionRate,
-                ownOnly: ownOnly,
-              ),
-              const SizedBox(height: 14),
-              _NewSaleButton(onPressed: onScan),
-              if (ownOnly) ...[
-                const SizedBox(height: 10),
-                Text(
-                  'تعرض هذه الصفحة العمليات التي سجّلتها بحسابك فقط.',
-                  key: const Key('own-scope-note'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
-              const SizedBox(height: 24),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 40),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'آخر العمليات',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'تحديث',
-                      onPressed: isRefreshing ? null : onRefresh,
-                      icon: isRefreshing
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.refresh_rounded),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (transactions.isEmpty)
-                const Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: EdgeInsets.all(28),
-                    child: Center(child: Text('لا توجد عمليات بعد')),
-                  ),
-                )
-              else
-                Card(
-                  key: const Key('recent-transactions'),
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      for (final (i, transaction) in transactions.indexed) ...[
-                        if (i > 0) const Divider(height: 1),
-                        _RecentTransactionRow(transaction: transaction),
-                      ],
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The sales no completed settlement covers yet (what the next settlement
-/// will cover): the commission due first, then count, value and rate.
-class _UnsettledSummary extends StatelessWidget {
-  const _UnsettledSummary({
-    required this.summary,
-    required this.commissionRate,
-    required this.ownOnly,
-  });
-
-  final MerchantSummary summary;
-  final double commissionRate;
-  final bool ownOnly;
-
-  @override
-  Widget build(BuildContext context) {
-    final since = summary.unsettledSince;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SummaryContext(
-          title: ownOnly ? 'عملياتك غير المسوّاة' : 'العمليات غير المسوّاة',
-          detail: since == null
-              ? 'لا توجد تسوية سابقة'
-              : 'منذ آخر تسوية ${formatDate(since.toLocal())}',
-        ),
-        PrimaryFigureCard(
-          label: ownOnly ? 'عمولة عملياتك' : 'العمولة المستحقة',
-          amountSyp: summary.commissionDueSyp,
-        ),
-        const SizedBox(height: 8),
-        MetricRow(children: [
-          MetricTile(
-            key: const Key('metric-count'),
-            label: 'عدد العمليات',
-            value: formatNumber(summary.transactionCount),
-          ),
-          MetricTile(
-            key: const Key('metric-sales'),
-            label: 'قيمة المبيعات',
-            value: formatNumber(summary.totalSalesSyp),
-            unit: 'ل.س',
-          ),
-          MetricTile(
-            key: const Key('metric-rate'),
-            label: 'نسبة العمولة',
-            value: formatRate(commissionRate),
-          ),
-        ]),
-      ],
-    );
-  }
-}
-
-/// The main action: large, first under the figures, never at the bottom.
-class _NewSaleButton extends StatelessWidget {
-  const _NewSaleButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => FilledButton.icon(
-        key: const Key('merchant-new-sale'),
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(64),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          // Keep the theme's font (Almarai); only size and weight change.
-          textStyle: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(fontSize: 18, fontWeight: FontWeight.w900),
-        ),
-        icon: const Icon(Icons.qr_code_scanner_rounded, size: 26),
-        label: const Text('عملية جديدة'),
-      );
-}
-
-class _RecentTransactionRow extends StatelessWidget {
-  const _RecentTransactionRow({required this.transaction});
-
-  final LoyaltyTransaction transaction;
-
-  @override
-  Widget build(BuildContext context) {
-    final name = transaction.customerName;
-    final local = transaction.createdAt.toLocal();
-    final time =
-        '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-    return ListTile(
-      title: Text(
-        '${formatNumber(transaction.amountSyp)} ل.س',
-        style: const TextStyle(fontWeight: FontWeight.w800),
-      ),
-      subtitle: Text(
-        [
-          '${formatDate(local)} · $time',
-          if (name != null && name.isNotEmpty) name,
-        ].join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Text(
-        '${formatNumber(transaction.commissionAmountSyp)} ل.س',
-        style: TextStyle(
-          color: accentColor(context),
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    );
-  }
-}
-
 class MerchantScanner extends StatefulWidget {
   const MerchantScanner({
     required this.onPayload,
@@ -884,7 +546,7 @@ class _MerchantScannerState extends State<MerchantScanner> {
           ),
           if (widget.errorMessage != null) ...[
             const SizedBox(height: 14),
-            _InlineError(message: widget.errorMessage!),
+            MerchantInlineError(message: widget.errorMessage!),
           ],
         ],
       );
@@ -990,15 +652,15 @@ class _MerchantInvoiceFormState extends State<MerchantInvoiceForm> {
         ),
         if (widget.errorMessage != null) ...[
           const SizedBox(height: 14),
-          _InlineError(message: widget.errorMessage!),
+          MerchantInlineError(message: widget.errorMessage!),
         ],
         const SizedBox(height: 18),
         FilledButton(
           key: const Key('confirm-invoice'),
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(56),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
           onPressed:
               amount > 0 && !widget.isSubmitting ? widget.onConfirm : null,
@@ -1124,35 +786,6 @@ class MerchantSuccess extends StatelessWidget {
       ),
     );
   }
-}
-
-class _InlineError extends StatelessWidget {
-  const _InlineError({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.errorContainer,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.error_outline_rounded,
-                color: Theme.of(context).colorScheme.error),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.onErrorContainer),
-              ),
-            ),
-          ],
-        ),
-      );
 }
 
 String merchantFailureMessage(YallaCashFailure? failure) {

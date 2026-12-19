@@ -3,6 +3,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -20,6 +21,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { presentCustomer } from "../common/presenters";
 import {
   CustomerOAuthDto,
+  CustomerOAuthLoginDto,
   OtpStartResponseDto,
   PasswordLoginDto,
   TokenPairResponseDto,
@@ -28,7 +30,37 @@ import {
 import { FirebaseOAuthService } from "./firebase-oauth.service";
 import { LinkSyriaOtpService } from "./linksyria/linksyria-otp.service";
 import { PasswordService } from "./password.service";
-import { normalizePhone } from "./phone";
+import { normalizeContactPhone, normalizePhone } from "./phone";
+
+/// A rotated customer refresh token may be presented again for this long, and
+/// only while its replacement is unused: the answer that carried the
+/// replacement was lost on a bad connection. The replacement is then revoked.
+const ROTATION_RECOVERY_MS = 10 * 60 * 1000;
+
+/// 404 with a stable reason, so the app can tell "no such customer yet" apart
+/// from an older server without this endpoint.
+function accountNotFound(): NotFoundException {
+  return new NotFoundException({
+    message: "No customer account exists yet.",
+    reason: "account_not_found",
+  });
+}
+
+/// 503 while the SMS provider is not activated. Arabic, because the apps show
+/// the server's text as it is.
+function phoneAuthUnavailable(): ServiceUnavailableException {
+  return new ServiceUnavailableException({
+    message:
+      "الدخول برقم الهاتف غير متاح حالياً. استخدم حساب Google للمتابعة.",
+    reason: "phone_auth_unavailable",
+  });
+}
+
+function contactPhoneData(contactPhone?: string): { contactPhone?: string } {
+  return contactPhone === undefined
+    ? {}
+    : { contactPhone: normalizeContactPhone(contactPhone) };
+}
 
 /// `CustomerProfile.governorate` is a legacy free-text label. New Customer
 /// apps no longer send it (the customer picks an active governorate after
@@ -61,6 +93,9 @@ export class AuthService {
   async requestPhoneOtp(dto: { phone: string }): Promise<OtpStartResponseDto> {
     const phone = this.normalizePhone(dto.phone);
     const devMode = this.isOtpDevMode();
+    if (!devMode && !this.config.get<boolean>("PHONE_AUTH_ENABLED", false)) {
+      throw phoneAuthUnavailable();
+    }
     const smsProviderReady = devMode || this.linkSyria.isConfigured();
     if (!smsProviderReady && this.isProduction()) {
       throw new ServiceUnavailableException("SMS provider is not configured.");
@@ -161,6 +196,8 @@ export class AuthService {
   async verifyPhoneOtp(dto: VerifyPhoneOtpDto): Promise<TokenPairResponseDto> {
     const phone = this.normalizePhone(dto.phone);
     const policy = this.otpPolicy();
+    // Refuse a bad contact number before the code is spent.
+    contactPhoneData(dto.contactPhone);
 
     // Everything runs under the per-phone lock: the failure count, the code
     // check and the attempt increment are atomic across concurrent requests
@@ -196,20 +233,42 @@ export class AuthService {
           return { error: "OTP code is incorrect." } as const;
         }
 
-        const user = await this.completePhoneLogin(tx, phone, dto, challenge.id);
+        if (dto.name === undefined) {
+          // The code is correct and proves the phone. Without an account the
+          // challenge stays open, so the app can send the same code again
+          // together with the new customer's name.
+          const existing = await tx.user.findFirst({
+            where: {
+              phone,
+              role: UserRole.CUSTOMER,
+              customer: { isNot: null },
+            },
+          });
+          if (!existing) return { noAccount: true } as const;
+          await this.consumeChallenge(tx, phone, challenge.id, existing.id);
+          return { user: existing } as const;
+        }
+
+        const user = await this.completePhoneLogin(
+          tx,
+          phone,
+          { ...dto, name: dto.name },
+          challenge.id,
+        );
         return { user } as const;
       },
       this.phoneLockTxOptions(),
     );
 
     if ("error" in outcome) throw new UnauthorizedException(outcome.error);
+    if ("noAccount" in outcome) throw accountNotFound();
     return this.issueAuthResponse(outcome.user);
   }
 
   private async completePhoneLogin(
     tx: Prisma.TransactionClient,
     phone: string,
-    dto: VerifyPhoneOtpDto,
+    dto: VerifyPhoneOtpDto & { name: string },
     challengeId: string,
   ): Promise<User> {
     const saved = await tx.user.upsert({
@@ -230,18 +289,30 @@ export class AuthService {
       update: {
         name: dto.name.trim(),
         ...legacyGovernorateUpdate(dto.governorate),
+        ...contactPhoneData(dto.contactPhone),
       },
       create: {
         userId: saved.id,
         name: dto.name.trim(),
         governorate: legacyGovernorateOnCreate(dto.governorate),
+        ...contactPhoneData(dto.contactPhone),
       },
     });
 
+    await this.consumeChallenge(tx, phone, challengeId, saved.id);
+    return saved;
+  }
+
+  private async consumeChallenge(
+    tx: Prisma.TransactionClient,
+    phone: string,
+    challengeId: string,
+    userId: string,
+  ): Promise<void> {
     const consumedAt = new Date();
     await tx.otpChallenge.update({
       where: { id: challengeId },
-      data: { consumedAt, userId: saved.id },
+      data: { consumedAt, userId },
     });
     // The phone owner proved possession: close every other open challenge
     // for this phone so stale codes cannot be guessed and earlier failed
@@ -250,24 +321,47 @@ export class AuthService {
       where: { phone, consumedAt: null, id: { not: challengeId } },
       data: { consumedAt },
     });
-
-    return saved;
   }
 
-  async verifyCustomerOAuth(
-    dto: CustomerOAuthDto,
+  /// One-tap sign-in. The account is found only by the verified provider
+  /// identity (never by email or contact number), and nothing on it changes.
+  async loginCustomerOAuth(
+    dto: CustomerOAuthLoginDto,
   ): Promise<TokenPairResponseDto> {
+    const identity = await this.verifyOAuthIdentity(dto);
+    const user = await this.prisma.user.findUnique({
+      where: {
+        oauthProvider_oauthSubject: {
+          oauthProvider: dto.provider,
+          oauthSubject: identity.subject,
+        },
+      },
+      include: { customer: { select: { userId: true } } },
+    });
+    if (!user?.customer || user.role !== UserRole.CUSTOMER) {
+      throw accountNotFound();
+    }
+    return this.issueAuthResponse(user);
+  }
+
+  private verifyOAuthIdentity(dto: CustomerOAuthLoginDto) {
     if (
       dto.provider !== AuthMethod.GOOGLE &&
       dto.provider !== AuthMethod.FACEBOOK
     ) {
       throw new BadRequestException("Unsupported OAuth provider.");
     }
-
-    const identity = await this.firebaseOAuth.verifyCustomerToken(
+    return this.firebaseOAuth.verifyCustomerToken(
       dto.provider as Extract<AuthMethod, "GOOGLE" | "FACEBOOK">,
       dto.firebaseIdToken,
     );
+  }
+
+  async verifyCustomerOAuth(
+    dto: CustomerOAuthDto,
+  ): Promise<TokenPairResponseDto> {
+    const identity = await this.verifyOAuthIdentity(dto);
+    const contact = contactPhoneData(dto.contactPhone);
 
     const user = await this.prisma.user.upsert({
       where: {
@@ -286,10 +380,12 @@ export class AuthService {
             update: {
               name: dto.name.trim(),
               ...legacyGovernorateUpdate(dto.governorate),
+              ...contact,
             },
             create: {
               name: dto.name.trim(),
               governorate: legacyGovernorateOnCreate(dto.governorate),
+              ...contact,
             },
           },
         },
@@ -305,6 +401,7 @@ export class AuthService {
           create: {
             name: dto.name.trim(),
             governorate: legacyGovernorateOnCreate(dto.governorate),
+            ...contact,
           },
         },
       },
@@ -328,15 +425,44 @@ export class AuthService {
       include: { user: true },
     });
 
-    if (!saved || saved.revokedAt || saved.expiresAt.getTime() < Date.now()) {
-      throw new UnauthorizedException("Refresh token is invalid.");
-    }
+    const invalid = () =>
+      new UnauthorizedException("Refresh token is invalid.");
+    if (!saved || saved.expiresAt.getTime() < Date.now()) throw invalid();
 
-    await this.prisma.refreshToken.update({
-      where: { id: saved.id },
+    if (saved.revokedAt) {
+      if (!(await this.recoverLostRotation(saved))) throw invalid();
+    } else {
+      // Conditional, so one token can never be rotated twice at once.
+      const claimed = await this.prisma.refreshToken.updateMany({
+        where: { id: saved.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (claimed.count !== 1) throw invalid();
+    }
+    return this.issueAuthResponse(saved.user, saved.id);
+  }
+
+  /// Customers only. True when [token] was rotated moments ago and its
+  /// replacement was never used; the replacement is revoked, so at most one
+  /// token of the chain is ever valid. Logged-out tokens have no replacement.
+  private async recoverLostRotation(token: {
+    revokedAt: Date | null;
+    replacedById: string | null;
+    user: User;
+  }): Promise<boolean> {
+    if (
+      token.user.role !== UserRole.CUSTOMER ||
+      !token.replacedById ||
+      !token.revokedAt ||
+      Date.now() - token.revokedAt.getTime() > ROTATION_RECOVERY_MS
+    ) {
+      return false;
+    }
+    const revoked = await this.prisma.refreshToken.updateMany({
+      where: { id: token.replacedById, revokedAt: null },
       data: { revokedAt: new Date() },
     });
-    return this.issueAuthResponse(saved.user);
+    return revoked.count === 1;
   }
 
   async logout(refreshToken: string): Promise<{ success: true }> {
@@ -376,28 +502,39 @@ export class AuthService {
     return this.issueAuthResponse(user);
   }
 
-  private async issueAuthResponse(user: User): Promise<TokenPairResponseDto> {
+  private async issueAuthResponse(
+    user: User,
+    replacesTokenId?: string,
+  ): Promise<TokenPairResponseDto> {
     if (!user.isActive)
       throw new UnauthorizedException("User account is disabled.");
 
     const accessTtl = this.config.get<number>("JWT_ACCESS_TTL_SECONDS", 900);
-    const refreshTtl = this.config.get<number>(
-      "JWT_REFRESH_TTL_SECONDS",
-      2592000,
-    );
+    // Customers stay signed in through long breaks: every use renews the
+    // period. Merchant and Admin sessions keep the shorter one.
+    const refreshTtl =
+      user.role === UserRole.CUSTOMER
+        ? this.config.get<number>("CUSTOMER_REFRESH_TTL_SECONDS", 31536000)
+        : this.config.get<number>("JWT_REFRESH_TTL_SECONDS", 2592000);
     const accessToken = await this.jwt.signAsync(
       { sub: user.id, role: user.role },
       { expiresIn: accessTtl },
     );
     const refreshToken = randomBytes(48).toString("base64url");
 
-    await this.prisma.refreshToken.create({
+    const issued = await this.prisma.refreshToken.create({
       data: {
         userId: user.id,
         tokenHash: this.hashSecret(refreshToken, "refresh"),
         expiresAt: new Date(Date.now() + refreshTtl * 1000),
       },
     });
+    if (replacesTokenId) {
+      await this.prisma.refreshToken.update({
+        where: { id: replacesTokenId },
+        data: { replacedById: issued.id },
+      });
+    }
 
     const customer =
       user.role === UserRole.CUSTOMER

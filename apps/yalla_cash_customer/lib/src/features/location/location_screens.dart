@@ -248,85 +248,24 @@ class GovernorateSelectionScreen extends StatelessWidget {
   final VoidCallback? onBack;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const Text('المحافظة'),
-          leading: onBack == null
-              ? null
-              : BackButton(key: const Key('location-back'), onPressed: onBack),
-        ),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: ListView(
-                padding: const EdgeInsets.all(24),
-                children: [
-                  if (step != null) _LocationStepLabel(step: step!),
-                  const SizedBox(height: 24),
-                  Text('اختر محافظتك',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 8),
-                  Text('اختر محافظتك وابدأ بجمع نقاطك',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          color:
-                              Theme.of(context).colorScheme.onSurfaceVariant)),
-                  const SizedBox(height: 28),
-                  if (error != null) ...[
-                    Text(error!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error)),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                        onPressed: onRetry,
-                        child: const Text('إعادة المحاولة')),
-                    const SizedBox(height: 12),
-                  ],
-                  if (governorates.isEmpty && error == null)
-                    const Text('لا توجد محافظات متاحة حالياً.',
-                        textAlign: TextAlign.center)
-                  else
-                    ...governorates.map(
-                      (governorate) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Card(
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: () => onSelected(governorate),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 20, vertical: 18),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.location_on_outlined,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                      child: Text(governorate.nameAr,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.w700))),
-                                  const Icon(Icons.chevron_left_rounded),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+  Widget build(BuildContext context) => _LocationPage(
+        step: step,
+        onBack: onBack,
+        title: 'اختر محافظتك',
+        subtitle: 'نعرض لك المحلات والعروض المتاحة في محافظتك.',
+        error: error,
+        onRetry: onRetry,
+        children: [
+          if (governorates.isEmpty && error == null)
+            const _LocationEmpty(text: 'لا توجد محافظات متاحة حالياً.')
+          else
+            for (final governorate in governorates)
+              _LocationRow(
+                icon: Icons.location_on_outlined,
+                label: governorate.nameAr,
+                onTap: () => onSelected(governorate),
               ),
-            ),
-          ),
-        ),
+        ],
       );
 }
 
@@ -337,15 +276,17 @@ class _LocationStepLabel extends StatelessWidget {
   final int step;
 
   @override
-  Widget build(BuildContext context) => Text(
-        'الخطوة $step من 2',
-        key: const Key('location-step'),
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontWeight: FontWeight.w700,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      );
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Text(
+      'الخطوة $step من 2',
+      key: const Key('location-step'),
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: dark ? YcBrand.sky : YcBrand.signal,
+          ),
+    );
+  }
 }
 
 /// Step 2 of the location picker: the active cities of one governorate.
@@ -372,83 +313,149 @@ class CitySelectionScreen extends StatelessWidget {
   final VoidCallback? onBack;
 
   @override
+  Widget build(BuildContext context) => _LocationPage(
+        listKey: const Key('city-list'),
+        step: 2,
+        onBack: onBack,
+        title: 'اختر مدينتك',
+        subtitle: 'المدن المتاحة في $governorateName',
+        error: error,
+        onRetry: onRetry,
+        children: [
+          for (final city in cities)
+            _LocationRow(
+              key: Key('city-${city.id}'),
+              icon: Icons.location_city_outlined,
+              label: city.nameAr,
+              onTap: () => onSelected(city),
+            ),
+          if (onChangeGovernorate != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const Key('change-governorate'),
+                  onPressed: onChangeGovernorate,
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                  label: const Text('تغيير المحافظة'),
+                ),
+              ),
+            ),
+        ],
+      );
+}
+
+/// The shared frame of both location steps: back button, step caption and
+/// logo mark on one line, then the heading, help line and the choices.
+class _LocationPage extends StatelessWidget {
+  const _LocationPage({
+    required this.title,
+    required this.subtitle,
+    required this.children,
+    this.step,
+    this.onBack,
+    this.error,
+    this.onRetry,
+    this.listKey,
+  });
+
+  final String title;
+  final String subtitle;
+  final List<Widget> children;
+  final int? step;
+  final VoidCallback? onBack;
+  final String? error;
+  final VoidCallback? onRetry;
+  final Key? listKey;
+
+  @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final muted = dark ? Colors.white70 : YcBrand.inkMuted;
+    final canPop = ModalRoute.of(context)?.canPop ?? false;
+    final back =
+        onBack ?? (canPop ? () => Navigator.of(context).maybePop() : null);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('المدينة'),
-        leading: onBack == null
-            ? null
-            : BackButton(key: const Key('location-back'), onPressed: onBack),
-      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: ListView(
-              key: const Key('city-list'),
-              padding: const EdgeInsets.all(24),
+              key: listKey,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [
-                const _LocationStepLabel(step: 2),
-                const SizedBox(height: 24),
-                Text('اختر مدينتك',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Text('المدن المتاحة في $governorateName',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: scheme.onSurfaceVariant)),
-                const SizedBox(height: 28),
-                if (error != null) ...[
-                  Text(error!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: scheme.error)),
-                  const SizedBox(height: 12),
-                  if (onRetry != null)
-                    OutlinedButton(
-                        onPressed: onRetry,
-                        child: const Text('إعادة المحاولة')),
-                  const SizedBox(height: 12),
-                ],
-                ...cities.map(
-                  (city) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Card(
-                      child: InkWell(
-                        key: Key('city-${city.id}'),
-                        borderRadius: BorderRadius.circular(20),
-                        onTap: () => onSelected(city),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 18),
-                          child: Row(
-                            children: [
-                              Icon(Icons.location_city_outlined,
-                                  color: scheme.primary),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                  child: Text(city.nameAr,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w700))),
-                              const Icon(Icons.chevron_left_rounded),
-                            ],
-                          ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    children: [
+                      if (back != null)
+                        IconButton(
+                          key: const Key('location-back'),
+                          tooltip: 'رجوع',
+                          padding: EdgeInsets.zero,
+                          alignment: AlignmentDirectional.centerStart,
+                          onPressed: back,
+                          icon: const Icon(Icons.arrow_back_rounded),
                         ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: step == null
+                            ? const SizedBox.shrink()
+                            : _LocationStepLabel(step: step!),
                       ),
-                    ),
+                      const YallaCashLogo(height: 30, markOnly: true),
+                    ],
                   ),
                 ),
-                if (onChangeGovernorate != null)
-                  TextButton.icon(
-                    key: const Key('change-governorate'),
-                    onPressed: onChangeGovernorate,
-                    icon: const Icon(Icons.swap_horiz_rounded),
-                    label: const Text('تغيير المحافظة'),
+                const SizedBox(height: 28),
+                Text(
+                  title,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    height: 1.3,
                   ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(color: muted, height: 1.6),
+                ),
+                const SizedBox(height: 24),
+                if (error != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.error.withValues(alpha: .08),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.error_outline_rounded,
+                            size: 20, color: theme.colorScheme.error),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            error!,
+                            style: TextStyle(
+                              color: theme.colorScheme.error,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (onRetry != null)
+                          TextButton(
+                            onPressed: onRetry,
+                            child: const Text('إعادة المحاولة'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                ...children,
               ],
             ),
           ),
@@ -456,4 +463,81 @@ class CitySelectionScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One choice: icon, name (start-aligned) and a chevron.
+class _LocationRow extends StatelessWidget {
+  const _LocationRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final accent = dark ? YcBrand.sky : YcBrand.signal;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: dark ? YcBrand.darkSurface : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: dark ? YcBrand.darkLine : YcBrand.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: .1),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icon, size: 19, color: accent),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Icon(Icons.chevron_left_rounded,
+                    color: dark ? Colors.white54 : YcBrand.inkMuted),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LocationEmpty extends StatelessWidget {
+  const _LocationEmpty({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      );
 }

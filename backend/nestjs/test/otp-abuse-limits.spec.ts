@@ -37,7 +37,11 @@ function setup(
   fakeOptions: { skipLock?: boolean } = {},
 ) {
   const fake = createFakeOtpPrisma(fakeOptions);
-  const values: Record<string, unknown> = { NODE_ENV: "test", ...config };
+  const values: Record<string, unknown> = {
+    NODE_ENV: "test",
+    PHONE_AUTH_ENABLED: true,
+    ...config,
+  };
   const configService = {
     get: jest.fn((key: string, fallback?: unknown) =>
       key in values ? values[key] : fallback,
@@ -355,5 +359,33 @@ describe("Finding auth-otp-dev-mode-in-production", () => {
     const res = await t.service.requestPhoneOtp({ phone: PHONE });
     expect(res.devCode).toMatch(/^\d{6}$/);
     expect(t.linkSyria.sendOtp).not.toHaveBeenCalled();
+  });
+});
+
+describe("Phone sign-in while the SMS provider is not activated", () => {
+  it.each([{ PHONE_AUTH_ENABLED: undefined }, { PHONE_AUTH_ENABLED: false }])(
+    "answers 503, creates no code and never calls the provider (%p)",
+    async (flag) => {
+      const t = setup({ NODE_ENV: "production", ...flag });
+      const error = await t.service.requestPhoneOtp({ phone: PHONE }).then(
+        () => undefined,
+        (e: HttpException) => e,
+      );
+      expect(error?.getStatus()).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+      expect(error?.getResponse()).toMatchObject({ reason: "phone_auth_unavailable" });
+      expect(t.linkSyria.sendOtp).not.toHaveBeenCalled();
+      expect(t.fake.transactionOptions).toHaveLength(0);
+    },
+  );
+
+  it("is off by default", () => {
+    const { value } = envValidationSchema.validate({
+      DATABASE_URL: "postgresql://u:p@localhost:5432/db",
+      JWT_ACCESS_SECRET: "a".repeat(32),
+      JWT_REFRESH_SECRET: "b".repeat(32),
+      QR_TOKEN_SECRET: "c".repeat(32),
+      SECRET_PEPPER: "d".repeat(16),
+    });
+    expect(value.PHONE_AUTH_ENABLED).toBe(false);
   });
 });

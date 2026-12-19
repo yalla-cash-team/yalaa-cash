@@ -340,7 +340,8 @@ class _LinkedAccountsPageState extends State<LinkedAccountsPage> {
 
   void _openAccount(TeamAccount account) {
     unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => AccountTransactionsPage(api: widget.api, account: account),
+      builder: (_) =>
+          AccountTransactionsPage(api: widget.api, account: account),
     )));
   }
 
@@ -350,8 +351,7 @@ class _LinkedAccountsPageState extends State<LinkedAccountsPage> {
     final Widget body;
     if (accounts == null && _error != null) {
       body = _Retry(
-          message: _errorText(_error!, 'تعذر تحميل الحسابات.'),
-          onRetry: _load);
+          message: _errorText(_error!, 'تعذر تحميل الحسابات.'), onRetry: _load);
     } else if (accounts == null) {
       body = const Center(child: CircularProgressIndicator());
     } else {
@@ -542,30 +542,26 @@ class _AccountTransactionsPageState extends State<AccountTransactionsPage> {
                       key: const Key('account-open-transactions'),
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                       children: [
-                        SummaryContext(
-                          title: 'غير المسوّاة هذا الشهر',
-                          detail: data.from == null
-                              ? null
-                              : 'منذ ${formatDate(data.from!.toLocal())}',
-                        ),
-                        PrimaryFigureCard(
-                          label: 'العمولة المستحقة',
-                          amountSyp: data.commissionSyp,
-                        ),
-                        const SizedBox(height: 8),
-                        MetricRow(children: [
-                          MetricTile(
-                            key: const Key('account-open-count'),
-                            label: 'عدد العمليات',
-                            value: formatNumber(data.transactionCount),
-                          ),
-                          MetricTile(
-                            key: const Key('account-open-sales'),
-                            label: 'قيمة المبيعات',
-                            value: formatNumber(data.salesSyp),
-                            unit: 'ل.س',
-                          ),
-                        ]),
+                        MerchantSummaryPanel(
+                            title: 'غير المسوّاة هذا الشهر',
+                            detail: data.from == null
+                                ? null
+                                : 'منذ ${formatDate(data.from!.toLocal())}',
+                            label: 'العمولة المستحقة',
+                            amountSyp: data.commissionSyp,
+                            metrics: [
+                              MetricTile(
+                                key: const Key('account-open-count'),
+                                label: 'عدد العمليات',
+                                value: formatNumber(data.transactionCount),
+                              ),
+                              MetricTile(
+                                key: const Key('account-open-sales'),
+                                label: 'قيمة المبيعات',
+                                value: formatNumber(data.salesSyp),
+                                unit: 'ل.س',
+                              ),
+                            ]),
                         const SizedBox(height: 24),
                         const _SectionHeader(title: 'العمليات'),
                         if (data.items.isEmpty)
@@ -623,8 +619,7 @@ class _OpenTransactionRow extends StatelessWidget {
           Text('العمولة', style: Theme.of(context).textTheme.labelSmall),
           Text(_syp(transaction.commissionSyp),
               style: TextStyle(
-                  color: accentColor(context),
-                  fontWeight: FontWeight.w800)),
+                  color: accentColor(context), fontWeight: FontWeight.w800)),
         ],
       ),
     );

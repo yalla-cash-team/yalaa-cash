@@ -9,6 +9,7 @@ import {
   RedeemDigitalProductDto,
   RegisterDeviceTokenDto,
   RequestCashRedemptionDto,
+  UpdateContactPhoneDto,
   UpdateCustomerCityDto,
   UpdateCustomerGovernorateDto,
   UpdateCustomerProfileDto,
@@ -30,6 +31,14 @@ export class CustomerController {
     @Body() dto: UpdateCustomerProfileDto,
   ) {
     return this.customer.updateProfile(user.id, dto);
+  }
+
+  @Patch("contact-phone")
+  updateContactPhone(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateContactPhoneDto,
+  ) {
+    return this.customer.updateContactPhone(user.id, dto);
   }
 
   @Get("governorates")

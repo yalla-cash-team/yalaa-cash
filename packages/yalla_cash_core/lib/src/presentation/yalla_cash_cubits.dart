@@ -275,6 +275,21 @@ class CustomerAppState extends Equatable {
       ];
 }
 
+/// What happened when an existing customer tried to sign in.
+enum CustomerSignInOutcome {
+  signedIn,
+
+  /// The identity is right but has no account: offer to create one.
+  noAccount,
+
+  /// An older server: only the create-or-sign-in request exists there, and it
+  /// cannot save a contact number.
+  notSupported,
+
+  /// See [CustomerAppState.failure].
+  failed,
+}
+
 class CustomerAppCubit extends Cubit<CustomerAppState> {
   CustomerAppCubit(this._repository, {DateTime Function()? clock})
       : _clock = clock ?? DateTime.now,
@@ -405,11 +420,74 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
     }
   }
 
+  /// Signs in an existing customer with the code from their phone. Nothing is
+  /// created; see [CustomerSignInOutcome].
+  Future<CustomerSignInOutcome> loginWithPhoneOtp({
+    required String challengeId,
+    required String phone,
+    required String code,
+  }) =>
+      _loginExisting(() => _repository.verifyCustomerPhoneOtp(
+          challengeId: challengeId, phone: phone, code: code));
+
+  /// Signs in an existing customer with the chosen Google account.
+  Future<CustomerSignInOutcome> loginWithOAuth({
+    required AuthMethod provider,
+    required String firebaseIdToken,
+  }) =>
+      _loginExisting(() => _repository.loginCustomerWithOAuth(
+          provider: provider, firebaseIdToken: firebaseIdToken));
+
+  Future<CustomerSignInOutcome> _loginExisting(
+      Future<AuthSession> Function() login) async {
+    emit(state.copyWith(status: LoadStatus.loading, failure: null));
+    final AuthSession session;
+    try {
+      session = await login();
+    } on YallaCashFailure catch (failure) {
+      final outcome = switch (failure.code) {
+        accountNotFoundCode => CustomerSignInOutcome.noAccount,
+        signInNotSupportedCode => CustomerSignInOutcome.notSupported,
+        _ => CustomerSignInOutcome.failed,
+      };
+      emit(outcome == CustomerSignInOutcome.failed
+          ? state.copyWith(status: LoadStatus.failure, failure: failure)
+          : state.copyWith(status: LoadStatus.success, failure: null));
+      return outcome;
+    } on Object catch (error, stackTrace) {
+      emit(state.copyWith(
+        status: LoadStatus.failure,
+        failure: _unexpectedFailure(error, stackTrace),
+      ));
+      return CustomerSignInOutcome.failed;
+    }
+    _forgetNotifications();
+    emit(state.copyWith(session: session, customer: session.customer));
+    await refresh();
+    return CustomerSignInOutcome.signedIn;
+  }
+
+  /// Saves the WhatsApp contact number. Returns null on success; a failure is
+  /// returned (not put in the global state), so only its form shows it.
+  Future<YallaCashFailure?> updateContactPhone(String contactPhone) async {
+    try {
+      final customer =
+          await _repository.updateCustomerContactPhone(contactPhone);
+      if (!isClosed) emit(state.copyWith(customer: customer));
+      return null;
+    } on YallaCashFailure catch (failure) {
+      return failure;
+    } on Object catch (error, stackTrace) {
+      return _unexpectedFailure(error, stackTrace);
+    }
+  }
+
   Future<void> verifyPhoneOtp({
     required String challengeId,
     required String phone,
     required String code,
     required String name,
+    String? contactPhone,
     String? governorate,
   }) async {
     await _run(() async {
@@ -418,6 +496,7 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
         phone: phone,
         code: code,
         name: name,
+        contactPhone: contactPhone,
         governorate: governorate,
       );
       _forgetNotifications();
@@ -430,6 +509,7 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
     required AuthMethod provider,
     required String firebaseIdToken,
     required String name,
+    String? contactPhone,
     String? governorate,
   }) async {
     await _run(() async {
@@ -437,6 +517,7 @@ class CustomerAppCubit extends Cubit<CustomerAppState> {
         provider: provider,
         firebaseIdToken: firebaseIdToken,
         name: name,
+        contactPhone: contactPhone,
         governorate: governorate,
       );
       _forgetNotifications();
@@ -894,6 +975,12 @@ class MerchantAppCubit extends Cubit<MerchantAppState> {
   Future<void> restoreSession() async {
     try {
       emit(state.copyWith(status: LoadStatus.loading, failure: null));
+      // Without a saved session there is nothing to ask the server: go
+      // straight to the sign-in page, even while the server is starting.
+      if (!await _repository.hasSavedSession()) {
+        emit(const MerchantAppState());
+        return;
+      }
       final workspace = await _repository.getMerchantWorkspace();
       emit(
         state.copyWith(

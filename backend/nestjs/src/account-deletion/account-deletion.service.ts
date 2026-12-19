@@ -170,6 +170,7 @@ export class AccountDeletionService {
               governorate: "",
               governorateId: null,
               cityId: null,
+              contactPhone: null,
             },
           });
           await tx.user.update({

@@ -41,13 +41,15 @@ Future<YallaCashStore> _openSignupDetails(WidgetTester tester,
   await tester.pumpWidget(YallaCashCustomerApp(store: store));
   await tester.pumpAndSettle();
 
-  await tester.tap(find.text('المتابعة برقم الهاتف'));
+  await tester.tap(find.byKey(const Key('auth-mode-register')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('auth-phone')));
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), '0933123456');
   await tester.tap(find.text('إرسال رمز التحقق'));
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), '000000');
-  await tester.tap(find.text('تحقق ودخول'));
+  await tester.tap(find.text('تحقق ومتابعة'));
   await tester.pumpAndSettle();
   return store;
 }
@@ -66,7 +68,8 @@ void main() {
   });
 
   testWidgets(
-      'sign-up works with only a name, then asks for a governorate '
+      'sign-up needs a name and a contact number (prefilled with the '
+      'verified phone), then asks for a governorate '
       'from the active (Admin) list', (tester) async {
     final store = await _openSignupDetails(tester, prepare: (store) {
       store.addGovernorate(Governorate(
@@ -82,7 +85,7 @@ void main() {
     final submit = find.widgetWithText(FilledButton, 'إنشاء الحساب');
     expect(tester.widget<FilledButton>(submit).onPressed, isNull,
         reason: 'a name is still required');
-    await tester.enterText(find.byType(TextField), 'زبون جديد');
+    await tester.enterText(find.byKey(const Key('auth-name')), 'زبون جديد');
     await tester.pump();
     expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
 
@@ -91,6 +94,7 @@ void main() {
 
     final customer = store.currentCustomer!;
     expect(customer.name, 'زبون جديد');
+    expect(customer.contactPhone, '+963933123456');
     expect(customer.governorate, '');
     expect(customer.governorateId, isNull);
     expect(customer.cityId, isNull);
@@ -126,7 +130,7 @@ void main() {
         displayOrder: 9,
       ));
     });
-    await tester.enterText(find.byType(TextField), 'زبون');
+    await tester.enterText(find.byKey(const Key('auth-name')), 'زبون');
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
     await tester.pumpAndSettle();

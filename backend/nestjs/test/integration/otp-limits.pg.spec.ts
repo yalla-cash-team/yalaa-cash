@@ -49,7 +49,11 @@ describePg("OTP security fixes against real PostgreSQL", () => {
   });
 
   function service(overrides: Record<string, unknown> = {}) {
-    const values: Record<string, unknown> = { NODE_ENV: "test", ...overrides };
+    const values: Record<string, unknown> = {
+      NODE_ENV: "test",
+      PHONE_AUTH_ENABLED: true,
+      ...overrides,
+    };
     const config = {
       get: (key: string, fallback?: unknown) => (key in values ? values[key] : fallback),
       getOrThrow: (key: string) => {

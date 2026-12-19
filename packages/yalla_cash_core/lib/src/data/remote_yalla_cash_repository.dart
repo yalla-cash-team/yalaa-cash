@@ -43,25 +43,75 @@ class RemoteYallaCashRepository implements YallaCashRepository {
     required String challengeId,
     required String phone,
     required String code,
-    required String name,
+    String? name,
+    String? contactPhone,
     String? governorate,
+  }) {
+    Future<AuthSession> send() => _authenticate(
+          '/auth/customer/phone/verify',
+          {
+            'challengeId': challengeId,
+            'phone': phone,
+            'code': code,
+            if (name != null) 'name': name,
+            if (contactPhone != null) 'contactPhone': contactPhone,
+            if (governorate != null) 'governorate': governorate,
+          },
+        );
+    // An older server requires the name and refuses the request (400).
+    return name == null ? _existingOnly(send, unsupportedStatus: 400) : send();
+  }
+
+  @override
+  Future<AuthSession> loginCustomerWithOAuth({
+    required AuthMethod provider,
+    required String firebaseIdToken,
   }) =>
-      _authenticate(
-        '/auth/customer/phone/verify',
-        {
-          'challengeId': challengeId,
-          'phone': phone,
-          'code': code,
-          'name': name,
-          if (governorate != null) 'governorate': governorate,
-        },
+      _existingOnly(
+        () => _authenticate(
+          '/auth/customer/oauth/login',
+          {
+            'provider': provider == AuthMethod.gmail ? 'GOOGLE' : 'FACEBOOK',
+            'firebaseIdToken': firebaseIdToken,
+          },
+        ),
+        // An older server has no such endpoint.
+        unsupportedStatus: 404,
       );
+
+  Future<AuthSession> _existingOnly(
+    Future<AuthSession> Function() send, {
+    required int unsupportedStatus,
+  }) async {
+    try {
+      return await send();
+    } on YallaCashFailure catch (failure) {
+      final details = failure.details;
+      final noAccount = failure.statusCode == 404 &&
+          details is Map &&
+          details['reason'] == accountNotFoundCode;
+      if (!noAccount && failure.statusCode != unsupportedStatus) rethrow;
+      throw YallaCashFailure(
+        statusCode: failure.statusCode,
+        code: noAccount ? accountNotFoundCode : signInNotSupportedCode,
+        message: failure.message,
+      );
+    }
+  }
+
+  @override
+  Future<Customer> updateCustomerContactPhone(String contactPhone) async =>
+      _customerFromApi(apiMap(await _client.patch(
+        '/customer/contact-phone',
+        body: {'contactPhone': contactPhone},
+      )));
 
   @override
   Future<AuthSession> signInCustomerWithOAuth({
     required AuthMethod provider,
     required String firebaseIdToken,
     required String name,
+    String? contactPhone,
     String? governorate,
   }) =>
       _authenticate(
@@ -70,6 +120,7 @@ class RemoteYallaCashRepository implements YallaCashRepository {
           'provider': provider == AuthMethod.gmail ? 'GOOGLE' : 'FACEBOOK',
           'firebaseIdToken': firebaseIdToken,
           'name': name,
+          if (contactPhone != null) 'contactPhone': contactPhone,
           if (governorate != null) 'governorate': governorate,
         },
       );
@@ -962,6 +1013,9 @@ class RemoteYallaCashRepository implements YallaCashRepository {
         cityId: json['cityId'] as String?,
         pointsBalance: _int(json['pointsBalance']),
         createdAt: DateTime.parse(json['createdAt']! as String),
+        contactPhone: json['contactPhone'] as String?,
+        needsContactPhone:
+            json.containsKey('contactPhone') && json['contactPhone'] == null,
       );
 
   City _cityFromApi(Map<String, Object?> json) => City(

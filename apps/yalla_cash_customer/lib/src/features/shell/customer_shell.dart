@@ -217,6 +217,14 @@ class _CustomerShellState extends State<CustomerShell> {
             Navigator.pop(context);
             _showShareSheet(context);
           },
+          // Hidden with an older server, which keeps no contact number.
+          onContactPhone:
+              customer.contactPhone != null || customer.needsContactPhone
+                  ? () {
+                      Navigator.pop(context);
+                      _openContactPhone();
+                    }
+                  : null,
           onDeleteAccount: () {
             Navigator.pop(context);
             _openAccountDeletion();
@@ -271,6 +279,21 @@ class _CustomerShellState extends State<CustomerShell> {
     if (!mounted) return; // opened from the chat after the session ended
     unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => CustomerMembershipPage(repository: widget.repository),
+    )));
+  }
+
+  void _openContactPhone() {
+    final messenger = ScaffoldMessenger.of(context);
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (pageContext) => ContactPhonePage(
+        cubit: widget.cubit,
+        onSaved: () {
+          Navigator.of(pageContext).pop();
+          messenger.showSnackBar(
+            const SnackBar(content: Text('تم حفظ رقم الواتساب.')),
+          );
+        },
+      ),
     )));
   }
 

@@ -140,7 +140,8 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
     required String challengeId,
     required String phone,
     required String code,
-    required String name,
+    String? name,
+    String? contactPhone,
     String? governorate,
   }) async {
     if (challengeId != 'demo-otp' || code != '000000') {
@@ -149,12 +150,22 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
         message: 'رمز التحقق غير صحيح.',
       );
     }
-    _store.registerCustomer(
-      name: name,
-      governorate: governorate,
-      authMethod: AuthMethod.phone,
-      phone: phone,
-    );
+    if (name == null) {
+      if (!_store.loginCustomerByPhone(phone)) {
+        throw const YallaCashFailure(
+          code: accountNotFoundCode,
+          message: 'لا يوجد حساب بهذا الرقم.',
+        );
+      }
+    } else {
+      _store.registerCustomer(
+        name: name,
+        governorate: governorate,
+        authMethod: AuthMethod.phone,
+        phone: phone,
+        contactPhone: contactPhone,
+      );
+    }
     return AuthSession(
       userId: _store.currentCustomer!.id,
       role: YallaUserRole.customer,
@@ -168,12 +179,14 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
     required AuthMethod provider,
     required String firebaseIdToken,
     required String name,
+    String? contactPhone,
     String? governorate,
   }) async {
     _store.registerCustomer(
       name: name,
       governorate: governorate,
       authMethod: provider,
+      contactPhone: contactPhone,
     );
     return AuthSession(
       userId: _store.currentCustomer!.id,
@@ -181,6 +194,22 @@ class InMemoryYallaCashRepository implements YallaCashRepository {
       tokens: _demoTokens(),
       customer: _store.currentCustomer,
     );
+  }
+
+  @override
+  Future<AuthSession> loginCustomerWithOAuth({
+    required AuthMethod provider,
+    required String firebaseIdToken,
+  }) async =>
+      throw const YallaCashFailure(
+        code: accountNotFoundCode,
+        message: 'لا يوجد حساب مرتبط بهذا البريد.',
+      );
+
+  @override
+  Future<Customer> updateCustomerContactPhone(String contactPhone) async {
+    _store.updateCustomerContactPhone(contactPhone);
+    return _store.currentCustomer!;
   }
 
   @override

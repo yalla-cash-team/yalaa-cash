@@ -160,6 +160,7 @@ export class CustomerHistoryService {
         id: customer.userId,
         name: customer.name,
         phone: customer.user.phone,
+        contactPhone: customer.contactPhone,
         email: customer.user.email,
         authMethod: presentAuthMethod(customer.user.authMethod),
         isActive: customer.user.isActive,

@@ -203,7 +203,7 @@ class _CustomersAdminState extends State<CustomersAdmin> {
         loading: widget.loading,
         searchKey: const Key('customers-search'),
         searchHint: 'بحث بالاسم أو الهاتف أو البريد أو المعرّف',
-        searchText: (c) => '${c.name} ${c.phone ?? ''} ${c.id} '
+        searchText: (c) => '${c.name} ${c.phone ?? ''} ${c.contactPhone ?? ''} ${c.id} '
             '${requests[c.id]?.email ?? ''} ${requests[c.id]?.phone ?? ''}',
         initialSort: 3,
         emptyTitle: 'لا يوجد زبائن بعد',

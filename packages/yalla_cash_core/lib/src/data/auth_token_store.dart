@@ -61,7 +61,12 @@ class SecureAuthTokenStore implements AuthTokenStore {
   Future<AuthTokens?> read() async {
     final raw = await _storage.read(key: _key);
     if (raw == null) return null;
-    return AuthTokens.fromJson(jsonDecode(raw) as Map<String, Object?>);
+    try {
+      return AuthTokens.fromJson(jsonDecode(raw) as Map<String, Object?>);
+    } on Object {
+      // Damaged data can never become a session again.
+      return null;
+    }
   }
 
   @override

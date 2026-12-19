@@ -32,11 +32,13 @@ import {
   presentTransaction,
   toNumber,
 } from "../common/presenters";
+import { normalizeContactPhone } from "../auth/phone";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   RedeemDigitalProductDto,
   RegisterDeviceTokenDto,
   RequestCashRedemptionDto,
+  UpdateContactPhoneDto,
   UpdateCustomerCityDto,
   UpdateCustomerGovernorateDto,
   UpdateCustomerProfileDto,
@@ -86,6 +88,17 @@ export class CustomerService {
         name: dto.name.trim(),
         governorate: dto.governorate.trim(),
       },
+      include: { user: true },
+    });
+    return presentCustomer(updated);
+  }
+
+  /// The WhatsApp number the team may use to reach the customer. Unverified:
+  /// it never touches [User.phone], the OTP sign-in identity.
+  async updateContactPhone(userId: string, dto: UpdateContactPhoneDto) {
+    const updated = await this.prisma.customerProfile.update({
+      where: { userId },
+      data: { contactPhone: normalizeContactPhone(dto.contactPhone) },
       include: { user: true },
     });
     return presentCustomer(updated);

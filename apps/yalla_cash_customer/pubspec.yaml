@@ -1,6 +1,6 @@
 name: yalla_cash_customer
 description: Customer mobile app for Yalla Cash.
-version: 1.2.1+23
+version: 1.4.0+26
 publish_to: none
 
 environment:

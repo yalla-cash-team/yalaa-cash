@@ -457,6 +457,7 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
     String pending(String? value, {String none = 'غير متاح'}) =>
         value ?? (loading ? '…' : none);
     final email = profile?.email ?? widget.deletionRequest?.email;
+    final contactPhone = profile?.contactPhone ?? customer.contactPhone;
     final cityName = profile?.cityName;
     final governorate = profile?.governorateName ??
         (customer.governorate.isEmpty ? null : customer.governorate);
@@ -476,6 +477,16 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
         InfoItem('معرّف الزبون', customer.id, ltr: true),
         InfoItem('رقم الهاتف', profile?.phone ?? customer.phone ?? 'غير مسجل',
             ltr: (profile?.phone ?? customer.phone) != null),
+        InfoItem(
+          'رقم الواتساب',
+          contactPhone ?? (profile == null ? pending(null) : 'لم يضفه الزبون'),
+          ltr: contactPhone != null,
+          unavailable: contactPhone == null && profile == null && !loading,
+          child: contactPhone == null
+              ? null
+              : _WhatsAppContact(number: contactPhone),
+          note: contactPhone == null ? null : 'رقم للتواصل فقط، غير موثّق برمز',
+        ),
         InfoItem(
           'البريد الإلكتروني',
           email ?? (profile == null ? pending(null) : 'غير مسجل'),
@@ -1292,5 +1303,45 @@ class _CustomerNotesTabState extends State<CustomerNotesTab> {
         ),
       ],
     );
+  }
+}
+
+/// The customer's unverified WhatsApp number with a button that opens the chat.
+class _WhatsAppContact extends StatelessWidget {
+  const _WhatsAppContact({required this.number});
+
+  final String number;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+        spacing: AdminSpace.md,
+        runSpacing: AdminSpace.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          SelectableText(number,
+              textDirection: TextDirection.ltr,
+              style: context.text.bodyMedium),
+          OutlinedButton.icon(
+            key: const Key('customer-whatsapp'),
+            onPressed: () => unawaited(_open(context)),
+            icon: const Icon(Icons.chat_outlined, size: 18),
+            label: const Text('مراسلة عبر واتساب'),
+          ),
+        ],
+      );
+
+  Future<void> _open(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      opened = await launchUrl(whatsAppChatUri(number),
+          mode: LaunchMode.externalApplication);
+    } on Object {
+      opened = false;
+    }
+    if (!opened) {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('تعذر فتح واتساب على هذا الجهاز.')));
+    }
   }
 }

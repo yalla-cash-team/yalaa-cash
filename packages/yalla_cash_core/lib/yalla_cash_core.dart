@@ -2,6 +2,9 @@ library;
 
 export 'src/account_deletion.dart';
 export 'src/assistant.dart';
+export 'src/auth_design.dart';
+export 'src/contact_phone.dart';
+export 'src/startup_screen.dart';
 export 'src/city_names.dart';
 export 'src/commission.dart';
 export 'src/brand.dart';

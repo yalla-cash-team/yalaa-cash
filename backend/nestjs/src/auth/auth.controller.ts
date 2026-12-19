@@ -5,6 +5,7 @@ import type { AuthenticatedUser } from "./decorators/current-user.decorator";
 import { Public } from "./decorators/public.decorator";
 import {
   CustomerOAuthDto,
+  CustomerOAuthLoginDto,
   LogoutDto,
   PasswordLoginDto,
   RefreshTokenDto,
@@ -37,6 +38,14 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   verifyCustomerOAuth(@Body() dto: CustomerOAuthDto) {
     return this.auth.verifyCustomerOAuth(dto);
+  }
+
+  /// Signs in an existing customer only; never creates or changes an account.
+  @Public()
+  @Post("customer/oauth/login")
+  @HttpCode(HttpStatus.OK)
+  loginCustomerOAuth(@Body() dto: CustomerOAuthLoginDto) {
+    return this.auth.loginCustomerOAuth(dto);
   }
 
   @Public()

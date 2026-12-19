@@ -1,6 +1,6 @@
 name: yalla_cash_merchant
 description: Merchant mobile app for Yalla Cash.
-version: 1.1.0+4
+version: 1.2.1+7
 publish_to: none
 
 environment:
@@ -20,3 +20,17 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Merchant Arabic typeface: the complete Almarai family (SIL Open Font
+  # License 1.1, see assets/fonts/OFL.txt), the same files as the admin and
+  # customer apps. The shared core package only ships the ExtraBold face.
+  fonts:
+    - family: Almarai
+      fonts:
+        - asset: assets/fonts/Almarai-Light.ttf
+          weight: 300
+        - asset: assets/fonts/Almarai-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Almarai-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Almarai-ExtraBold.ttf
+          weight: 800

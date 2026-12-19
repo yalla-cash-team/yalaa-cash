@@ -138,6 +138,7 @@ class AdminCustomerProfile {
     required this.rejectedProductRedemptions,
     required this.deletionRequests,
     this.phone,
+    this.contactPhone,
     this.email,
     this.deletedAt,
     this.governorateName,
@@ -166,6 +167,7 @@ class AdminCustomerProfile {
       id: customer['id'] as String? ?? '',
       name: customer['name'] as String? ?? '',
       phone: _str(customer['phone']),
+      contactPhone: _str(customer['contactPhone']),
       email: _str(customer['email']),
       authMethod: _authMethod(customer['authMethod']),
       isActive: customer['isActive'] != false,
@@ -223,6 +225,9 @@ class AdminCustomerProfile {
   final String id;
   final String name;
   final String? phone;
+
+  /// Unverified WhatsApp contact number.
+  final String? contactPhone;
   final String? email;
   final AuthMethod authMethod;
   final bool isActive;

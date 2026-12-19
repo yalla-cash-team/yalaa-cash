@@ -17,9 +17,19 @@ export const envValidationSchema = Joi.object({
   JWT_REFRESH_SECRET: Joi.string().min(32).required(),
   JWT_ACCESS_TTL_SECONDS: Joi.number().integer().positive().default(900),
   JWT_REFRESH_TTL_SECONDS: Joi.number().integer().positive().default(2592000),
+  CUSTOMER_REFRESH_TTL_SECONDS: Joi.number()
+    .integer()
+    .positive()
+    .default(31536000),
   QR_TOKEN_SECRET: Joi.string().min(32).required(),
   QR_TOKEN_TTL_SECONDS: Joi.number().integer().positive().default(120),
   SECRET_PEPPER: Joi.string().min(16).required(),
+  // Phone sign-in by SMS. Off until the SMS provider is activated: no code is
+  // created or sent and the app is told to use Google. OTP_DEV_MODE ignores it.
+  PHONE_AUTH_ENABLED: Joi.boolean()
+    .truthy("true")
+    .falsy("false")
+    .default(false),
   OTP_DEV_MODE: Joi.boolean()
     .truthy("true")
     .falsy("false")

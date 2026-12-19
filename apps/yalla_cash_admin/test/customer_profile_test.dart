@@ -107,6 +107,23 @@ void main() {
     expect(find.byKey(const Key('profile-endpoint-missing')), findsNothing);
   });
 
+  testWidgets('shows the WhatsApp contact number with a chat button',
+      (tester) async {
+    await pump(tester);
+    expect(find.text('رقم الواتساب'), findsOneWidget);
+    expect(find.byKey(const Key('customer-whatsapp')), findsNothing);
+    customer = customer.copyWith(contactPhone: '+963933123456');
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester);
+    expect(find.text('+963933123456'), findsOneWidget);
+    expect(find.text('رقم للتواصل فقط، غير موثّق برمز'), findsOneWidget);
+    expect(
+        tester
+            .widget<OutlinedButton>(find.byKey(const Key('customer-whatsapp')))
+            .onPressed,
+        isNotNull);
+  });
+
   testWidgets('purchases list every recorded purchase and filter by date',
       (tester) async {
     await pump(tester, tab: CustomerProfileTab.purchases);

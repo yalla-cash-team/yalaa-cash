@@ -27,6 +27,13 @@ export class UpdateCustomerProfileDto {
   phone?: string;
 }
 
+export class UpdateContactPhoneDto {
+  @IsString()
+  @MinLength(8)
+  @MaxLength(32)
+  contactPhone!: string;
+}
+
 export class UpdateCustomerGovernorateDto {
   @IsString()
   governorateId!: string;

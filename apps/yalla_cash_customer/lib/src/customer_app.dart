@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Banner;
+import 'package:flutter/services.dart'
+    show FilteringTextInputFormatter, LengthLimitingTextInputFormatter;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -24,6 +26,7 @@ import 'package:yalla_cash_core/yalla_cash_core.dart';
 
 // The customer app is one library split into feature files (`part`s), so
 // private widgets and helpers stay shared exactly as before.
+part 'features/auth/contact_phone.dart';
 part 'features/auth/customer_auth_screen.dart';
 part 'features/location/location_screens.dart';
 part 'features/shell/customer_shell.dart';
@@ -82,6 +85,14 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
   );
   ThemeMode themeMode = ThemeMode.light;
   bool restoringSession = false;
+
+  /// The server could not be reached while restoring: the session is kept and
+  /// a retry is offered instead of the sign-in page.
+  bool restoreFailed = false;
+
+  /// Set when saving the contact number failed and the customer went on; the
+  /// question comes back at the next start.
+  bool contactPhonePostponed = false;
   final CustomerPushNotifications _push = CustomerPushNotifications();
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
       GlobalKey<ScaffoldMessengerState>();
@@ -109,15 +120,29 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
       await customerCubit.restoreSession();
     } finally {
       if (mounted) {
-        setState(() => restoringSession = false);
+        setState(() {
+          restoreFailed = restoringSession &&
+              customerCubit.state.customer == null &&
+              customerCubit.state.status == LoadStatus.failure;
+          restoringSession = false;
+        });
       }
     }
+  }
+
+  void _retryRestore() {
+    setState(() {
+      restoringSession = true;
+      restoreFailed = false;
+    });
+    unawaited(_restoreSession());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) _engagement.appPaused();
     if (state == AppLifecycleState.resumed) _engagement.appResumed();
+    if (state == AppLifecycleState.resumed && restoreFailed) _retryRestore();
     if (state == AppLifecycleState.resumed &&
         customerCubit.state.customer != null) {
       unawaited(customerCubit.refresh());
@@ -226,10 +251,19 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
         initialData: customerCubit.state,
         builder: (context, snapshot) {
           final state = snapshot.data ?? customerCubit.state;
-          final restoring = restoringSession &&
+          final restoring = (restoringSession || restoreFailed) &&
               state.customer == null &&
               state.session == null;
-          if (restoring) return const CustomerSessionRestoreScreen();
+          if (restoring) {
+            return YcStartupScreen(
+              failed: restoreFailed,
+              onRetry: _retryRestore,
+              onSignIn: () => setState(() {
+                restoringSession = false;
+                restoreFailed = false;
+              }),
+            );
+          }
           if (state.customer == null) {
             return CustomerAuthScreen(
               cubit: customerCubit,
@@ -237,6 +271,12 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
               firebaseInitialization: widget.firebaseInitialization,
               showDemoLogin: widget.store != null,
               onDemoLogin: _loginDemoCustomer,
+            );
+          }
+          if (state.customer!.needsContactPhone && !contactPhonePostponed) {
+            return ContactPhonePage(
+              cubit: customerCubit,
+              onSkip: () => setState(() => contactPhonePostponed = true),
             );
           }
           return CustomerGovernorateGate(

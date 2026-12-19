@@ -30,10 +30,20 @@ export class VerifyPhoneOtpDto {
   @Length(4, 8)
   code!: string;
 
+  /// Required to create an account. Newer apps first verify without it: an
+  /// existing customer is signed in as is, a new one is asked for a name.
+  @IsOptional()
   @IsString()
   @MinLength(2)
   @MaxLength(80)
-  name!: string;
+  name?: string;
+
+  /// Unverified WhatsApp contact number (see normalizeContactPhone).
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  @MaxLength(32)
+  contactPhone?: string;
 
   /// Legacy free-text governorate sent by older Customer apps. Newer apps
   /// omit it: the customer picks an active governorate after sign-in.
@@ -57,12 +67,29 @@ export class CustomerOAuthDto {
   @MaxLength(80)
   name!: string;
 
+  /// Unverified WhatsApp contact number (see normalizeContactPhone).
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  @MaxLength(32)
+  contactPhone?: string;
+
   /// Legacy free-text governorate; optional (see VerifyPhoneOtpDto).
   @IsOptional()
   @IsString()
   @MinLength(2)
   @MaxLength(40)
   governorate?: string;
+}
+
+/// Sign-in of an EXISTING customer: the account chosen in Google is enough.
+export class CustomerOAuthLoginDto {
+  @IsEnum(AuthMethod)
+  provider!: AuthMethod;
+
+  @IsString()
+  @MinLength(20)
+  firebaseIdToken!: string;
 }
 
 export class PasswordLoginDto {

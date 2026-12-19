@@ -310,6 +310,23 @@ class YallaCashStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool loginCustomerByPhone(String phone) {
+    final matches = _customers.where((item) => item.phone == phone.trim());
+    if (matches.isEmpty) return false;
+    currentCustomer = matches.first;
+    notifyListeners();
+    return true;
+  }
+
+  void updateCustomerContactPhone(String contactPhone) {
+    final customer = currentCustomer;
+    if (customer == null) return;
+    currentCustomer = customer.copyWith(contactPhone: contactPhone);
+    final index = _customers.indexWhere((item) => item.id == customer.id);
+    if (index >= 0) _customers[index] = currentCustomer!;
+    notifyListeners();
+  }
+
   void updateCustomerGovernorate(String governorateId) {
     final governorate = _governorates.firstWhere(
       (item) => item.id == governorateId && item.isActive,
@@ -479,8 +496,10 @@ class YallaCashStore extends ChangeNotifier {
     String? governorate,
     required AuthMethod authMethod,
     String? phone,
+    String? contactPhone,
   }) {
     final customer = Customer(
+      contactPhone: contactPhone,
       id: 'cust-${DateTime.now().microsecondsSinceEpoch}',
       name: name.trim(),
       phone: phone?.trim(),

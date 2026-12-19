@@ -35,6 +35,10 @@ void main() {
 
   testWidgets('customer can enter the injected demo experience',
       (tester) async {
+    // A phone: the demo button of debug builds needs its height.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 860);
+    addTearDown(tester.view.reset);
     final store = YallaCashStore.demo();
     addTearDown(store.dispose);
 

@@ -65,7 +65,9 @@ describePg("account deletion against real PostgreSQL", () => {
         phone: "+963991234567",
         authMethod: "PHONE",
         ...extra,
-        customer: { create: { name: "سارة", governorate: "إدلب", governorateId } },
+        customer: {
+          create: { name: "سارة", governorate: "إدلب", governorateId, contactPhone: "+963944555666" },
+        },
       },
     });
     return user.id;
@@ -247,6 +249,7 @@ describePg("account deletion against real PostgreSQL", () => {
         governorate: "",
         governorateId: null,
         cityId: null,
+        contactPhone: null,
         pointsBalance: before.balance,
       }),
     );
