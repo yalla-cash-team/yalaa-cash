@@ -172,13 +172,18 @@ class _CustomerGovernorateGateState extends State<CustomerGovernorateGate> {
         }
         final customer = widget.state.customer!;
         if (editingGovernorate) {
-          return GovernorateSelectionScreen(
-            governorates: governorates,
-            error: error,
-            onRetry: _load,
-            onSelected: _select,
-            step: 1,
-            onBack: () => setState(() => editingGovernorate = false),
+          void back() => setState(() => editingGovernorate = false);
+          return BackStep(
+            enabled: true,
+            onBack: back,
+            child: GovernorateSelectionScreen(
+              governorates: governorates,
+              error: error,
+              onRetry: _load,
+              onSelected: _select,
+              step: 1,
+              onBack: back,
+            ),
           );
         }
         final loaded = cities;

@@ -104,80 +104,84 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
     final theme = Theme.of(context);
     final insets = MediaQuery.paddingOf(context);
     final stepDuration = YcAuthMotion.resolve(context, YcAuthMotion.step);
-    return Theme(
-      data: theme.copyWith(inputDecorationTheme: _authInputTheme(theme)),
-      child: Scaffold(
-        // A touch finishes the opening at once; the touch itself still counts.
-        body: Listener(
-          onPointerDown: (_) => _finishOpening(),
-          child: Stack(
-            children: [
-              // The welcome panel reaches behind the status bar, so each step
-              // adds its own top inset.
-              Positioned.fill(
-                child: LayoutBuilder(
-                  builder: (context, viewport) => SingleChildScrollView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: EdgeInsets.only(bottom: insets.bottom),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: viewport.maxHeight - insets.bottom,
-                      ),
-                      child: Align(
-                        alignment: Alignment.topCenter,
+    return BackStep(
+        enabled: stage != _AuthStage.options,
+        onBack: stage == _AuthStage.otp ? _backToPhone : _backToOptions,
+        child: Theme(
+          data: theme.copyWith(inputDecorationTheme: _authInputTheme(theme)),
+          child: _AuthBackdrop(
+              child: Scaffold(
+            backgroundColor: Colors.transparent,
+            // A touch finishes the opening at once; the touch itself still counts.
+            body: Listener(
+              onPointerDown: (_) => _finishOpening(),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (context, viewport) => SingleChildScrollView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: EdgeInsets.only(bottom: insets.bottom),
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 440),
-                          child: AnimatedSwitcher(
-                            duration: stepDuration,
-                            switchInCurve: YcAuthMotion.enter,
-                            switchOutCurve: Curves.easeInCubic,
-                            layoutBuilder: (current, previous) => Stack(
-                              alignment: Alignment.topCenter,
-                              children: [
-                                ...previous,
-                                if (current != null) current
-                              ],
-                            ),
-                            transitionBuilder: (child, animation) {
-                              final incoming =
-                                  child.key == ValueKey(_shownStage);
-                              // RTL: the next step arrives from the left.
-                              final dx = (incoming == _forward) ? -.08 : .08;
-                              return FadeTransition(
-                                opacity: animation,
-                                child: SlideTransition(
-                                  position: Tween<Offset>(
-                                    begin: Offset(dx, 0),
-                                    end: Offset.zero,
-                                  ).animate(animation),
-                                  child: child,
+                          constraints: BoxConstraints(
+                            minHeight: viewport.maxHeight - insets.bottom,
+                          ),
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 440),
+                              child: AnimatedSwitcher(
+                                duration: stepDuration,
+                                switchInCurve: YcAuthMotion.enter,
+                                switchOutCurve: Curves.easeInCubic,
+                                layoutBuilder: (current, previous) => Stack(
+                                  alignment: Alignment.topCenter,
+                                  children: [
+                                    ...previous,
+                                    if (current != null) current
+                                  ],
                                 ),
-                              );
-                            },
-                            child: KeyedSubtree(
-                              key: ValueKey(stage),
-                              child: stage == _AuthStage.options
-                                  ? _welcome(context,
-                                      viewport.maxHeight - insets.bottom)
-                                  : Padding(
-                                      padding: EdgeInsets.fromLTRB(
-                                          24, insets.top, 24, 0),
-                                      child: _stepBody(context),
+                                transitionBuilder: (child, animation) {
+                                  final incoming =
+                                      child.key == ValueKey(_shownStage);
+                                  // RTL: the next step arrives from the left.
+                                  final dx =
+                                      (incoming == _forward) ? -.08 : .08;
+                                  return FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: Offset(dx, 0),
+                                        end: Offset.zero,
+                                      ).animate(animation),
+                                      child: child,
                                     ),
+                                  );
+                                },
+                                child: KeyedSubtree(
+                                  key: ValueKey(stage),
+                                  child: stage == _AuthStage.options
+                                      ? _welcome(context,
+                                          viewport.maxHeight - insets.bottom)
+                                      : Padding(
+                                          padding: EdgeInsets.fromLTRB(
+                                              24, insets.top, 24, 0),
+                                          child: _stepBody(context),
+                                        ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
-        ),
-      ),
-    );
+            ),
+          )),
+        ));
   }
 
   Widget _stepBody(BuildContext context) => switch (stage) {
@@ -187,18 +191,19 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
         _AuthStage.details => _detailsStep(context),
       };
 
-  // Step 0: the slogan panel sits at the top at its own height; the actions are
-  // centred in what is left. A tablet centres both together instead.
+  // Step 0: the brand stands in the upper third, sized by the screen's height;
+  // the actions are centred in what is left. A tablet centres both together.
   Widget _welcome(BuildContext context, double height) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final top = MediaQuery.paddingOf(context).top;
-    final compact = height - top < 640;
+    final free = height - top;
+    final compact = free < 640;
     final wide = MediaQuery.sizeOf(context).width > 520;
     final actions = Padding(
       key: const Key('auth-actions'),
       padding:
-          EdgeInsets.fromLTRB(24, compact ? 16 : 24, 24, compact ? 12 : 24),
+          EdgeInsets.fromLTRB(24, compact ? 12 : 24, 24, compact ? 12 : 24),
       child: _welcomeActions(context, compact),
     );
     return ConstrainedBox(
@@ -208,33 +213,21 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
+            Padding(
               key: const Key('auth-hero'),
-              margin: EdgeInsets.only(top: wide ? top + 24 : 0),
               padding: EdgeInsets.fromLTRB(
-                24,
-                (wide ? 24 : top) + (compact ? 12 : 20),
-                24,
-                compact ? 16 : 28,
-              ),
-              decoration: BoxDecoration(
-                color: dark ? YcBrand.darkSurface : const Color(0xFFE6F2F8),
-                borderRadius: wide
-                    ? BorderRadius.circular(36)
-                    : const BorderRadius.vertical(bottom: Radius.circular(36)),
-              ),
+                  24, top + (free * .035).clamp(8.0, 36.0), 24, 0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   YallaLogoReveal(
                     key: const Key('auth-logo'),
                     animation: entranceController,
-                    height: compact ? 72 : 112,
+                    height: (free * .165).clamp(72.0, 148.0),
                   ),
-                  SizedBox(height: compact ? 12 : 20),
-                  AuthReveal(
+                  SizedBox(height: (free * .028).clamp(10.0, 26.0)),
+                  AuthSloganReveal(
                     animation: entranceController,
-                    order: 0,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
@@ -242,9 +235,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                         key: const Key('auth-slogan'),
                         maxLines: 1,
                         style: theme.textTheme.displaySmall?.copyWith(
-                          fontSize: compact ? 30 : 36,
+                          fontSize: compact ? 31 : 38,
                           fontWeight: FontWeight.w800,
-                          height: 1.35,
+                          height: 1.3,
+                          letterSpacing: 0,
                           color: dark ? Colors.white : YcBrand.ink,
                         ),
                       ),
@@ -253,15 +247,16 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                   SizedBox(height: compact ? 4 : 8),
                   AuthReveal(
                     animation: entranceController,
-                    order: 1,
+                    order: 0,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 300),
+                      constraints: const BoxConstraints(maxWidth: 310),
                       child: Text(
                         'نقاط على مشترياتك في المحلات المشاركة، تستبدلها نقداً أو بمنتجات.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: _muted(context),
-                          height: 1.65,
+                          fontSize: compact ? 14 : 15.5,
+                          color: _quietText(context),
+                          height: 1.7,
                         ),
                       ),
                     ),
@@ -269,7 +264,11 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                 ],
               ),
             ),
-            if (wide) actions else Expanded(child: Center(child: actions)),
+            if (wide) ...[
+              const SizedBox(height: 32),
+              actions,
+            ] else
+              Expanded(child: Center(child: actions)),
           ],
         ),
       ),
@@ -285,7 +284,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
       children: [
         AuthReveal(
             animation: entranceController,
-            order: 2,
+            order: 1,
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -299,26 +298,48 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                             }),
                   ),
                   SizedBox(height: compact ? 10 : 16),
-                  Text(
-                    registering
-                        ? 'زبون جديد؟ نحتاج اسمك ورقم الواتساب فقط.'
-                        : 'لديك حساب؟ اختر حسابك وتعود نقاطك وبياناتك كما هي.',
-                    key: const Key('auth-mode-hint'),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(color: _muted(context), height: 1.5),
-                  ),
+                  // Both lines keep their place, so switching moves nothing.
+                  Stack(alignment: Alignment.center, children: [
+                    for (final (mode, hint) in const [
+                      (
+                        false,
+                        'لديك حساب؟ اختر حسابك وتعود نقاطك وبياناتك كما هي.'
+                      ),
+                      (true, 'زبون جديد؟ نحتاج اسمك ورقم الواتساب فقط.'),
+                    ])
+                      ExcludeSemantics(
+                        excluding: mode != registering,
+                        child: AnimatedOpacity(
+                          opacity: mode == registering ? 1 : 0,
+                          duration: YcAuthMotion.resolve(
+                              context, YcAuthMotion.message),
+                          child: Text(
+                            hint,
+                            key: mode == registering
+                                ? const Key('auth-mode-hint')
+                                : null,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                                color: _quietText(context), height: 1.55),
+                          ),
+                        ),
+                      ),
+                  ]),
                 ])),
-        SizedBox(height: compact ? 12 : 18),
+        SizedBox(height: compact ? 12 : 22),
         AuthReveal(
           animation: entranceController,
-          order: 3,
-          child: FilledButton(
+          order: 2,
+          child: _PressScale(
+              child: FilledButton(
             key: const Key('auth-google'),
             onPressed:
                 isLoading ? null : () => unawaited(_continueWithGoogle()),
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(58),
+              minimumSize: Size.fromHeight(compact ? 54 : 60),
+              shape: _buttonShape,
+              elevation: dark ? 0 : 10,
+              shadowColor: YcBrand.signal.withValues(alpha: .35),
               backgroundColor: YcBrand.signal,
               foregroundColor: Colors.white,
               disabledBackgroundColor: YcBrand.signal.withValues(alpha: .6),
@@ -343,13 +364,14 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                       ],
                     ),
             ),
-          ),
+          )),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: compact ? 10 : 14),
         AuthReveal(
           animation: entranceController,
-          order: 4,
-          child: OutlinedButton.icon(
+          order: 3,
+          child: _PressScale(
+              child: OutlinedButton.icon(
             key: const Key('auth-phone'),
             onPressed: isLoading
                 ? null
@@ -359,16 +381,17 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                       errorMessage = null;
                     }),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(56),
+              minimumSize: Size.fromHeight(compact ? 52 : 60),
+              shape: _buttonShape,
               foregroundColor: dark ? Colors.white : YcBrand.ink,
               side: BorderSide(
-                color: dark ? YcBrand.darkLine : const Color(0xFFB9CFDB),
-                width: 1.2,
+                color: dark ? const Color(0xFF3C6175) : const Color(0xFF86ADC0),
+                width: 1.3,
               ),
             ),
             icon: const Icon(Icons.phone_iphone_rounded, size: 20),
             label: Text('$verb برقم الهاتف'),
-          ),
+          )),
         ),
         _AuthMessage(error: errorMessage),
         if (widget.showDemoLogin && widget.onDemoLogin != null)
@@ -845,6 +868,72 @@ InputDecorationThemeData _authInputTheme(ThemeData theme) {
 
 /// "تسجيل الدخول" | "إنشاء حساب جديد": the one choice that comes before how
 /// to prove who you are.
+const _buttonShape =
+    RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(18)));
+
+/// Secondary text that stays readable on the blue end of the backdrop.
+Color _quietText(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFFB9CCD7)
+        : const Color(0xFF47606F);
+
+/// White that cools to ice blue, behind every step of the sign-in. It is one
+/// surface outside the Scaffold, so the keyboard does not move it either.
+class _AuthBackdrop extends StatelessWidget {
+  const _AuthBackdrop({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return DecoratedBox(
+      key: const Key('auth-backdrop'),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: dark
+              ? const [YcBrand.darkPage, Color(0xFF0D2331), Color(0xFF123A4E)]
+              : const [Colors.white, Color(0xFFF2F9FD), Color(0xFFD6ECF7)],
+          stops: const [0, .42, 1],
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// A button gives very slightly under the finger.
+class _PressScale extends StatefulWidget {
+  const _PressScale({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  bool _down = false;
+
+  void _set(bool value) => setState(() => _down = value);
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        child: AnimatedScale(
+          scale: _down ? .982 : 1,
+          duration: YcAuthMotion.resolve(context, YcAuthMotion.focus),
+          curve: AuthOpening.settle,
+          child: widget.child,
+        ),
+      );
+}
+
+/// Login or registration: one thumb that glides to the chosen side.
 class _AuthModeSwitch extends StatelessWidget {
   const _AuthModeSwitch({required this.registering, required this.onChanged});
 
@@ -855,17 +944,50 @@ class _AuthModeSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
+      height: 54,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: dark ? YcBrand.darkSurface : const Color(0xFFE8EFF3),
-        borderRadius: BorderRadius.circular(16),
+        color: dark ? const Color(0x40000000) : const Color(0x1A0B7EB0),
+        borderRadius: BorderRadius.circular(18),
       ),
-      child: Row(
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          _segment(
-              context, 'تسجيل الدخول', false, const Key('auth-mode-login')),
-          _segment(context, 'إنشاء حساب جديد', true,
-              const Key('auth-mode-register')),
+          AnimatedAlign(
+            alignment: registering
+                ? AlignmentDirectional.centerEnd
+                : AlignmentDirectional.centerStart,
+            duration: YcAuthMotion.resolve(context, YcAuthMotion.step),
+            curve: AuthOpening.settle,
+            child: FractionallySizedBox(
+              widthFactor: .5,
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: dark ? const Color(0xFF21465A) : Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: dark
+                      ? null
+                      : const [
+                          BoxShadow(
+                            color: Color(0x1F0E4A66),
+                            blurRadius: 12,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
+                ),
+              ),
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _segment(
+                  context, 'تسجيل الدخول', false, const Key('auth-mode-login')),
+              _segment(context, 'إنشاء حساب جديد', true,
+                  const Key('auth-mode-register')),
+            ],
+          ),
         ],
       ),
     );
@@ -882,28 +1004,19 @@ class _AuthModeSwitch extends StatelessWidget {
           key: key,
           behavior: HitTestBehavior.opaque,
           onTap: onChanged == null ? null : () => onChanged!(value),
-          child: AnimatedContainer(
-            duration: YcAuthMotion.resolve(context, YcAuthMotion.focus),
-            curve: YcAuthMotion.enter,
-            height: 46,
+          child: Container(
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: selected
-                  ? (dark ? YcBrand.darkRaised : Colors.white)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
-            ),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
                 label,
                 style: TextStyle(
-                  fontSize: 14.5,
+                  fontSize: 15,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w400,
                   color: selected
                       ? (dark ? Colors.white : YcBrand.ink)
-                      : (dark ? Colors.white70 : YcBrand.inkMuted),
+                      : _quietText(context),
                 ),
               ),
             ),
@@ -914,7 +1027,6 @@ class _AuthModeSwitch extends StatelessWidget {
   }
 }
 
-/// The logo settles in: a fade with a small scale, nothing more.
 /// A step of the sign-in flow: back button and progress bar on one line,
 /// then a heading, a short line of help and the step's fields.
 class _StepFrame extends StatelessWidget {

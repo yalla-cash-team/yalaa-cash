@@ -5,7 +5,10 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Banner;
 import 'package:flutter/services.dart'
-    show FilteringTextInputFormatter, LengthLimitingTextInputFormatter;
+    show
+        FilteringTextInputFormatter,
+        LengthLimitingTextInputFormatter,
+        SystemNavigator;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -15,6 +18,7 @@ import 'package:yalla_cash_customer/src/features/auth/logo_reveal.dart';
 import 'package:yalla_cash_customer/src/features/engagement/customer_engagement.dart';
 import 'package:yalla_cash_customer/src/features/engagement/engagement_widgets.dart';
 import 'package:yalla_cash_customer/src/push_notifications.dart';
+import 'package:yalla_cash_customer/src/ui/back_navigation.dart';
 import 'package:yalla_cash_customer/src/ui/customer_theme.dart';
 import 'package:yalla_cash_customer/src/ui/logo_plate.dart';
 import 'package:yalla_cash_customer/src/ui/premium.dart';
@@ -73,6 +77,7 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
         .apiBaseUrl,
     platform: widget.proximityPlatform,
   );
+
   /// Feature flags and minimal usage analytics (off unless the server's
   /// flags say otherwise).
   late final CustomerEngagement _engagement = CustomerEngagement(
@@ -139,8 +144,30 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
     unawaited(_restoreSession());
   }
 
+  /// Whether Android hands its back button and gesture to the app.
+  bool? _handlesBack;
+
+  /// Like Flutter's default, which drops the answer when the app is not ready
+  /// yet (the next back would close the app); here it is sent on resume.
+  bool _onNavigationNotification(NavigationNotification notification) {
+    _handlesBack = notification.canHandlePop;
+    _sendHandlesBack(WidgetsBinding.instance.lifecycleState);
+    return true;
+  }
+
+  void _sendHandlesBack(AppLifecycleState? state) {
+    final handles = _handlesBack;
+    if (handles == null ||
+        state == null ||
+        state == AppLifecycleState.detached) {
+      return;
+    }
+    unawaited(SystemNavigator.setFrameworkHandlesBack(handles));
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _sendHandlesBack(state);
     if (state == AppLifecycleState.paused) _engagement.appPaused();
     if (state == AppLifecycleState.resumed) _engagement.appResumed();
     if (state == AppLifecycleState.resumed && restoreFailed) _retryRestore();
@@ -234,6 +261,7 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
       title: 'يلا كاش',
       scaffoldMessengerKey: _messengerKey,
       navigatorKey: _navigatorKey,
+      onNavigationNotification: _onNavigationNotification,
       theme: customerLightTheme,
       darkTheme: customerDarkTheme,
       themeMode: themeMode,
@@ -247,7 +275,8 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
           child: child ?? const SizedBox.shrink(),
         ),
       ),
-      home: StreamBuilder<CustomerAppState>(
+      home: AppBackScope(
+          child: StreamBuilder<CustomerAppState>(
         stream: customerCubit.stream,
         initialData: customerCubit.state,
         builder: (context, snapshot) {
@@ -291,7 +320,7 @@ class _YallaCashCustomerAppState extends State<YallaCashCustomerApp>
             ),
           );
         },
-      ),
+      )),
     );
   }
 

@@ -68,6 +68,8 @@ void main() {
       final actions = tester.getRect(find.byKey(const Key('auth-actions')));
       if (size.width < 520) {
         expect(hero.top, 0);
+        // One seamless surface, edge to edge.
+        expect(tester.getSize(find.byKey(const Key('auth-backdrop'))), size);
         expect(tester.getTopLeft(find.byKey(const Key('auth-slogan'))).dy,
             lessThan(200 * scale));
         if (actions.bottom <= size.height) {
@@ -75,7 +77,7 @@ void main() {
               actions.center.dy, closeTo((hero.bottom + size.height) / 2, 1));
         }
       } else {
-        expect(actions.top, closeTo(hero.bottom, 1));
+        expect(actions.top, closeTo(hero.bottom + 32, 1));
       }
       expect(tester.getTopLeft(find.byKey(const Key('auth-google'))).dy,
           lessThan(tester.getTopLeft(find.byKey(const Key('auth-phone'))).dy));
@@ -140,23 +142,24 @@ void main() {
   testWidgets('the opening plays once, not again between login and sign-up',
       (tester) async {
     await pump(tester, const Size(390, 844));
-    double slogan() => tester
+    // The last control to arrive.
+    double phone() => tester
         .widget<Opacity>(find
             .ancestor(
-                of: find.byKey(const Key('auth-slogan')),
+                of: find.byKey(const Key('auth-phone')),
                 matching: find.byType(Opacity))
             .first)
         .opacity;
-    expect(slogan(), 0);
+    expect(phone(), 0);
     await tester.pump(const Duration(milliseconds: 1500));
-    expect(slogan(), 0);
+    expect(phone(), 0);
     await tester.pump(const Duration(milliseconds: 1500));
-    expect(slogan(), 1);
+    expect(phone(), 1);
     await tester.pump(const Duration(milliseconds: 20));
     expect(tester.hasRunningAnimations, isFalse);
     await tester.tap(find.byKey(const Key('auth-mode-register')));
     await tester.pump(const Duration(milliseconds: 50));
-    expect(slogan(), 1);
+    expect(phone(), 1);
     await tester.pumpAndSettle();
   });
 
@@ -198,7 +201,7 @@ void main() {
     }
 
     final original = await paint(1);
-    final assembled = await paint(.7799);
+    final assembled = await paint(.8399);
     final empty = await paint(0);
     var painted = 0, different = 0;
     for (var i = 3; i < original.length; i += 4) {

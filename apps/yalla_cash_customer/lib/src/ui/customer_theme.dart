@@ -155,7 +155,8 @@ TextTheme _customerTextTheme(TextTheme base, YcColors palette) {
 /// Android and other platforms: Material's Fade Forwards transition at
 /// [YcMotion.pageEnter] / [YcMotion.pageExit], using the page background so no
 /// other colour flashes between pages. iOS and macOS keep the native Cupertino
-/// slide, its timing and its interactive swipe-back gesture.
+/// slide, its timing and its interactive swipe-back gesture. On Android the
+/// same transition also follows the system's predictive back gesture.
 ///
 /// Hero flights run on the route's animation, so store-logo Heroes follow the
 /// same duration under normal motion.
@@ -167,7 +168,11 @@ PageTransitionsTheme _pageTransitions(Color background) {
   );
   return PageTransitionsTheme(
     builders: {
-      TargetPlatform.android: fadeForwards,
+      TargetPlatform.android: ReducedMotionPageTransitionsBuilder(
+        PredictiveBackPageTransitionsBuilder(fallbackColor: background),
+        duration: YcMotion.pageEnter,
+        reverseDuration: YcMotion.pageExit,
+      ),
       TargetPlatform.fuchsia: fadeForwards,
       TargetPlatform.linux: fadeForwards,
       TargetPlatform.windows: fadeForwards,

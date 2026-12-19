@@ -15,6 +15,7 @@
     <uses-feature android:name="android.hardware.location.network" android:required="false"/>
 
     <application
+        android:enableOnBackInvokedCallback="true"
         android:label="Yalla Cash"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"

@@ -36,6 +36,10 @@ class CustomerShell extends StatefulWidget {
 class _CustomerShellState extends State<CustomerShell> {
   var selectedIndex = 0;
 
+  /// The tabs a system back returns to, latest last. Home is the root: it
+  /// empties the list, and no tab is in it twice.
+  final _tabHistory = <int>[];
+
   /// One memo per tab: a tab's page widget is rebuilt only when the state
   /// it actually reads changes. An unrelated update (e.g. the notification
   /// count, a QR token, another tab's data) reuses the same widget instance,
@@ -174,94 +178,108 @@ class _CustomerShellState extends State<CustomerShell> {
       ),
     ];
 
-    return Scaffold(
-      appBar: CustomerAppBar(
-        firstName: customer.name.split(' ').first,
-        // The greeting row belongs to the Home tab only.
-        showGreeting: selectedIndex == 0,
-        unreadNotifications: widget.state.unreadNotificationCount,
-        onOpenNotifications: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => CustomerNotificationsPage(cubit: widget.cubit),
+    return BackStep(
+        enabled: _tabHistory.isNotEmpty,
+        onBack: () => _showTab(_tabHistory.removeLast()),
+        child: Scaffold(
+          appBar: CustomerAppBar(
+            firstName: customer.name.split(' ').first,
+            // The greeting row belongs to the Home tab only.
+            showGreeting: selectedIndex == 0,
+            unreadNotifications: widget.state.unreadNotificationCount,
+            onOpenNotifications: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => CustomerNotificationsPage(cubit: widget.cubit),
+              ),
+            ),
           ),
-        ),
-      ),
-      drawer: ListenableBuilder(
-        listenable: Listenable.merge([widget.proximity]),
-        builder: (context, _) => CustomerDrawer(
-          governorateName: widget.cityName == null
-              ? customer.governorate
-              : '${customer.governorate} · ${widget.cityName}',
-          darkMode: widget.darkMode,
-          onDarkModeChanged: widget.onDarkModeChanged,
-          onChangeGovernorate: _changeGovernorate,
-          onContact: _contactUsOnWhatsApp,
-          onPrivacyPolicy: _openPrivacyPolicy,
-          onMembership: () {
-            Navigator.pop(context);
-            _openMembership();
-          },
-          onAssistant: () {
-            Navigator.pop(context);
-            _openAssistant();
-          },
-          onProximity: widget.proximity?.hasSettings == true
-              ? () {
-                  Navigator.pop(context);
-                  _openProximitySettings();
-                }
-              : null,
-          proximitySummary: widget.proximity?.summary,
-          onRate: _rateAppOnGooglePlay,
-          onInvite: () {
-            Navigator.pop(context);
-            _showShareSheet(context);
-          },
-          // Hidden with an older server, which keeps no contact number.
-          onContactPhone:
-              customer.contactPhone != null || customer.needsContactPhone
+          drawer: ListenableBuilder(
+            listenable: Listenable.merge([widget.proximity]),
+            builder: (context, _) => CustomerDrawer(
+              governorateName: widget.cityName == null
+                  ? customer.governorate
+                  : '${customer.governorate} · ${widget.cityName}',
+              darkMode: widget.darkMode,
+              onDarkModeChanged: widget.onDarkModeChanged,
+              onChangeGovernorate: _changeGovernorate,
+              onContact: _contactUsOnWhatsApp,
+              onPrivacyPolicy: _openPrivacyPolicy,
+              onMembership: () {
+                Navigator.pop(context);
+                _openMembership();
+              },
+              onAssistant: () {
+                Navigator.pop(context);
+                _openAssistant();
+              },
+              onProximity: widget.proximity?.hasSettings == true
                   ? () {
                       Navigator.pop(context);
-                      _openContactPhone();
+                      _openProximitySettings();
                     }
                   : null,
-          onDeleteAccount: () {
-            Navigator.pop(context);
-            _openAccountDeletion();
-          },
-          onLogout: widget.cubit.logout,
-        ),
-      ),
-      body: SafeArea(
-        // Pull-to-refresh re-syncs every section (profile, points, stores,
-        // transactions, products, cash requests AND banners) from the server.
-        child: RefreshIndicator(
-          onRefresh: () => widget.cubit.refresh(),
-          child: NotificationListener<UserScrollNotification>(
-            onNotification: _assistantButton.onScroll,
-            child: IndexedStack(index: selectedIndex, children: pages),
+              proximitySummary: widget.proximity?.summary,
+              onRate: _rateAppOnGooglePlay,
+              onInvite: () {
+                Navigator.pop(context);
+                _showShareSheet(context);
+              },
+              // Hidden with an older server, which keeps no contact number.
+              onContactPhone:
+                  customer.contactPhone != null || customer.needsContactPhone
+                      ? () {
+                          Navigator.pop(context);
+                          _openContactPhone();
+                        }
+                      : null,
+              onDeleteAccount: () {
+                Navigator.pop(context);
+                _openAccountDeletion();
+              },
+              onLogout: widget.cubit.logout,
+            ),
           ),
-        ),
-      ),
-      // Home only. The end slot is the left side in RTL, above the bottom
-      // navigation and the safe area.
-      floatingActionButton: selectedIndex == 0
-          ? AssistantFloatingButton(
-              controller: _assistantButton,
-              onPressed: _openAssistant,
-            )
-          : null,
-      bottomNavigationBar: CustomerNavBar(
-        selectedIndex: selectedIndex,
-        onSelected: _selectTab,
-      ),
-    );
+          body: SafeArea(
+            // Pull-to-refresh re-syncs every section (profile, points, stores,
+            // transactions, products, cash requests AND banners) from the server.
+            child: RefreshIndicator(
+              onRefresh: () => widget.cubit.refresh(),
+              child: NotificationListener<UserScrollNotification>(
+                onNotification: _assistantButton.onScroll,
+                child: IndexedStack(index: selectedIndex, children: pages),
+              ),
+            ),
+          ),
+          // Home only. The end slot is the left side in RTL, above the bottom
+          // navigation and the safe area.
+          floatingActionButton: selectedIndex == 0
+              ? AssistantFloatingButton(
+                  controller: _assistantButton,
+                  onPressed: _openAssistant,
+                )
+              : null,
+          bottomNavigationBar: CustomerNavBar(
+            selectedIndex: selectedIndex,
+            onSelected: _selectTab,
+          ),
+        ));
   }
 
   /// Shows tab [index]; shared by the bottom navigation and Home's quick
   /// actions, so both behave identically. The pages themselves rebuild only
   /// when their own memo dependencies change.
   void _selectTab(int index) {
+    if (index == 0) {
+      _tabHistory.clear();
+    } else if (index != selectedIndex) {
+      _tabHistory
+        ..remove(index)
+        ..add(selectedIndex);
+    }
+    _showTab(index);
+  }
+
+  void _showTab(int index) {
     final changed = index != selectedIndex;
     setState(() => selectedIndex = index);
     if (changed) {
