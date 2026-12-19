@@ -58,7 +58,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
   int resendSeconds = 0;
   late final AnimationController entranceController = AnimationController(
     vsync: this,
-    duration: YcAuthMotion.entrance,
+    duration: AuthOpening.duration,
   );
   bool entranceStarted = false;
 
@@ -75,6 +75,12 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
       entranceController.value = 1;
     } else {
       entranceController.forward();
+    }
+  }
+
+  void _finishOpening() {
+    if (entranceController.isAnimating) {
+      entranceController.animateTo(1, duration: AuthOpening.skip);
     }
   }
 
@@ -101,60 +107,65 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
     return Theme(
       data: theme.copyWith(inputDecorationTheme: _authInputTheme(theme)),
       child: Scaffold(
-        body: Stack(
-          children: [
-            // The welcome panel reaches behind the status bar, so each step
-            // adds its own top inset.
-            Positioned.fill(
-              child: LayoutBuilder(
-                builder: (context, viewport) => SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.only(bottom: insets.bottom),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: viewport.maxHeight - insets.bottom,
-                    ),
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440),
-                        child: AnimatedSwitcher(
-                          duration: stepDuration,
-                          switchInCurve: YcAuthMotion.enter,
-                          switchOutCurve: Curves.easeInCubic,
-                          layoutBuilder: (current, previous) => Stack(
-                            alignment: Alignment.topCenter,
-                            children: [
-                              ...previous,
-                              if (current != null) current
-                            ],
-                          ),
-                          transitionBuilder: (child, animation) {
-                            final incoming = child.key == ValueKey(_shownStage);
-                            // RTL: the next step arrives from the left.
-                            final dx = (incoming == _forward) ? -.08 : .08;
-                            return FadeTransition(
-                              opacity: animation,
-                              child: SlideTransition(
-                                position: Tween<Offset>(
-                                  begin: Offset(dx, 0),
-                                  end: Offset.zero,
-                                ).animate(animation),
-                                child: child,
-                              ),
-                            );
-                          },
-                          child: KeyedSubtree(
-                            key: ValueKey(stage),
-                            child: stage == _AuthStage.options
-                                ? _welcome(
-                                    context, viewport.maxHeight - insets.bottom)
-                                : Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                        24, insets.top, 24, 0),
-                                    child: _stepBody(context),
-                                  ),
+        // A touch finishes the opening at once; the touch itself still counts.
+        body: Listener(
+          onPointerDown: (_) => _finishOpening(),
+          child: Stack(
+            children: [
+              // The welcome panel reaches behind the status bar, so each step
+              // adds its own top inset.
+              Positioned.fill(
+                child: LayoutBuilder(
+                  builder: (context, viewport) => SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsets.only(bottom: insets.bottom),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: viewport.maxHeight - insets.bottom,
+                      ),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          child: AnimatedSwitcher(
+                            duration: stepDuration,
+                            switchInCurve: YcAuthMotion.enter,
+                            switchOutCurve: Curves.easeInCubic,
+                            layoutBuilder: (current, previous) => Stack(
+                              alignment: Alignment.topCenter,
+                              children: [
+                                ...previous,
+                                if (current != null) current
+                              ],
+                            ),
+                            transitionBuilder: (child, animation) {
+                              final incoming =
+                                  child.key == ValueKey(_shownStage);
+                              // RTL: the next step arrives from the left.
+                              final dx = (incoming == _forward) ? -.08 : .08;
+                              return FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: Tween<Offset>(
+                                    begin: Offset(dx, 0),
+                                    end: Offset.zero,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
+                              );
+                            },
+                            child: KeyedSubtree(
+                              key: ValueKey(stage),
+                              child: stage == _AuthStage.options
+                                  ? _welcome(context,
+                                      viewport.maxHeight - insets.bottom)
+                                  : Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                          24, insets.top, 24, 0),
+                                      child: _stepBody(context),
+                                    ),
+                            ),
                           ),
                         ),
                       ),
@@ -162,8 +173,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -176,92 +187,89 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
         _AuthStage.details => _detailsStep(context),
       };
 
-  // Step 0: the slogan panel takes the height the actions leave free, so there
-  // is never an empty band between the two.
+  // Step 0: the slogan panel sits at the top at its own height; the actions are
+  // centred in what is left. A tablet centres both together instead.
   Widget _welcome(BuildContext context, double height) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final top = MediaQuery.paddingOf(context).top;
     final compact = height - top < 640;
     final wide = MediaQuery.sizeOf(context).width > 520;
+    final actions = Padding(
+      key: const Key('auth-actions'),
+      padding:
+          EdgeInsets.fromLTRB(24, compact ? 16 : 24, 24, compact ? 12 : 24),
+      child: _welcomeActions(context, compact),
+    );
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: height),
       child: IntrinsicHeight(
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Container(
-                key: const Key('auth-hero'),
-                margin: EdgeInsets.only(top: wide ? top + 24 : 0),
-                padding: EdgeInsets.fromLTRB(
-                  24,
-                  (wide ? 0 : top) + (compact ? 20 : 36),
-                  24,
-                  compact ? 20 : 36,
-                ),
-                decoration: BoxDecoration(
-                  color: dark ? YcBrand.darkSurface : const Color(0xFFE6F2F8),
-                  borderRadius: wide
-                      ? BorderRadius.circular(36)
-                      : const BorderRadius.vertical(
-                          bottom: Radius.circular(36)),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _LogoEntrance(
-                      animation: entranceController,
-                      height: compact ? 72 : 112,
-                    ),
-                    SizedBox(height: compact ? 18 : 36),
-                    YcEntrance(
-                      animation: entranceController,
-                      order: 2,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          'اشتري وخليها ترجعلك',
-                          key: const Key('auth-slogan'),
-                          maxLines: 1,
-                          style: theme.textTheme.displaySmall?.copyWith(
-                            fontSize: compact ? 30 : 36,
-                            fontWeight: FontWeight.w800,
-                            height: 1.35,
-                            color: dark ? Colors.white : YcBrand.ink,
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: compact ? 6 : 12),
-                    YcEntrance(
-                      animation: entranceController,
-                      order: 3,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 300),
-                        child: Text(
-                          'نقاط على مشترياتك في المحلات المشاركة، تستبدلها نقداً أو بمنتجات.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: _muted(context),
-                            height: 1.65,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
+            Container(
+              key: const Key('auth-hero'),
+              margin: EdgeInsets.only(top: wide ? top + 24 : 0),
               padding: EdgeInsets.fromLTRB(
-                  24, compact ? 16 : 24, 24, compact ? 12 : 24),
-              child: YcEntrance(
-                animation: entranceController,
-                order: 4,
-                child: _welcomeActions(context, compact),
+                24,
+                (wide ? 24 : top) + (compact ? 12 : 20),
+                24,
+                compact ? 16 : 28,
+              ),
+              decoration: BoxDecoration(
+                color: dark ? YcBrand.darkSurface : const Color(0xFFE6F2F8),
+                borderRadius: wide
+                    ? BorderRadius.circular(36)
+                    : const BorderRadius.vertical(bottom: Radius.circular(36)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  YallaLogoReveal(
+                    key: const Key('auth-logo'),
+                    animation: entranceController,
+                    height: compact ? 72 : 112,
+                  ),
+                  SizedBox(height: compact ? 12 : 20),
+                  AuthReveal(
+                    animation: entranceController,
+                    order: 0,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'اشتري وخليها ترجعلك',
+                        key: const Key('auth-slogan'),
+                        maxLines: 1,
+                        style: theme.textTheme.displaySmall?.copyWith(
+                          fontSize: compact ? 30 : 36,
+                          fontWeight: FontWeight.w800,
+                          height: 1.35,
+                          color: dark ? Colors.white : YcBrand.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: compact ? 4 : 8),
+                  AuthReveal(
+                    animation: entranceController,
+                    order: 1,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      child: Text(
+                        'نقاط على مشترياتك في المحلات المشاركة، تستبدلها نقداً أو بمنتجات.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: _muted(context),
+                          height: 1.65,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
+            if (wide) actions else Expanded(child: Center(child: actions)),
           ],
         ),
       ),
@@ -275,76 +283,92 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _AuthModeSwitch(
-          registering: registering,
-          onChanged: isLoading
-              ? null
-              : (value) => setState(() {
-                    registering = value;
-                    errorMessage = null;
-                  }),
-        ),
-        SizedBox(height: compact ? 10 : 16),
-        Text(
-          registering
-              ? 'زبون جديد؟ نحتاج اسمك ورقم الواتساب فقط.'
-              : 'لديك حساب؟ اختر حسابك وتعود نقاطك وبياناتك كما هي.',
-          key: const Key('auth-mode-hint'),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium
-              ?.copyWith(color: _muted(context), height: 1.5),
-        ),
-        SizedBox(height: compact ? 12 : 18),
-        FilledButton(
-          key: const Key('auth-google'),
-          onPressed: isLoading ? null : () => unawaited(_continueWithGoogle()),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(58),
-            backgroundColor: YcBrand.signal,
-            foregroundColor: Colors.white,
-            disabledBackgroundColor: YcBrand.signal.withValues(alpha: .6),
-            disabledForegroundColor: Colors.white,
-          ),
-          child: AnimatedSwitcher(
-            duration: YcAuthMotion.resolve(context, YcAuthMotion.focus),
-            child: isLoading
-                ? const SizedBox.square(
-                    key: ValueKey('google-loading'),
-                    dimension: 22,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2.4, color: Colors.white),
-                  )
-                : Row(
-                    key: const ValueKey('google-idle'),
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const _GoogleMark(),
-                      const SizedBox(width: 12),
-                      Flexible(child: Text('$verb بحساب Google')),
-                    ],
+        AuthReveal(
+            animation: entranceController,
+            order: 2,
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _AuthModeSwitch(
+                    registering: registering,
+                    onChanged: isLoading
+                        ? null
+                        : (value) => setState(() {
+                              registering = value;
+                              errorMessage = null;
+                            }),
                   ),
+                  SizedBox(height: compact ? 10 : 16),
+                  Text(
+                    registering
+                        ? 'زبون جديد؟ نحتاج اسمك ورقم الواتساب فقط.'
+                        : 'لديك حساب؟ اختر حسابك وتعود نقاطك وبياناتك كما هي.',
+                    key: const Key('auth-mode-hint'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: _muted(context), height: 1.5),
+                  ),
+                ])),
+        SizedBox(height: compact ? 12 : 18),
+        AuthReveal(
+          animation: entranceController,
+          order: 3,
+          child: FilledButton(
+            key: const Key('auth-google'),
+            onPressed:
+                isLoading ? null : () => unawaited(_continueWithGoogle()),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(58),
+              backgroundColor: YcBrand.signal,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: YcBrand.signal.withValues(alpha: .6),
+              disabledForegroundColor: Colors.white,
+            ),
+            child: AnimatedSwitcher(
+              duration: YcAuthMotion.resolve(context, YcAuthMotion.focus),
+              child: isLoading
+                  ? const SizedBox.square(
+                      key: ValueKey('google-loading'),
+                      dimension: 22,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2.4, color: Colors.white),
+                    )
+                  : Row(
+                      key: const ValueKey('google-idle'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const _GoogleMark(),
+                        const SizedBox(width: 12),
+                        Flexible(child: Text('$verb بحساب Google')),
+                      ],
+                    ),
+            ),
           ),
         ),
         const SizedBox(height: 12),
-        OutlinedButton.icon(
-          key: const Key('auth-phone'),
-          onPressed: isLoading
-              ? null
-              : () => setState(() {
-                    method = AuthMethod.phone;
-                    stage = _AuthStage.phone;
-                    errorMessage = null;
-                  }),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(56),
-            foregroundColor: dark ? Colors.white : YcBrand.ink,
-            side: BorderSide(
-              color: dark ? YcBrand.darkLine : const Color(0xFFB9CFDB),
-              width: 1.2,
+        AuthReveal(
+          animation: entranceController,
+          order: 4,
+          child: OutlinedButton.icon(
+            key: const Key('auth-phone'),
+            onPressed: isLoading
+                ? null
+                : () => setState(() {
+                      method = AuthMethod.phone;
+                      stage = _AuthStage.phone;
+                      errorMessage = null;
+                    }),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+              foregroundColor: dark ? Colors.white : YcBrand.ink,
+              side: BorderSide(
+                color: dark ? YcBrand.darkLine : const Color(0xFFB9CFDB),
+                width: 1.2,
+              ),
             ),
+            icon: const Icon(Icons.phone_iphone_rounded, size: 20),
+            label: Text('$verb برقم الهاتف'),
           ),
-          icon: const Icon(Icons.phone_iphone_rounded, size: 20),
-          label: Text('$verb برقم الهاتف'),
         ),
         _AuthMessage(error: errorMessage),
         if (widget.showDemoLogin && widget.onDemoLogin != null)
@@ -891,30 +915,6 @@ class _AuthModeSwitch extends StatelessWidget {
 }
 
 /// The logo settles in: a fade with a small scale, nothing more.
-class _LogoEntrance extends StatelessWidget {
-  const _LogoEntrance({required this.animation, required this.height});
-
-  final Animation<double> animation;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    const slice = Interval(0, .5, curve: YcAuthMotion.emphasized);
-    return AnimatedBuilder(
-      animation: animation,
-      child: YallaCashLogo(key: const Key('auth-logo'), height: height),
-      builder: (context, logo) {
-        final value = slice.transform(animation.value);
-        return Opacity(
-          opacity: value,
-          alwaysIncludeSemantics: true,
-          child: Transform.scale(scale: .9 + .1 * value, child: logo),
-        );
-      },
-    );
-  }
-}
-
 /// A step of the sign-in flow: back button and progress bar on one line,
 /// then a heading, a short line of help and the step's fields.
 class _StepFrame extends StatelessWidget {

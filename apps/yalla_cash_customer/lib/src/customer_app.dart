@@ -11,6 +11,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:yalla_cash_customer/src/features/auth/logo_reveal.dart';
 import 'package:yalla_cash_customer/src/features/engagement/customer_engagement.dart';
 import 'package:yalla_cash_customer/src/features/engagement/engagement_widgets.dart';
 import 'package:yalla_cash_customer/src/push_notifications.dart';

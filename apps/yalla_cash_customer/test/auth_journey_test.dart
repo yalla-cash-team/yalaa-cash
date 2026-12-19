@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yalla_cash_core/yalla_cash_core.dart';
 import 'package:yalla_cash_customer/src/customer_app.dart';
+import 'package:yalla_cash_customer/src/features/auth/logo_reveal.dart';
 import 'package:yalla_cash_customer/src/ui/customer_theme.dart';
 
 /// The sign-in journey's layout and behaviour (the sign-up rules themselves
@@ -59,10 +63,20 @@ void main() {
       expect(find.text('اشتري وخليها ترجعلك'), findsOneWidget);
       expect(find.byKey(const Key('google-mark')), findsOneWidget);
       expect(tester.takeException(), isNull);
-      // Google comes first; nothing is left empty between panel and actions.
+      // Brand at the top, actions centred in the rest; Google comes first.
       final hero = tester.getRect(find.byKey(const Key('auth-hero')));
-      final mode = tester.getRect(find.byKey(const Key('auth-mode-login')));
-      expect(mode.top - hero.bottom, lessThan(40));
+      final actions = tester.getRect(find.byKey(const Key('auth-actions')));
+      if (size.width < 520) {
+        expect(hero.top, 0);
+        expect(tester.getTopLeft(find.byKey(const Key('auth-slogan'))).dy,
+            lessThan(200 * scale));
+        if (actions.bottom <= size.height) {
+          expect(
+              actions.center.dy, closeTo((hero.bottom + size.height) / 2, 1));
+        }
+      } else {
+        expect(actions.top, closeTo(hero.bottom, 1));
+      }
       expect(tester.getTopLeft(find.byKey(const Key('auth-google'))).dy,
           lessThan(tester.getTopLeft(find.byKey(const Key('auth-phone'))).dy));
       await tap(tester, find.byKey(const Key('auth-mode-register')));
@@ -121,6 +135,79 @@ void main() {
     await tester.tap(find.byKey(const Key('auth-phone')));
     await tester.pumpAndSettle();
     expect(find.text('إرسال رمز التحقق'), findsOneWidget);
+  });
+
+  testWidgets('the opening plays once, not again between login and sign-up',
+      (tester) async {
+    await pump(tester, const Size(390, 844));
+    double slogan() => tester
+        .widget<Opacity>(find
+            .ancestor(
+                of: find.byKey(const Key('auth-slogan')),
+                matching: find.byType(Opacity))
+            .first)
+        .opacity;
+    expect(slogan(), 0);
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(slogan(), 0);
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(slogan(), 1);
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(tester.hasRunningAnimations, isFalse);
+    await tester.tap(find.byKey(const Key('auth-mode-register')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(slogan(), 1);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a touch finishes the opening early', (tester) async {
+    await pump(tester, const Size(390, 844));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tapAt(const Offset(195, 60));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 280));
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('the assembled parts are exactly the original logo',
+      (tester) async {
+    Future<Uint8List> paint(double at) async {
+      final key = GlobalKey();
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.rtl,
+        child: Center(
+          child: RepaintBoundary(
+            key: key,
+            child: YallaLogoReveal(
+                animation: AlwaysStoppedAnimation(at), height: 357.5),
+          ),
+        ),
+      ));
+      await tester.runAsync(() => precacheImage(
+          const AssetImage('assets/images/yalla_cash_logo.png',
+              package: 'yalla_cash_core'),
+          key.currentContext!));
+      await tester.pump();
+      return (await tester.runAsync(() async {
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final image = await boundary.toImage();
+        return (await image.toByteData())!.buffer.asUint8List();
+      }))!;
+    }
+
+    final original = await paint(1);
+    final assembled = await paint(.7799);
+    final empty = await paint(0);
+    var painted = 0, different = 0;
+    for (var i = 3; i < original.length; i += 4) {
+      if (original[i] > 0) painted++;
+      if ((original[i] - assembled[i]).abs() > 8) different++;
+      expect(empty[i], 0);
+    }
+    expect(painted, greaterThan(20000));
+    expect(different, 0);
   });
 
   testWidgets('reduced motion: final state at once', (tester) async {

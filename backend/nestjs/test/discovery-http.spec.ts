@@ -10,6 +10,7 @@ import { RolesGuard } from "../src/auth/guards/roles.guard";
 import { AdminDiscoveryController } from "../src/discovery/admin-discovery.controller";
 import { DiscoverySettingsService } from "../src/discovery/discovery-settings.service";
 import { HomeAdsService } from "../src/discovery/home-ads.service";
+import { MapTileService } from "../src/discovery/map-tile.service";
 import { PublicDiscoveryController } from "../src/discovery/public-discovery.controller";
 import { StoreMapService } from "../src/discovery/store-map.service";
 import { PrismaService } from "../src/prisma/prisma.service";
@@ -68,6 +69,7 @@ beforeEach(async () => {
       HomeAdsService,
       StoreMapService,
       DiscoverySettingsService,
+      MapTileService,
       {
         provide: PrismaService,
         useValue: Object.assign(prisma, {
@@ -433,16 +435,19 @@ describe("map settings", () => {
     expect(await publicSettings()).toEqual({ enabled: true, tiles: null });
   });
 
-  it("fills in the key for the app but never shows it to the admin", async () => {
+  it("serves tiles through the API and shows the key to nobody", async () => {
     const saved = await patch(TILES);
     expect(saved.status).toBe(200);
     expect(JSON.stringify(saved.body)).not.toContain(API_KEY);
     expect(saved.body.tileUrlTemplate).toBe(TEMPLATE);
     expect(JSON.stringify(prisma._db.settings)).not.toContain(API_KEY);
+    expect(JSON.stringify(await publicSettings())).not.toContain(API_KEY);
     expect(await publicSettings()).toEqual({
       enabled: true,
       tiles: {
-        urlTemplate: TEMPLATE.replace("{apiKey}", API_KEY),
+        urlTemplate: expect.stringMatching(
+          /^http:\/\/127\.0\.0\.1:\d+\/stores\/map\/tiles\/\{z\}\/\{x\}\/\{y\}\{r\}\.png$/,
+        ),
         maxZoom: 18,
         attribution: [
           {
@@ -515,5 +520,82 @@ describe("existing store list", () => {
       ].sort(),
     );
     expect(body.items.map((s: any) => s.name)).toEqual(["Pinned", "No GPS"]);
+  });
+});
+
+describe("map tiles through the API", () => {
+  // Idlib at zoom 12.
+  const TILE = "/stores/map/tiles/12/2464/1608";
+  const realFetch = globalThis.fetch;
+  let upstream: jest.Mock;
+  beforeEach(async () => {
+    upstream = jest.fn(
+      async () =>
+        new Response(Buffer.from("tile"), {
+          headers: { "content-type": "image/png", "cache-control": "max-age=60" },
+        }),
+    );
+    globalThis.fetch = ((url: any, init: any) =>
+      String(url).startsWith("https://maps.example.com")
+        ? upstream(String(url))
+        : realFetch(url, init)) as never;
+  });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  const tileService = (tilesEnabled = true, key: string | undefined = API_KEY) =>
+    new MapTileService(
+      new DiscoverySettingsService(
+        {
+          discoverySettings: {
+            findUnique: async () => ({
+              mapEnabled: true,
+              tilesEnabled,
+              tileUrlTemplate: TEMPLATE,
+              tileAttribution: "Example",
+              tileMaxZoom: 18,
+            }),
+          },
+        } as never,
+        { get: () => key } as never,
+      ),
+    );
+
+  it("passes the picture on and keeps the key on the server", async () => {
+    const tile = await tileService().get(12, 2464, "1608@2x.png");
+    expect(upstream).toHaveBeenCalledWith(
+      `https://maps.example.com/v1/tile/12/2464/1608@2x.png?apiKey=${API_KEY}`,
+    );
+    expect(tile).toEqual({
+      contentType: "image/png",
+      cacheControl: "max-age=60",
+      data: Buffer.from("tile"),
+    });
+  });
+
+  it("answers 404 while tiles are off, without asking the provider", async () => {
+    await expect(tileService(false).get(12, 2464, "1608.png")).rejects.toMatchObject({ status: 404 });
+    await expect(tileService(true, "").get(12, 2464, "1608.png")).rejects.toMatchObject({ status: 404 });
+    expect((await call("GET", `${TILE}.png`)).status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [12, 2048, "1360.png"], // London
+    [4, 9, "6.png"],
+    [19, 315392, "205824.png"],
+    [12, -1, "1608.png"],
+    [12, 2464, "..%2f1608.png"],
+    [12, 2464, "1608.svg"],
+  ])("refuses %s/%s/%s", async (z, x, file) => {
+    await expect(tileService().get(z, x, file)).rejects.toMatchObject({ status: 404 });
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("a provider failure is a 502 that does not mention the key", async () => {
+    upstream.mockResolvedValue(new Response("no", { status: 401 }));
+    const error = await tileService().get(12, 2464, "1608.png").catch((e) => e);
+    expect(error.getStatus()).toBe(502);
+    expect(JSON.stringify(error.getResponse())).not.toContain(API_KEY);
   });
 });

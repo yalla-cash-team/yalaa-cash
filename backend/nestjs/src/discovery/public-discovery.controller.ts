@@ -2,16 +2,21 @@ import {
   Controller,
   Get,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Query,
+  Req,
   Res,
 } from "@nestjs/common";
-import type { Response } from "express";
+import { ConfigService } from "@nestjs/config";
+import { Throttle } from "@nestjs/throttler";
+import type { Request, Response } from "express";
 import { Public } from "../auth/decorators/public.decorator";
 import { DiscoverySettingsService } from "./discovery-settings.service";
 import { ListHomeAdsDto } from "./dto/home-ad.dto";
 import { ListMapStoresDto } from "./dto/store-map.dto";
 import { HomeAdsService } from "./home-ads.service";
+import { MapTileService } from "./map-tile.service";
 import { StoreMapService } from "./store-map.service";
 
 /// Read-only customer endpoints. Public like the store list: nothing here
@@ -24,6 +29,8 @@ export class PublicDiscoveryController {
     private readonly ads: HomeAdsService,
     private readonly map: StoreMapService,
     private readonly settings: DiscoverySettingsService,
+    private readonly tiles: MapTileService,
+    private readonly config: ConfigService,
   ) {}
 
   @Get("stores/map")
@@ -32,8 +39,29 @@ export class PublicDiscoveryController {
   }
 
   @Get("stores/map/settings")
-  mapSettings() {
-    return this.settings.publicMapSettings();
+  mapSettings(@Req() req: Request) {
+    // Render sets RENDER_EXTERNAL_URL itself; elsewhere use the caller's host.
+    const base =
+      this.config.get<string>("RENDER_EXTERNAL_URL") ||
+      `${req.get("x-forwarded-proto")?.split(",")[0] ?? req.protocol}://${req.get("host")}`;
+    return this.settings.publicMapSettings(base.replace(/\/+$/, ""));
+  }
+
+  // One map screen is dozens of pictures, and behind Render's proxy all
+  // customers count as one address, so the general limit does not fit.
+  @Get("stores/map/tiles/:z/:x/:file")
+  @Throttle({ default: { limit: 3000, ttl: 60000 } })
+  async tile(
+    @Param("z", ParseIntPipe) z: number,
+    @Param("x", ParseIntPipe) x: number,
+    @Param("file") file: string,
+    @Res() res: Response,
+  ) {
+    const tile = await this.tiles.get(z, x, file);
+    res.setHeader("Content-Type", tile.contentType);
+    res.setHeader("Cache-Control", tile.cacheControl);
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.send(tile.data);
   }
 
   @Get("home-ads")

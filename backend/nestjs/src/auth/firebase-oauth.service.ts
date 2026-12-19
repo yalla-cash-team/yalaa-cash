@@ -16,6 +16,15 @@ interface VerifiedOAuthIdentity {
   phone?: string;
 }
 
+const REFUSED_TOKEN_CODES = new Set([
+  "auth/argument-error",
+  "auth/invalid-id-token",
+  "auth/id-token-expired",
+  "auth/id-token-revoked",
+  "auth/user-disabled",
+  "auth/user-not-found",
+]);
+
 @Injectable()
 export class FirebaseOAuthService implements OnModuleInit {
   private readonly logger = new Logger(FirebaseOAuthService.name);
@@ -76,7 +85,11 @@ export class FirebaseOAuthService implements OnModuleInit {
     idToken: string,
   ): Promise<VerifiedOAuthIdentity> {
     const app = this.getApp();
-    const token = await getAuth(app).verifyIdToken(idToken, true);
+    const token = await getAuth(app)
+      .verifyIdToken(idToken, true)
+      .catch((error: unknown) => {
+        throw this.tokenFailure(error);
+      });
     const signInProvider = token.firebase?.sign_in_provider;
     const expected =
       provider === AuthMethod.GOOGLE ? "google.com" : "facebook.com";
@@ -90,6 +103,26 @@ export class FirebaseOAuthService implements OnModuleInit {
       email: token.email,
       phone: token.phone_number,
     };
+  }
+
+  /**
+   * 401 when Firebase refused the token itself; 503 when it could not be
+   * checked at all (Google unreachable, server credentials), so a working
+   * account is never reported as refused. The token is never logged.
+   */
+  private tokenFailure(error: unknown): Error {
+    const { code = "unknown", message = "" } = (error ?? {}) as {
+      code?: string;
+      message?: string;
+    };
+    // Firebase reports an unreachable key server as a bad argument too.
+    if (REFUSED_TOKEN_CODES.has(code) && !/Error fetching/i.test(message)) {
+      return new UnauthorizedException("OAuth token is invalid or expired.");
+    }
+    this.logger.warn(`Firebase token check failed: ${code}`);
+    return new ServiceUnavailableException(
+      "OAuth verification is temporarily unavailable.",
+    );
   }
 
   /**

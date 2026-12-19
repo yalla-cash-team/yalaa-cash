@@ -66,9 +66,8 @@ export function needsApiKey(template: string | null): boolean {
   return !!template?.includes(API_KEY_PLACEHOLDER);
 }
 
-/// The URL template ready for the app, or null when tiles must stay off. The
-/// key reaches the app because every tile request carries it: restrict it at
-/// the provider, and rotate it on the server without an app update.
+/// The provider's URL template with the key filled in, or null when tiles must
+/// stay off. With a key it must not leave the server: see MapTileService.
 export function resolveTileUrl(
   settings: StoredTileSettings,
   apiKey: string | undefined,

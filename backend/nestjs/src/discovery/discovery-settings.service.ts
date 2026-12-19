@@ -38,11 +38,18 @@ export class DiscoverySettingsService {
 
   /// What the customer app needs to draw the map. `tiles` is null whenever
   /// tiles are off or incomplete; the app then shows the store list.
-  async publicMapSettings() {
+  ///
+  /// A provider that needs a key is reached through this API ([apiBaseUrl]),
+  /// so the key never leaves the server.
+  async publicMapSettings(apiBaseUrl: string) {
     const settings = await this.current();
-    const urlTemplate = settings.mapEnabled
-      ? resolveTileUrl(settings, this.apiKey())
-      : null;
+    const upstream = this.upstreamTileUrl(settings);
+    const urlTemplate =
+      upstream && needsApiKey(settings.tileUrlTemplate)
+        ? `${apiBaseUrl}/stores/map/tiles/{z}/{x}/{y}${
+            settings.tileUrlTemplate!.includes("{r}") ? "{r}" : ""
+          }.png`
+        : upstream;
     return {
       enabled: settings.mapEnabled,
       tiles: urlTemplate
@@ -59,6 +66,13 @@ export class DiscoverySettingsService {
           }
         : null,
     };
+  }
+
+  /// The provider's URL including the key: for server-side use only.
+  upstreamTileUrl(settings: DiscoverySettingsValues): string | null {
+    return settings.mapEnabled
+      ? resolveTileUrl(settings, this.apiKey())
+      : null;
   }
 
   /// The admin sees the template as stored and only WHETHER a key exists.
