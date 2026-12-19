@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Injectable,
   Logger,
   OnModuleInit,
@@ -7,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { randomUUID } from "crypto";
+import { normalizePhone } from "../phone";
 
 /**
  * Sends OTP SMS messages through the LinkSyria gateway.
@@ -53,7 +53,7 @@ export class LinkSyriaOtpService implements OnModuleInit {
       .get<string>("LINKSYRIA_API_URL", "https://linksyria.online")
       .replace(/\/+$/, "");
     const timeoutMs = this.config.get<number>("LINKSYRIA_TIMEOUT_MS", 10000);
-    const phoneNumber = this.toSyrianPhoneNumber(phone);
+    const phoneNumber = normalizePhone(phone);
     const idempotencyKey = randomUUID();
 
     const payload = JSON.stringify({
@@ -126,21 +126,5 @@ export class LinkSyriaOtpService implements OnModuleInit {
   /** Never logs the OTP code or the API key — only safe metadata. */
   private maskPhone(phone: string): string {
     return phone.length > 4 ? `${phone.slice(0, -4).replace(/\d/g, "*")}${phone.slice(-4)}` : phone;
-  }
-
-  /**
-   * Converts an already-normalized phone number (as stored/hashed by
-   * AuthService) into the +963XXXXXXXXX format LinkSyria expects, without
-   * altering how the number is stored or hashed elsewhere.
-   */
-  private toSyrianPhoneNumber(phone: string): string {
-    const digits = phone.replace(/[^\d+]/g, "");
-
-    if (/^\+963\d{9}$/.test(digits)) return digits;
-    if (/^963\d{9}$/.test(digits)) return `+${digits}`;
-    if (/^0\d{9}$/.test(digits)) return `+963${digits.slice(1)}`;
-    if (/^9\d{8}$/.test(digits)) return `+963${digits}`;
-
-    throw new BadRequestException("Phone number is not a valid Syrian number.");
   }
 }

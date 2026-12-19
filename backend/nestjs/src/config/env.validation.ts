@@ -58,6 +58,20 @@ export const envValidationSchema = Joi.object({
   FIREBASE_PROJECT_ID: Joi.string().allow("").optional(),
   FIREBASE_CLIENT_EMAIL: Joi.string().allow("").optional(),
   FIREBASE_PRIVATE_KEY: Joi.string().allow("").optional(),
+  // Which provider delivers the OTP SMS; "linksyria" is the rollback.
+  SMS_PROVIDER: Joi.string().valid("msgplus", "linksyria").default("msgplus"),
+  // MsgPlus API v1 (SMS only). Optional: without the key, sender and template,
+  // phone sign-in answers 503 even when PHONE_AUTH_ENABLED=true.
+  MSGPLUS_API_URL: Joi.string()
+    .uri({ scheme: ["https"] })
+    .default("https://sms.msgplus.tech"),
+  MSGPLUS_API_KEY: Joi.string().trim().allow("").optional(),
+  MSGPLUS_SENDER: Joi.number().integer().positive().empty("").optional(),
+  MSGPLUS_TEMPLATE_ID: Joi.number().integer().positive().empty("").optional(),
+  MSGPLUS_CODE_VARIABLE: Joi.string()
+    .pattern(/^\w+$/)
+    .default("P3"),
+  MSGPLUS_TIMEOUT_MS: Joi.number().integer().positive().default(10000),
   LINKSYRIA_API_URL: Joi.string()
     .uri({ scheme: ["http", "https"] })
     .default("https://linksyria.online"),

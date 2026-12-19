@@ -223,6 +223,44 @@ describePg("OTP security fixes against real PostgreSQL", () => {
     expect(linkSyria.sendOtp).toHaveBeenCalledTimes(2);
   });
 
+  it("treats every spelling of a number as one phone and one account", async () => {
+    const { auth } = service({ OTP_RESEND_COOLDOWN_SECONDS: 60 });
+    const phone = newPhone();
+    const local = `0${phone.slice(4)}`;
+    const spellings = [local, phone.slice(1), phone, `00${phone.slice(1)}`];
+    // A Google customer who gave the same number for WhatsApp: never linked.
+    const google = await prisma.user.create({
+      data: {
+        role: "CUSTOMER",
+        authMethod: "GOOGLE",
+        oauthProvider: "GOOGLE",
+        oauthSubject: "it-google",
+        customer: {
+          create: { name: "Google", governorate: "", contactPhone: phone, pointsBalance: 700n },
+        },
+      },
+      include: { customer: true },
+    });
+
+    const count = await settle(spellings.map((raw) => auth.requestPhoneOtp({ phone: raw })));
+    expect(count("ok")).toBe(1);
+    expect(sms.map((s) => s.phone)).toEqual([phone]);
+    const challenge = await prisma.otpChallenge.findFirstOrThrow();
+    expect(challenge.phone).toBe(phone);
+    await verify(auth, local, challenge.id, sms[0].code);
+
+    await backdate(phone, 61);
+    await auth.requestPhoneOtp({ phone: phone.slice(1) });
+    const second = await prisma.otpChallenge.findFirstOrThrow({ where: { consumedAt: null } });
+    await verify(auth, phone, second.id, sms[1].code);
+
+    const users = await prisma.user.findMany({ where: { id: { not: google.id } } });
+    expect(users.map((u) => u.phone)).toEqual([phone]);
+    expect(
+      await prisma.user.findUniqueOrThrow({ where: { id: google.id }, include: { customer: true } }),
+    ).toEqual(google);
+  });
+
   it("sends a single SMS for concurrent start requests", async () => {
     const { auth, linkSyria } = service({ OTP_RESEND_COOLDOWN_SECONDS: 60 });
     const phone = newPhone();

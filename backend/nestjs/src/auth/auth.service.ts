@@ -28,7 +28,7 @@ import {
   VerifyPhoneOtpDto,
 } from "./dto/auth.dto";
 import { FirebaseOAuthService } from "./firebase-oauth.service";
-import { LinkSyriaOtpService } from "./linksyria/linksyria-otp.service";
+import { OtpSmsService } from "./otp-sms.service";
 import { PasswordService } from "./password.service";
 import { normalizeContactPhone, normalizePhone } from "./phone";
 
@@ -87,7 +87,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly passwords: PasswordService,
     private readonly firebaseOAuth: FirebaseOAuthService,
-    private readonly linkSyria: LinkSyriaOtpService,
+    private readonly otpSms: OtpSmsService,
   ) {}
 
   async requestPhoneOtp(dto: { phone: string }): Promise<OtpStartResponseDto> {
@@ -96,7 +96,7 @@ export class AuthService {
     if (!devMode && !this.config.get<boolean>("PHONE_AUTH_ENABLED", false)) {
       throw phoneAuthUnavailable();
     }
-    const smsProviderReady = devMode || this.linkSyria.isConfigured();
+    const smsProviderReady = devMode || this.otpSms.isConfigured();
     if (!smsProviderReady && this.isProduction()) {
       throw new ServiceUnavailableException("SMS provider is not configured.");
     }
@@ -183,7 +183,7 @@ export class AuthService {
     // OTP_DEV_MODE keeps returning the code directly in the response and
     // never sends a real SMS. It is never honoured in production.
     if (!devMode) {
-      await this.linkSyria.sendOtp(phone, code);
+      await this.otpSms.sendOtp(phone, code);
     }
 
     return {

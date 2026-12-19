@@ -32,7 +32,7 @@ import {
   presentTransaction,
   toNumber,
 } from "../common/presenters";
-import { normalizeContactPhone } from "../auth/phone";
+import { normalizeContactPhone, syrianMobile } from "../auth/phone";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   RedeemDigitalProductDto,
@@ -74,8 +74,11 @@ export class CustomerService {
         where: { id: userId },
         select: { phone: true },
       });
-      const requested = dto.phone.replace(/[^\d+]/g, "");
-      if (!current?.phone || requested !== current.phone) {
+      const unchanged =
+        !!current?.phone &&
+        (dto.phone === current.phone ||
+          syrianMobile(dto.phone) === current.phone);
+      if (!unchanged) {
         throw new BadRequestException(
           "Phone number changes require verification.",
         );

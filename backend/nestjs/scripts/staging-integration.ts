@@ -19,13 +19,13 @@ import { Prisma } from "@prisma/client";
 import { randomUUID } from "crypto";
 import { AppModule } from "../src/app.module";
 import { AdminService } from "../src/admin/admin.service";
-import { LinkSyriaOtpService } from "../src/auth/linksyria/linksyria-otp.service";
+import { OtpSmsService } from "../src/auth/otp-sms.service";
 import { LoyaltyCalculator } from "../src/loyalty/loyalty-calculator";
 import { PrismaService } from "../src/prisma/prisma.service";
 
-// Test-only stand-in for LinkSyria OTP. The production service is untouched.
+// Test-only stand-in for the OTP SMS provider. The production service is untouched.
 // It never sends SMS and never calls the external API; any send attempt fails.
-const linkSyriaStub = {
+const otpSmsStub = {
   isConfigured: () => false,
   send: () => {
     throw new Error("OTP sending is disabled in the staging integration test.");
@@ -84,8 +84,8 @@ async function main(): Promise<void> {
   // The OTP provider is replaced for this process only; the module graph and
   // every other provider are the production ones.
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(LinkSyriaOtpService)
-    .useValue(linkSyriaStub)
+    .overrideProvider(OtpSmsService)
+    .useValue(otpSmsStub)
     .compile();
   const prisma = moduleRef.get(PrismaService);
   const admin = moduleRef.get(AdminService);
