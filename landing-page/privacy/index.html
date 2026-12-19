@@ -123,7 +123,7 @@
 
   <header class="top">
     <h1>Yalla Cash Privacy Policy</h1>
-    <p>Idea Teck · Last Updated: December 14, 2026</p>
+    <p>Idea Teck · Last Updated: December 19, 2026</p>
   </header>
 
   <div class="lang-switch">
@@ -133,7 +133,7 @@
 
   <section class="policy ltr" id="english" lang="en">
     <h2>Privacy Policy for Yalla Cash</h2>
-    <p class="meta">Last Updated: December 14, 2026</p>
+    <p class="meta">Last Updated: December 19, 2026</p>
 
     <p>Idea Teck ("we", "our", or "us") operates the Yalla Cash mobile application. This Privacy Policy explains what information we collect, why we collect it, how it is used and protected, and the choices available to users.</p>
 
@@ -156,8 +156,12 @@
       <li>Digital product redemption information.</li>
       <li>Loyalty transaction information, including transaction amounts and participating stores.</li>
       <li>The phone number you enter to receive a digital product.</li>
+      <li>Your WhatsApp contact number, which we use only to contact you when needed. It is not verified and is not used to sign in.</li>
       <li>Questions you type to the in-app assistant (stored masked, see section 4).</li>
       <li>A device notification token (see section 6).</li>
+      <li>Ratings you give to stores where you have made a purchase (1 to 5 stars).</li>
+      <li>App usage events: when you open the app, which main screen, store or offer you view, and which notification you open, with the time, the app version and the platform (Android, iOS or web). We do not record what you type, your passwords or verification codes, your contact details or your location.</li>
+      <li>Notes written by our support team about requests you make to us.</li>
     </ul>
     <p>We do not collect payment card numbers or bank account information through the Yalla Cash Customer application.</p>
 
@@ -168,7 +172,7 @@
 
     <h3>3. Phone Authentication</h3>
     <p>If you choose to register or sign in using your phone number, we use your phone number to authenticate your account.</p>
-    <p>A one-time verification code (OTP) may be sent through our SMS service provider, LinkSyria. The raw OTP is not permanently stored by Yalla Cash; the backend stores a hashed representation for verification and security purposes.</p>
+    <p>A one-time verification code (OTP) may be sent through our SMS service provider, MsgPlus. To deliver it, we send MsgPlus your phone number and the code. The raw OTP is not permanently stored by Yalla Cash; the backend stores a hashed representation for verification and security purposes.</p>
 
     <h3>4. How We Use Information</h3>
     <p>We use collected information to:</p>
@@ -183,9 +187,13 @@
       <li>Operate, maintain, and improve the application's core functionality.</li>
       <li>Respond to support and account-related requests.</li>
       <li>If you switch on nearby store alerts, notify you about nearby participating stores and their offers (see section 5).</li>
+      <li>Understand which parts of the app are used so that we can improve it (app usage events, section 1). Usage events are stored on our own servers. They are not sent to any analytics or advertising company and are not used to build advertising profiles.</li>
+      <li>Show the average rating of each store. Stores and other customers see only the average and the number of ratings, never who gave a rating.</li>
+      <li>Choose which existing Yalla Cash offers to show you first under "Offers for you", based on the stores you have bought from and your selected city and governorate.</li>
+      <li>Send some promotional notifications only to a group of customers: customers in a city or governorate, or groups based on purchase activity in Yalla Cash (no purchases yet, few purchases, many purchases, purchases slowing down). These groups are calculated from your Yalla Cash purchase records only.</li>
     </ul>
     <p>In-app assistant: the assistant answers questions about Yalla Cash inside our own service; your questions are not sent to any outside service. To improve the answers we log each question after removing email addresses, links and numbers (such as phone numbers), together with the topic it matched and whether you found the answer helpful. Our team reviews these logs without your account identifier, and they are deleted automatically after 30 days.</p>
-    <p>Store scans: when you show your QR code and a participating store scans it, the store's app receives only your name and governorate, so the cashier can confirm it is you, and the store then registers the purchase amount. The store's own list of registered sales shows your name (or an internal account identifier) and the amounts. The store does not receive your phone number, email address, sign-in method, city or points balance.</p>
+    <p>Store scans: when you show your QR code and a participating store scans it, the store's app receives only your name and governorate, so the cashier can confirm it is you, and the store then registers the purchase amount. The store's own list of registered sales, including the lists of that store's cashier and employee accounts, shows your name (or an internal account identifier) and the amounts. The store does not receive your phone number, email address, sign-in method, city or points balance.</p>
 
     <h3>5. Location and Nearby Store Alerts (Optional)</h3>
     <p>Nearby store alerts are an optional feature. They are off by default and only start when you switch them on in the app and grant the permissions the phone asks for.</p>
@@ -206,34 +214,35 @@
       <li>Advertising ID.</li>
       <li>Payment card or bank account details.</li>
     </ul>
-    <p>Yalla Cash also does not currently integrate advertising networks or analytics SDKs.</p>
+    <p>Yalla Cash does not integrate advertising networks or third-party analytics SDKs. The app usage events described in sections 1 and 4 are recorded by Yalla Cash itself and never include your location.</p>
 
     <h3>6. Push Notifications, Promotional Messages and Advertising</h3>
     <p>After you sign in, the app asks for permission to show notifications and obtains a device token from Firebase Cloud Messaging (FCM), a Google service. The app sends this token to our servers, where it is stored with your account so that we can deliver notifications to your device. If Firebase issues a new token, the app sends the new one.</p>
     <p>We send push notifications for:</p>
     <ul>
       <li>Updates about your own requests: when we receive your request to redeem points for cash or for a digital product, and when that request is completed.</li>
-      <li>Messages that Yalla Cash sends to all customers, such as announcements and promotions. These messages are also saved in the notification inbox inside the app.</li>
+      <li>Messages that Yalla Cash sends to all customers or to a group of customers (section 4), such as announcements and promotions. These messages are also saved in the notification inbox inside the app.</li>
     </ul>
     <p>To deliver a notification, the device token and the notification's title and text are processed by Google Firebase.</p>
     <p>Retention: when you sign out, the app deletes the device token on your phone. Our servers delete a token when Firebase reports that it is no longer valid, normally when the next notification is sent, and all device tokens are deleted when the account is deleted. You can turn notifications off at any time in your phone's settings; the rest of the app keeps working.</p>
     <p>Nearby store alerts (section 5) are different: they are created on your device and do not use the device token.</p>
     <p>Promotional notifications are not advertising tracking:</p>
     <ul>
-      <li>Messages to all customers are the same for every customer. Nearby store alerts use the same list of participating stores for every user who switches them on, and the comparison with your location happens only on your device.</li>
-      <li>We do not use an advertising ID, advertising networks or analytics tools, and we do not build advertising profiles.</li>
+      <li>Promotional messages are sent either to all customers or to a group chosen by Yalla Cash: customers in a city or governorate, or groups based on your purchase activity in Yalla Cash (section 4). Nearby store alerts use the same list of participating stores for every user who switches them on, and the comparison with your location happens only on your device.</li>
+      <li>We do not use an advertising ID, advertising networks or third-party analytics tools, and we do not build advertising profiles.</li>
       <li>We do not sell personal information or share it with third parties for advertising.</li>
-      <li>Your points and transaction history are used to provide the loyalty points service (section 4), not to target advertising.</li>
+      <li>Promotional messages disappear from the inbox 24 hours after they are delivered. Notifications about your own requests stay until you open them. A new account does not receive messages sent before it was created.</li>
+      <li>When you open a notification, we record that it was opened (once per notification). To measure how useful a message was, we count in total how many customers who opened it made a purchase in the following days.</li>
     </ul>
 
     <h3>7. Third-Party Services</h3>
     <p>Yalla Cash relies on selected third-party service providers to operate the service.</p>
     <p>Google / Firebase is used for authentication, Google Sign-In and delivering push notifications (Firebase Cloud Messaging, see section 6).</p>
     <p>Render provides infrastructure used to host Yalla Cash backend services and database infrastructure.</p>
-    <p>LinkSyria is used to deliver SMS verification codes for phone authentication.</p>
+    <p>MsgPlus (operated by TechnoPlus, Syria) is used to deliver SMS verification codes for phone authentication, through the Syriatel messaging gateway. It receives your phone number and the verification code, not your name, points or purchases.</p>
     <p>Google Play services on your device provides location and geofencing for the optional nearby store alerts (see section 5). Yalla Cash does not receive your location from it.</p>
     <p>Firebase automatic data: the Firebase services built into the app collect some technical data automatically so that they can work. This includes a Firebase installation identifier for the app on your device, your device's IP address, and technical details sent with each request (such as app version, device model and Android version). When you sign in with Google, Firebase Authentication may also record sign-in details such as the IP address and browser or device user agent. Google processes this data under its own privacy policy. Yalla Cash does not use it for analytics or advertising, and the app does not include Firebase Analytics or Crashlytics.</p>
-    <p>Store map and Geoapify (currently switched off): the app has an optional map of participating stores. At the time of this policy the map tiles are switched off, so the app loads no map images and sends no data to any map provider; the stores are shown as a list. If we switch map tiles on, the map images will be requested directly from Geoapify (geoapify.com), which would then receive your device's IP address and the map area being displayed, and processes it under its own privacy policy. The map does not use or send your location, and Yalla Cash does not send your account details to Geoapify.</p>
+    <p>Store map and Geoapify: the app has an optional map of participating stores. The map images come from Geoapify (geoapify.com) through Yalla Cash's own servers: our server requests the images of the map area being displayed and passes them to the app. Geoapify therefore receives the map area from our server, not your device's IP address or your account details. The map does not use or send your location. The map can be switched off, and the stores are then shown as a list.</p>
     <p>These providers may process information necessary to perform their respective services according to their own privacy and security practices.</p>
 
     <h3>8. Data Storage and Security</h3>
@@ -244,6 +253,8 @@
     <h3>9. Data Retention</h3>
     <p>We retain account information and related service records for as long as reasonably necessary to operate Yalla Cash, maintain account functionality, administer loyalty and redemption records, meet applicable legal or operational requirements, resolve disputes, and prevent abuse or fraud.</p>
     <p>Masked assistant questions are deleted after 30 days (section 4). Device notification tokens are deleted as described in section 6.</p>
+    <p>App usage events are kept for 90 days. After that they are deleted automatically, and only anonymous daily totals remain (for example, how many times a screen or store was viewed on a day and by how many customers), without your account identifier or any device or session identifier.</p>
+    <p>Store ratings are kept while the store remains on Yalla Cash. After an account is deleted, its rating stays in the store's average without any link to your personal information.</p>
     <p>When an account is deleted (section 10), its personal information is deleted. Records of purchases, points, redemptions, merchant settlements and commissions are kept without the customer's name, phone number or email address, linked only to an anonymous identifier, for as long as needed for merchant settlement, accounting and legal obligations.</p>
 
     <h3>10. Account and Data Deletion</h3>
@@ -254,7 +265,7 @@
     </ul>
     <p>Full instructions: <a class="mail" href="https://yalla-cash-team.github.io/yalaa-cash/account-deletion/">yalla-cash-team.github.io/yalaa-cash/account-deletion/</a></p>
     <p>We may need to verify the identity of the requester before processing an account deletion request to protect accounts from unauthorized deletion.</p>
-    <p>Deletion is completed within 30 days of the request. It deletes your name, phone number, email address, sign-in data (including the linked Google / Firebase sign-in record), device notification tokens, notifications, assistant questions, verification-code records, selected governorate and city, membership level data, and the phone number entered for digital products. If the account has no purchase or redemption records, the whole account is erased; otherwise the records described in section 9 are kept without personal information.</p>
+    <p>Deletion is completed within 30 days of the request. It deletes your name, phone number, WhatsApp contact number, email address, sign-in data (including the linked Google / Firebase sign-in record), device notification tokens, notifications, assistant questions, verification-code records, selected governorate and city, membership level data, the phone number entered for digital products, app usage events, support notes about you, and your name in the history of any message sent only to you. If the account has no purchase or redemption records, the whole account is erased; otherwise the records described in section 9 are kept without personal information.</p>
     <p>You can use your points until the deletion is carried out. Any remaining points can no longer be used after deletion; our team contacts you about the remaining balance before deleting the account. A pending cash or digital product request is completed or closed first.</p>
 
     <h3>11. Children's Privacy</h3>
@@ -277,7 +288,7 @@
 
   <section class="policy rtl" id="arabic" lang="ar" dir="rtl">
     <h2>سياسة الخصوصية لتطبيق Yalla Cash</h2>
-    <p class="meta">آخر تحديث: 14 ديسمبر 2026</p>
+    <p class="meta">آخر تحديث: 19 ديسمبر 2026</p>
 
     <p>تدير شركة Idea Teck تطبيق Yalla Cash. توضح سياسة الخصوصية هذه المعلومات التي نجمعها، وأسباب جمعها، وكيفية استخدامها وحمايتها، والخيارات المتاحة للمستخدم.</p>
 
@@ -300,8 +311,12 @@
       <li>بيانات استبدال المنتجات الرقمية.</li>
       <li>بيانات معاملات برنامج الولاء، مثل قيمة المعاملة والمتجر المرتبط بها.</li>
       <li>رقم الهاتف الذي تُدخله لاستلام منتج رقمي.</li>
+      <li>رقم الواتساب للتواصل، ونستخدمه للتواصل معك عند الحاجة فقط. لا نتحقق منه ولا يُستخدم لتسجيل الدخول.</li>
       <li>الأسئلة التي تكتبها لمساعد التطبيق (تُحفظ بعد إخفاء البيانات الشخصية، انظر البند 4).</li>
       <li>رمز إشعارات الجهاز (انظر البند 6).</li>
+      <li>تقييماتك للمتاجر التي اشتريت منها (من نجمة إلى خمس نجوم).</li>
+      <li>أحداث استخدام التطبيق: فتح التطبيق، والشاشة الرئيسية أو المتجر أو العرض الذي تشاهده، والإشعار الذي تفتحه، مع الوقت وإصدار التطبيق ونوع النظام (Android أو iOS أو الويب). لا نسجّل ما تكتبه، ولا كلمات المرور أو رموز التحقق، ولا بيانات الاتصال، ولا موقعك.</li>
+      <li>ملاحظات يكتبها فريق الدعم حول الطلبات التي ترسلها إلينا.</li>
     </ul>
     <p>لا يجمع تطبيق Yalla Cash للمستخدمين بيانات البطاقات المصرفية أو الحسابات البنكية.</p>
 
@@ -312,7 +327,7 @@
 
     <h3>3. تسجيل الدخول باستخدام رقم الهاتف</h3>
     <p>عند التسجيل أو تسجيل الدخول بواسطة رقم الهاتف، نستخدم رقم الهاتف للتحقق من الحساب.</p>
-    <p>قد يتم إرسال رمز تحقق لمرة واحدة (OTP) من خلال مزود خدمة الرسائل النصية LinkSyria.</p>
+    <p>قد يتم إرسال رمز تحقق لمرة واحدة (OTP) من خلال مزود خدمة الرسائل النصية MsgPlus، ولإيصاله نرسل إليه رقم هاتفك والرمز.</p>
     <p>لا يقوم Yalla Cash بتخزين رمز OTP الخام بشكل دائم، وإنما يستخدم النظام تمثيلًا مجزأً للرمز لأغراض التحقق والأمان.</p>
 
     <h3>4. كيفية استخدام المعلومات</h3>
@@ -328,9 +343,13 @@
       <li>تشغيل وصيانة وتحسين الوظائف الأساسية للتطبيق.</li>
       <li>الاستجابة لطلبات الدعم وإدارة الحساب.</li>
       <li>إرسال إشعارات حول المحلات المشاركة والعروض القريبة منك إذا فعّلت تنبيهات المتاجر القريبة (انظر البند 5).</li>
+      <li>فهم أجزاء التطبيق الأكثر استخدامًا لتحسينه (أحداث الاستخدام، البند 1). تُحفظ هذه الأحداث على خوادمنا، ولا تُرسل إلى أي شركة تحليلات أو إعلانات، ولا تُستخدم لبناء ملفات تعريف إعلانية.</li>
+      <li>عرض متوسط تقييم كل متجر. لا يرى المتجر أو العملاء الآخرون إلا المتوسط وعدد التقييمات، ولا يظهر صاحب أي تقييم.</li>
+      <li>اختيار عروض Yalla Cash الموجودة التي تظهر لك أولًا في قسم "عروض إلك"، بناءً على المتاجر التي اشتريت منها والمدينة والمحافظة المختارتين.</li>
+      <li>إرسال بعض الإشعارات الترويجية إلى مجموعة من العملاء فقط: عملاء مدينة أو محافظة، أو مجموعات تُحدَّد من نشاط الشراء في Yalla Cash (لم يشترِ بعد، مشتريات قليلة، مشتريات كثيرة، تراجع في المشتريات). تُحسب هذه المجموعات من سجلات مشترياتك في Yalla Cash فقط.</li>
     </ul>
     <p>مساعد التطبيق: يجيب المساعد عن الأسئلة المتعلقة بـ Yalla Cash ضمن خدمتنا، ولا تُرسل أسئلتك إلى أي خدمة خارجية. ولتحسين الإجابات نسجّل كل سؤال بعد إزالة عناوين البريد الإلكتروني والروابط والأرقام (مثل أرقام الهواتف)، مع الموضوع المطابق وما إذا كانت الإجابة مفيدة. يراجع فريقنا هذه السجلات دون معرّف حسابك، وتُحذف تلقائيًا بعد 30 يومًا.</p>
-    <p>مسح رمز QR في المتجر: عندما تعرض رمز QR الخاص بك ويمسحه متجر مشارك، يستلم تطبيق المتجر اسمك ومحافظتك فقط ليتأكد الكاشير من هويتك، ثم يسجّل المتجر قيمة الشراء. تعرض قائمة المبيعات التي سجّلها المتجر اسمك (أو معرّفًا داخليًا للحساب) والمبالغ. لا يستلم المتجر رقم هاتفك ولا بريدك الإلكتروني ولا طريقة تسجيل دخولك ولا مدينتك ولا رصيد نقاطك.</p>
+    <p>مسح رمز QR في المتجر: عندما تعرض رمز QR الخاص بك ويمسحه متجر مشارك، يستلم تطبيق المتجر اسمك ومحافظتك فقط ليتأكد الكاشير من هويتك، ثم يسجّل المتجر قيمة الشراء. تعرض قائمة المبيعات التي سجّلها المتجر، بما فيها قوائم حسابات الكاشير والموظفين في ذلك المتجر، اسمك (أو معرّفًا داخليًا للحساب) والمبالغ. لا يستلم المتجر رقم هاتفك ولا بريدك الإلكتروني ولا طريقة تسجيل دخولك ولا مدينتك ولا رصيد نقاطك.</p>
 
     <h3>5. الموقع الجغرافي وتنبيهات المتاجر القريبة (اختيارية)</h3>
     <p>تنبيهات المتاجر القريبة ميزة اختيارية، وهي متوقفة افتراضيًا، ولا تعمل إلا إذا فعّلتها بنفسك داخل التطبيق ومنحت الأذونات التي يطلبها الهاتف.</p>
@@ -351,34 +370,35 @@
       <li>معرّف الإعلانات.</li>
       <li>بيانات البطاقات المصرفية أو الحسابات البنكية.</li>
     </ul>
-    <p>كما لا يحتوي الإصدار الحالي على شبكات إعلانية أو أدوات تحليلات مدمجة.</p>
+    <p>لا يدمج Yalla Cash شبكات إعلانية أو أدوات تحليلات تابعة لجهات خارجية. أحداث الاستخدام المذكورة في البندين 1 و4 يسجّلها Yalla Cash بنفسه، ولا تتضمن موقعك أبدًا.</p>
 
     <h3>6. الإشعارات الفورية والرسائل الترويجية والإعلانات</h3>
     <p>بعد تسجيل الدخول يطلب التطبيق إذن عرض الإشعارات، ويحصل على رمز جهاز (Device Token) من خدمة Firebase Cloud Messaging التابعة لـ Google. يرسل التطبيق هذا الرمز إلى خوادمنا حيث يُحفظ مع حسابك لنتمكن من إيصال الإشعارات إلى جهازك. وإذا أصدرت Firebase رمزًا جديدًا يرسل التطبيق الرمز الجديد.</p>
     <p>نرسل الإشعارات الفورية من أجل:</p>
     <ul>
       <li>تحديثات طلباتك الخاصة: عند استلام طلبك لاستبدال النقاط بكاش أو بمنتج رقمي، وعند إتمام هذا الطلب.</li>
-      <li>رسائل يرسلها Yalla Cash إلى جميع العملاء، مثل الإعلانات عن الخدمة والعروض الترويجية، وتُحفظ هذه الرسائل أيضًا في صندوق الإشعارات داخل التطبيق.</li>
+      <li>رسائل يرسلها Yalla Cash إلى جميع العملاء أو إلى مجموعة من العملاء (البند 4)، مثل الإعلانات عن الخدمة والعروض الترويجية، وتُحفظ هذه الرسائل أيضًا في صندوق الإشعارات داخل التطبيق.</li>
     </ul>
     <p>لإيصال الإشعار تعالج Google Firebase رمز الجهاز وعنوان الإشعار ونصه.</p>
     <p>مدة الاحتفاظ: عند تسجيل الخروج يحذف التطبيق رمز الجهاز من هاتفك. وتحذف خوادمنا الرمز عندما تبلغ Firebase بأنه لم يعد صالحًا، وعادةً عند إرسال الإشعار التالي، وتُحذف جميع رموز الأجهزة عند حذف الحساب. يمكنك إيقاف الإشعارات في أي وقت من إعدادات الهاتف، ويبقى باقي التطبيق يعمل.</p>
     <p>تنبيهات المتاجر القريبة (البند 5) مختلفة: فهي تُنشأ على جهازك ولا تستخدم رمز الجهاز.</p>
     <p>الإشعارات الترويجية ليست تتبعًا إعلانيًا:</p>
     <ul>
-      <li>الرسائل الموجهة إلى جميع العملاء واحدة لكل العملاء. وتستخدم تنبيهات المتاجر القريبة قائمة المحلات المشاركة نفسها لكل مستخدم يفعّلها، وتتم مقارنتها بموقعك على جهازك فقط.</li>
-      <li>لا نستخدم معرّف الإعلانات أو شبكات الإعلانات أو أدوات التحليلات، ولا ننشئ ملفات تعريف إعلانية.</li>
+      <li>تُرسل الرسائل الترويجية إلى جميع العملاء أو إلى مجموعة يحددها Yalla Cash: عملاء مدينة أو محافظة، أو مجموعات مبنية على نشاط الشراء في Yalla Cash (البند 4). وتستخدم تنبيهات المتاجر القريبة قائمة المحلات المشاركة نفسها لكل مستخدم يفعّلها، وتتم مقارنتها بموقعك على جهازك فقط.</li>
+      <li>لا نستخدم معرّف الإعلانات أو شبكات الإعلانات أو أدوات تحليلات تابعة لجهات خارجية، ولا ننشئ ملفات تعريف إعلانية.</li>
       <li>لا نبيع المعلومات الشخصية ولا نشاركها مع أطراف ثالثة لأغراض إعلانية.</li>
-      <li>تُستخدم نقاطك وسجل معاملاتك لتقديم خدمة نقاط الولاء (البند 4)، وليس لاستهداف الإعلانات.</li>
+      <li>تختفي الرسائل الترويجية من صندوق الإشعارات بعد 24 ساعة من وصولها، وتبقى إشعارات طلباتك حتى تفتحها. ولا يستلم الحساب الجديد الرسائل التي أُرسلت قبل إنشائه.</li>
+      <li>عند فتح إشعار نسجّل أنه فُتح (مرة واحدة لكل إشعار). ولقياس فائدة الرسالة نحسب إجمالًا عدد العملاء الذين فتحوها ثم اشتروا خلال الأيام التالية.</li>
     </ul>
 
     <h3>7. الخدمات الخارجية</h3>
     <p>يستخدم Yalla Cash خدمات خارجية ضرورية لتشغيل بعض الوظائف.</p>
     <p>Google / Firebase:<br>تستخدم للمصادقة وتسجيل الدخول باستخدام Google وإيصال الإشعارات الفورية (Firebase Cloud Messaging، انظر البند 6).</p>
     <p>Render:<br>يوفر البنية التحتية المستخدمة لاستضافة خدمات خادم Yalla Cash وقاعدة البيانات.</p>
-    <p>LinkSyria:<br>تستخدم لإرسال رموز التحقق عبر الرسائل النصية عند تسجيل الدخول باستخدام رقم الهاتف.</p>
+    <p>MsgPlus (تشغّلها شركة TechnoPlus، سوريا):<br>تستخدم لإرسال رموز التحقق عبر الرسائل النصية عند تسجيل الدخول باستخدام رقم الهاتف، من خلال بوابة رسائل سيريتل. يصلها رقم هاتفك ورمز التحقق فقط، ولا يصلها اسمك أو نقاطك أو مشترياتك.</p>
     <p>خدمات Google Play على جهازك:<br>توفر الموقع والمناطق الجغرافية لميزة تنبيهات المتاجر القريبة الاختيارية (انظر البند 5)، ولا يتلقى Yalla Cash موقعك منها.</p>
     <p>بيانات Firebase التلقائية:<br>تجمع خدمات Firebase المدمجة في التطبيق بعض البيانات التقنية تلقائيًا لكي تعمل، ومنها معرّف تثبيت Firebase للتطبيق على جهازك، وعنوان IP لجهازك، وتفاصيل تقنية ترافق كل طلب (مثل إصدار التطبيق وطراز الجهاز وإصدار Android). وعند تسجيل الدخول باستخدام Google قد تسجّل Firebase Authentication أيضًا تفاصيل تسجيل الدخول مثل عنوان IP ومعرّف المتصفح أو الجهاز. تعالج Google هذه البيانات وفق سياسة الخصوصية الخاصة بها. لا يستخدم Yalla Cash هذه البيانات للتحليلات أو الإعلانات، ولا يتضمن التطبيق Firebase Analytics ولا Crashlytics.</p>
-    <p>خريطة المتاجر وGeoapify (متوقفة حاليًا):<br>يتضمن التطبيق خريطة اختيارية للمتاجر المشاركة. وقت صدور هذه السياسة تكون صور الخريطة (map tiles) متوقفة، فلا يحمّل التطبيق أي صور خريطة ولا يرسل بيانات إلى أي مزوّد خرائط، وتُعرض المتاجر كقائمة. إذا فعّلنا صور الخريطة فسيتم طلبها مباشرة من Geoapify (geoapify.com)، وعندها تستلم عنوان IP لجهازك ومنطقة الخريطة المعروضة وتعالجها وفق سياسة الخصوصية الخاصة بها. لا تستخدم الخريطة موقعك ولا ترسله، ولا يرسل Yalla Cash بيانات حسابك إلى Geoapify.</p>
+    <p>خريطة المتاجر وGeoapify:<br>يتضمن التطبيق خريطة اختيارية للمتاجر المشاركة. تأتي صور الخريطة من Geoapify (geoapify.com) عبر خوادم Yalla Cash: يطلب خادمنا صور منطقة الخريطة المعروضة ثم يمررها إلى التطبيق. لذلك تستلم Geoapify منطقة الخريطة من خادمنا، ولا تستلم عنوان IP لجهازك ولا بيانات حسابك. لا تستخدم الخريطة موقعك ولا ترسله. ويمكن إيقاف الخريطة، وعندها تُعرض المتاجر كقائمة.</p>
     <p>قد تقوم هذه الجهات بمعالجة البيانات الضرورية لتقديم خدماتها وفقًا لممارسات الخصوصية والأمان الخاصة بها.</p>
 
     <h3>8. تخزين البيانات وأمانها</h3>
@@ -389,6 +409,8 @@
     <h3>9. الاحتفاظ بالبيانات</h3>
     <p>نحتفظ ببيانات الحساب والسجلات المرتبطة بالخدمة طالما كان ذلك ضروريًا بشكل معقول لتشغيل Yalla Cash، وتقديم وظائف الحساب والنقاط والاستبدال، والوفاء بالمتطلبات التشغيلية أو القانونية المعمول بها، وتسوية النزاعات، ومنع الاحتيال أو إساءة الاستخدام.</p>
     <p>تُحذف أسئلة المساعد المحفوظة بعد إخفاء البيانات الشخصية بعد 30 يومًا (البند 4)، وتُحذف رموز إشعارات الأجهزة كما هو موضح في البند 6.</p>
+    <p>تُحفظ أحداث استخدام التطبيق لمدة 90 يومًا، ثم تُحذف تلقائيًا ولا يبقى منها إلا مجاميع يومية مجهولة (مثل عدد مرات مشاهدة شاشة أو متجر في يوم ما وعدد العملاء)، دون معرّف حسابك أو أي معرّف للجهاز أو الجلسة.</p>
+    <p>تبقى تقييمات المتاجر ما دام المتجر مشاركًا في Yalla Cash، وبعد حذف الحساب يبقى التقييم ضمن متوسط المتجر دون أي ارتباط بمعلوماتك الشخصية.</p>
     <p>عند حذف الحساب (البند 10) تُحذف بياناته الشخصية. وتُحفظ سجلات المشتريات والنقاط وعمليات الاستبدال وتسويات المتاجر وعمولاتها دون اسم العميل أو رقم هاتفه أو بريده الإلكتروني، مرتبطةً بمعرّف مجهول فقط، بقدر ما يلزم لتسوية حسابات المتاجر والمحاسبة والالتزامات القانونية.</p>
 
     <h3>10. حذف الحساب والبيانات</h3>
@@ -399,7 +421,7 @@
     </ul>
     <p>التعليمات الكاملة: <a class="mail" href="https://yalla-cash-team.github.io/yalaa-cash/account-deletion/">yalla-cash-team.github.io/yalaa-cash/account-deletion/</a></p>
     <p>قد نطلب معلومات كافية للتحقق من ملكية الحساب قبل تنفيذ الحذف، وذلك لحماية الحسابات من طلبات الحذف غير المصرح بها.</p>
-    <p>يُنفَّذ الحذف خلال 30 يومًا من تاريخ الطلب، ويشمل: الاسم ورقم الهاتف والبريد الإلكتروني، وبيانات تسجيل الدخول (بما فيها سجل الدخول المرتبط في Google / Firebase)، ورموز إشعارات الجهاز، والإشعارات، وأسئلة المساعد، وسجلات رموز التحقق، والمحافظة والمدينة المختارتين، وبيانات مستوى العضوية، ورقم الهاتف المُدخل للمنتجات الرقمية. إذا لم يكن في الحساب أي مشتريات أو عمليات استبدال يُحذف الحساب بالكامل، وإلا تُحفظ السجلات الموضحة في البند 9 دون بيانات شخصية.</p>
+    <p>يُنفَّذ الحذف خلال 30 يومًا من تاريخ الطلب، ويشمل: الاسم ورقم الهاتف ورقم الواتساب والبريد الإلكتروني، وبيانات تسجيل الدخول (بما فيها سجل الدخول المرتبط في Google / Firebase)، ورموز إشعارات الجهاز، والإشعارات، وأسئلة المساعد، وسجلات رموز التحقق، والمحافظة والمدينة المختارتين، وبيانات مستوى العضوية، ورقم الهاتف المُدخل للمنتجات الرقمية، وأحداث استخدام التطبيق، وملاحظات الدعم الخاصة بك، واسمك في سجل أي رسالة أُرسلت إليك وحدك. إذا لم يكن في الحساب أي مشتريات أو عمليات استبدال يُحذف الحساب بالكامل، وإلا تُحفظ السجلات الموضحة في البند 9 دون بيانات شخصية.</p>
     <p>يمكنك استخدام نقاطك حتى تنفيذ الحذف. بعد الحذف لا يمكن استخدام الرصيد المتبقي، ويتواصل معك فريقنا بشأنه قبل حذف الحساب. ويُستكمل أو يُغلق أولًا أي طلب سحب نقدي أو منتج رقمي قيد المراجعة.</p>
 
     <h3>11. خصوصية الأطفال</h3>
